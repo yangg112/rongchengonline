@@ -155,3 +155,22 @@ canvas {
   margin-top: 4px;
 }
 
+.scale-review,
+.asset-error {
+  position: absolute;
+  z-index: 12;
+  left: 16px;
+  max-width: calc(100% - 32px);
+  color: #f4eee5;
+  background: #192526ed;
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-size: 13px;
+}
+
+.scale-review { bottom: 16px; }
+.scale-review h1 { font-size: 17px; margin: 0; }
+.scale-review ul { padding: 0; list-style: none; margin: 8px 0; }
+.scale-review p { margin: 8px 0; }
+.scale-review a { color: #d6e8d2; }
+.asset-error { top: 16px; overflow-wrap: anywhere; }

@@ -7,7 +7,13 @@ if (!app) {
   throw new Error('Client root element #app was not found.');
 }
 
-void createGame(app).catch((error) => {
+const scaleReview = new URLSearchParams(location.search).get('debug') === 'scale';
+const startup = scaleReview
+  ? import('./renderer/scale-review.js').then(({ createScaleReview }) => createScaleReview(app))
+  : createGame(app);
+
+void startup.catch((error: unknown) => {
   console.error(error);
-  app.textContent = '无法启动三维场景，请检查浏览器 WebGL 支持后重试。';
+  app.dataset.cityLayout = 'startup-error';
+  app.textContent = error instanceof Error ? `无法启动三维场景。 ${error.message}` : '无法启动三维场景。';
 });

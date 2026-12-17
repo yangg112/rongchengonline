@@ -8,7 +8,7 @@ import { createInputController, movementVectorRelativeToCamera } from '../contro
 import type { connectToCity } from '../network/city-connection.js';
 import { createCityScene, type RemotePlayerSnapshot } from '../renderer/city-scene.js';
 import { createTianfuScene } from '../renderer/tianfu-scene.js';
-import { createFollowCameraState, updateFollowCamera } from '../renderer/camera.js';
+import { chengduCamera, createFollowCameraState, updateFollowCamera } from '../renderer/camera.js';
 import { clampRenderPixelRatio, createFramePacer } from '../renderer/performance.js';
 import { createPerformanceSampler } from '../renderer/performance-stats.js';
 import { createMovementSync } from '../simulation/movement-sync.js';
@@ -51,20 +51,14 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let sliceData: SliceData | undefined;
   let slice: SliceScene | undefined;
   if (!endpoint && !classic) {
-    try {
-      const { createSliceScene, loadSliceData } = await import('../renderer/chengdu-slice-scene.js');
-      sliceData = await loadSliceData();
-      slice = await createSliceScene(sliceData, mobile);
-      container.dataset.cityLayout = 'chengdu-v8';
-    } catch (error) {
-      sliceData = undefined;
-      container.dataset.cityLayout = 'classic-fallback';
-      console.warn('Chengdu route could not load. Opening the previous plaza scene.', error);
-    }
+    const { createSliceScene, loadSliceData } = await import('../renderer/chengdu-slice-scene.js');
+    sliceData = await loadSliceData();
+    slice = await createSliceScene(sliceData, mobile, (error) => showAssetFailure(container, error));
+    container.dataset.cityLayout = 'chengdu-v8';
   }
   const sliceCollision = sliceData && createSliceCollision(sliceData.zones);
   const cameraProfile = sliceCollision ? {
-    distance: 4.9, height: 2.75, lookHeight: 1.48, lookAhead: 2.45, clearance: sliceCollision.cameraClearance,
+    ...chengduCamera, clearance: sliceCollision.cameraClearance,
   } : tianfuCamera;
   const groundHeight = slice ? () => .061 : tianfuGroundHeight;
   const soloLayout = slice ? 'chengdu-v8' : 'tianfu';
@@ -80,7 +74,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
 
   const soloCity = endpoint ? undefined : slice ?? createTianfuScene();
   const city = soloCity ?? createCityScene();
-  const camera = new THREE.PerspectiveCamera(slice ? 51 : soloCity ? 62 : 55, 1, 0.1, slice ? 400 : soloCity ? 155 : 100);
+  const camera = new THREE.PerspectiveCamera(slice ? chengduCamera.fov : soloCity ? 62 : 55, 1, 0.1, slice ? 400 : soloCity ? 155 : 100);
   const player = createPlayerState();
   if (soloCity) Object.assign(player.position, slice ? SLICE_ORIGIN : TIANFU_ORIGIN);
   let browserStorage: Storage | undefined;
@@ -90,9 +84,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, soloLayout, sliceCollision?.canStand) : undefined;
   if (slice) {
     // Restore the saved neighborhood before presenting the first frame.
-    await slice.prepareAt(player.position.x, player.position.z).catch((error: unknown) => {
-      console.warn('Could not preload the saved neighborhood', error);
-    });
+    await slice.prepareAt(player.position.x, player.position.z);
   }
   let connection: ReturnType<typeof connectToCity> | undefined;
   const cameraState = createFollowCameraState();
@@ -450,4 +442,13 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       renderer.domElement.remove();
     },
   };
+}
+
+function showAssetFailure(container: HTMLElement, error: unknown) {
+  console.error(error);
+  const status = container.querySelector('.asset-error') ?? document.createElement('p');
+  status.className = 'asset-error';
+  status.setAttribute('role', 'alert');
+  status.textContent = error instanceof Error ? error.message : String(error);
+  container.append(status);
 }

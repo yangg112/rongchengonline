@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SliceData, SliceZone } from '../simulation/chengdu-slice.js';
 import { SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { CityScene } from './city-scene.js';
+import { createAssetLoader, riderDimensions, routeAssetRoot, scooterDimensions } from './chengdu-assets.js';
 
-const assetRoot = import.meta.env.BASE_URL + 'assets/models/v8/';
 const horizontalSignHeight = 64;
 const verticalSignWidth = 64;
 const verticalSignHeight = 256;
@@ -119,7 +117,7 @@ function batchSection(section: THREE.Object3D, material: THREE.Material): void {
 }
 
 export async function loadSliceData(): Promise<SliceData> {
-  const response = await fetch(assetRoot + 'slice.json');
+  const response = await fetch(routeAssetRoot + 'slice.json');
   if (!response.ok) throw new Error('Could not load the Chengdu route');
   return response.json() as Promise<SliceData>;
 }
@@ -129,7 +127,7 @@ export interface SliceScene extends CityScene {
   prepareAt(x: number, z: number): Promise<void>;
 }
 
-export async function createSliceScene(data: SliceData, mobile: boolean): Promise<SliceScene> {
+export async function createSliceScene(data: SliceData, mobile: boolean, onAssetError: (error: unknown) => void): Promise<SliceScene> {
   const scene = new THREE.Scene();
   const skyColor = '#e2d4c1';
   scene.background = new THREE.Color(skyColor);
@@ -156,7 +154,7 @@ export async function createSliceScene(data: SliceData, mobile: boolean): Promis
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(80, -.075, 0);
   scene.add(ground);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loadAsset = createAssetLoader();
   const atlas = createAtlas(data.labels);
   const signMaterial = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide });
   const surfaces = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -165,14 +163,13 @@ export async function createSliceScene(data: SliceData, mobile: boolean): Promis
   const failed = new Set<string>();
   let disposed = false;
   const loadZone = (zone: SliceZone): Promise<void> => {
-    const request = loader.loadAsync(assetRoot + zone.id + '.glb').then(({ scene: group }) => {
+    const request = loadAsset(zone.id + '.glb', [zone.origin[0], 0, zone.origin[1]]).then(({ scene: group }) => {
       if (disposed) { disposeMeshes(group); return; }
       const roots = group.children[0]?.children ?? [];
       roots.forEach((section) => batchSection(section, surfaces));
       const lod = roots.filter((object) => /^LOD[012]/.test(object.name))
         .sort((a, b) => a.name.localeCompare(b.name));
       lod.forEach((level, index) => { level.visible = index === 0; });
-      group.position.set(zone.origin[0], 0, zone.origin[1]);
       const signs = signsForZone(zone, signMaterial, data.labels.length);
       if (signs) scene.add(signs);
       loaded.set(zone.id, { group, lod, signs, level: 0 });
@@ -184,8 +181,8 @@ export async function createSliceScene(data: SliceData, mobile: boolean): Promis
   const player = new THREE.Group();
   scene.add(player);
   const [rider, scooter] = await Promise.all([
-    loader.loadAsync(assetRoot + 'rider.glb').then((model) => model.scene),
-    loader.loadAsync(assetRoot + 'scooter.glb').then((model) => model.scene),
+    loadAsset('rider.glb', [0, 0, 0], riderDimensions).then((model) => model.scene),
+    loadAsset('scooter.glb', [0, 0, 0], scooterDimensions).then((model) => model.scene),
     ...data.zones.filter((zone) => distanceToZone(SLICE_ORIGIN.x, SLICE_ORIGIN.z, zone) < 14).map(loadZone),
   ]);
   const pivot = (name: string) => rider.getObjectByName(name);
@@ -198,14 +195,13 @@ export async function createSliceScene(data: SliceData, mobile: boolean): Promis
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
   shadow.position.y = .083;
-  void loader.loadAsync(assetRoot + 'tower339.glb').then(({ scene: tower }) => {
+  void loadAsset('tower339.glb', [310.62, 0, -35.05]).then(({ scene: tower }) => {
     if (disposed) { disposeMeshes(tower); return; }
-    tower.position.set(310.62, 0, -35.05);
     tower.traverse((object) => {
       if (object instanceof THREE.Mesh && !Array.isArray(object.material)) object.material.fog = false;
     });
     scene.add(tower);
-  }).catch(() => { /* The playable route does not depend on the distant tower. */ });
+  }).catch(onAssetError);
   let phase = 0, stride = 0, seat = 0, streamDelay = 0;
   let targetX = SLICE_ORIGIN.x, targetZ = SLICE_ORIGIN.z;
   function updateZones() {
@@ -214,7 +210,10 @@ export async function createSliceScene(data: SliceData, mobile: boolean): Promis
       const current = loaded.get(zone.id);
       if (!current) {
         if (distance < 68 && !pending.has(zone.id) && !failed.has(zone.id)) {
-          void loadZone(zone).catch(() => failed.add(zone.id));
+          void loadZone(zone).catch((error: unknown) => {
+            failed.add(zone.id);
+            onAssetError(error);
+          });
         }
         continue;
       }
@@ -253,7 +252,7 @@ export async function createSliceScene(data: SliceData, mobile: boolean): Promis
       seat += ((mounted ? 1 : 0) - seat) * smoothing;
       if (distance > .0001) phase += distance * 6.1;
       const swing = Math.sin(phase) * stride;
-      rider.position.set(0, .38 * seat + .042 * Math.abs(swing), -.22 * seat);
+      rider.position.set(0, .23 * seat + .033 * Math.abs(swing), -.29 * seat);
       if (leftLeg && rightLeg) {
         leftLeg.rotation.x = swing * .57 - .94 * seat;
         rightLeg.rotation.x = -swing * .57 - .94 * seat;

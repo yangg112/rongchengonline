@@ -60,6 +60,7 @@ function nearRing(x: number, z: number, ring: Point[]): boolean {
 
 export function createSliceCollision(zones: SliceZone[]) {
   const cells = new Map<string, SlicePolygon[]>();
+  const buildings = new Set(zones.flatMap((zone) => zone.buildings));
   for (const zone of zones) {
     for (const polygon of [...zone.buildings, ...zone.water]) {
       const xs = polygon.outline.map(([x]) => x), zs = polygon.outline.map(([, z]) => z);
@@ -74,14 +75,16 @@ export function createSliceCollision(zones: SliceZone[]) {
       }
     }
   }
-  const canStand = (x: number, z: number): boolean => {
-    if (!zones.some((zone) => insideRect(x, z, zone.bounds))) return false;
+  const obstructed = (x: number, z: number, camera = false): boolean => {
     for (const shape of cells.get(key(x, z)) ?? []) {
-      if (nearRing(x, z, shape.outline) || shape.holes.some((hole) => nearRing(x, z, hole))) return false;
-      if (insideRing(x, z, shape.outline) && !shape.holes.some((hole) => insideRing(x, z, hole))) return false;
+      if (camera && !buildings.has(shape)) continue;
+      if (nearRing(x, z, shape.outline) || shape.holes.some((hole) => nearRing(x, z, hole))) return true;
+      if (insideRing(x, z, shape.outline) && !shape.holes.some((hole) => insideRing(x, z, hole))) return true;
     }
-    return true;
+    return false;
   };
+  const canStand = (x: number, z: number) =>
+    zones.some((zone) => insideRect(x, z, zone.bounds)) && !obstructed(x, z);
   return {
     canStand,
     move(position: CityMovementInput, dx: number, dz: number): void {
@@ -96,8 +99,8 @@ export function createSliceCollision(zones: SliceZone[]) {
       }
     },
     cameraClearance(x: number, z: number, awayX: number, awayZ: number, distance: number): number {
-      for (let test = .9; test < distance; test += .45) {
-        if (!canStand(x + awayX * test, z + awayZ * test)) return Math.max(1.05, test - .35);
+      for (let test = .35; test <= distance; test += .27) {
+        if (obstructed(x + awayX * test, z + awayZ * test, true)) return Math.max(.18, test - .29);
       }
       return distance;
     },

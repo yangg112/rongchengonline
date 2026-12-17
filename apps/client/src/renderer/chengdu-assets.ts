@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
+export const routeAssetRoot = modelRoot + 'v8/';
+type Dimension = number | readonly [number, number] | null;
+type Dimensions = readonly [Dimension, Dimension, Dimension];
+
+export const riderDimensions: Dimensions = [[.4, .5], 1.4, null];
+export const scooterDimensions: Dimensions = [[.4, .9], 1, 1.8];
+
+export function createAssetLoader() {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return async function loadAsset(
+    file: string,
+    position: readonly [number, number, number] = [0, 0, 0],
+    dimensions?: Dimensions,
+  ) {
+    const url = routeAssetRoot + file;
+    try {
+      const { scene } = await loader.loadAsync(url);
+      const bounds = new THREE.Box3().setFromObject(scene, true);
+      const size = bounds.getSize(new THREE.Vector3()).toArray();
+      if (bounds.isEmpty() || size.some((number) => !Number.isFinite(number))) {
+        throw new Error('Empty or non-finite bounding box');
+      }
+      if (dimensions) {
+        const outOfRange = dimensions.some((expected, index) => {
+          if (expected === null) return false;
+          const [min, max] = typeof expected === 'number' ? [expected, expected] : expected;
+          return size[index]! < min - .015 || size[index]! > max + .015;
+        });
+        const center = bounds.getCenter(new THREE.Vector3());
+        if (outOfRange || Math.abs(bounds.min.y) > .015 || Math.abs(center.x) > .015 || Math.abs(center.z) > .015) {
+          throw new Error(`Invalid meter-scale dimensions or pivot [${size.join(', ')}]`);
+        }
+      }
+      let meshCount = 0;
+      let instances = 0;
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          meshCount++;
+          instances += object instanceof THREE.InstancedMesh ? object.count : 1;
+        }
+      });
+      scene.position.set(...position);
+      const report = { url, size, minimum: bounds.min.toArray(), maximum: bounds.max.toArray(), position, meshCount, instances };
+      console.info('[蓉城Online GLB]', report);
+      return { scene, report };
+    } catch (cause) {
+      throw new Error(`无法加载或校验模型 ${url}`, { cause });
+    }
+  };
+}

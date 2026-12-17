@@ -42,6 +42,8 @@ def arguments():
     parser.add_argument("--deps", type=Path, required=True)
     parser.add_argument("--assets", type=Path, default=ROOT / "apps/client/public/assets/models/v8")
     parser.add_argument("--review", type=Path, default=ROOT / "outputs/chengdu-v8-slice")
+    parser.add_argument("--actors-only", action="store_true")
+    parser.add_argument("--scale-only", action="store_true")
     opts = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     opts.assets = ROOT / opts.assets
     opts.review = ROOT / opts.review
@@ -536,6 +538,26 @@ def export_actor(name, mats, out, review, body):
         batch.emit(bone, pivot[:2], mats)
         for child in bone.children:
             child.location.z = -pivot[2]
+    bpy.context.view_layer.update()
+    # Bake meter-scale dimensions into the meshes and animation pivot translations.
+    dimensions = {"rider": (.46, None, 1.4), "scooter": (None, 1.8, 1.0)}[name]
+    meshes = [obj for obj in root.children_recursive if obj.type == "MESH"]
+    points = [obj.matrix_world @ vertex.co for obj in meshes for vertex in obj.data.vertices]
+    lower = Vector(tuple(min(p[i] for p in points) for i in range(3)))
+    upper = Vector(tuple(max(p[i] for p in points) for i in range(3)))
+    factors = Vector(tuple(size / (upper[i] - lower[i]) if size else dimensions[2] / (upper.z - lower.z)
+                           for i, size in enumerate(dimensions)))
+    origin = Vector(((lower.x+upper.x)/2, (lower.y+upper.y)/2, lower.z))
+    def in_meters(point):
+        return Vector(tuple(value * factor for value, factor in zip(point, factors)))
+
+    for bone in root.children:
+        bone.location = in_meters(bone.location - origin)
+        for child in bone.children:
+            child.location = in_meters(child.location)
+            for vertex in child.data.vertices:
+                vertex.co = in_meters(vertex.co)
+            child.data.update()
     triangles = sum(len(p.vertices) - 2 for obj in root.children_recursive if obj.type == "MESH"
                     for p in obj.data.polygons)
     write_glb(root, out / f"{name}.glb")
@@ -601,6 +623,53 @@ def scooter(mats, out, review):
     oval_mesh(model,0,-.65,.46,.087,.023,.044,"rust",8,4)
     model.block(0,-.681,.373,.114,.019,.034,"white")
     return export_actor("scooter",mats,out,review,[("frame",(0,0,0),model)])
+
+
+def scale_references(mats, out):
+    destination = out / "scale"
+    destination.mkdir(exist_ok=True)
+    door = Batch()
+    for x in (-.93, .93):
+        door.block(x, 0, 0, .15, .3, 2.8, "wood")
+    door.block(0, 0, 2.62, 1.84, .3, .18, "wood")
+    door.block(0, -.045, .03, 1.73, .12, 2.58, "glass")
+    door.block(0, .024, .03, .047, .048, 2.59, "charcoal")
+    taikoo = Batch()
+    plot = box(-4,-3.3,4,3.3)
+    taikoo.extrude(plot, 0, 7.6, "cream", "roof")
+    taikoo.extrude(plot, 0, .42, "granite", "granite")
+    art.tile_roof(taikoo, plot, 7.6, blender_point)
+    bay = art.Bay(taikoo, (4,3.3), (-4,3.3))
+    art.timber_front(bay, 7.6, True)
+    art.shop_windows(bay, 4, "timber")
+    max_height = max(point[2] for vertices, _ in taikoo.data.values() for point in vertices)
+    for vertices, _ in taikoo.data.values():
+        vertices[:] = [(x, y, h * 10 / max_height) for x, y, h in vertices]
+    commercial = Batch()
+    commercial.extrude(box(-6,-4.8,6,4.8), 0, 22, "cream", "granite")
+    commercial.extrude(box(-5,-4.4,5,4.4), 22, 25, "glass", "granite")
+    for edge in [((6,4.8),(-6,4.8)), ((-6,4.8),(-6,-4.8))]:
+        bay = art.Bay(commercial, *edge)
+        art.curtain_wall(bay, 22, "charcoal", 3.05)
+        art.shop_windows(bay, 5, "retail")
+    road = Batch()
+    road.block(0, 0, 0, 14, 64, .16, "road")
+    for z in range(-30, 31, 5):
+        road.block(0, z, .16, .11, 2.1, .003, "line")
+    for x in (-6.78, 6.78):
+        road.block(x, 0, .16, .10, 64, .003, "line")
+    for name, batch in (("door", door), ("taikoo", taikoo), ("commercial", commercial), ("road", road)):
+        root = parent_object(name)
+        batch.emit(root, (0,0), mats)
+        bpy.context.view_layer.update()
+        vertices = [vertex.co for obj in root.children for vertex in obj.data.vertices]
+        offset = Vector(((min(v.x for v in vertices) + max(v.x for v in vertices))/2,
+                         (min(v.y for v in vertices) + max(v.y for v in vertices))/2, 0))
+        for obj in root.children:
+            for vertex in obj.data.vertices:
+                vertex.co -= offset
+            obj.data.update()
+        write_glb(root, destination / f"{name}.glb")
 
 
 def skyline(mats, out):
@@ -726,6 +795,16 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     opts.assets.mkdir(parents=True,exist_ok=True)
     opts.review.mkdir(parents=True,exist_ok=True)
+    if opts.actors_only:
+        mats = materials()
+        triangles = {"rider": rider(mats, opts.assets, opts.review),
+                     "scooter": scooter(mats, opts.assets, opts.review)}
+        assert triangles["rider"] <= 2000 and triangles["scooter"] <= 3000, triangles
+        print(triangles)
+        return
+    if opts.scale_only:
+        scale_references(materials(), opts.assets)
+        return
     manifest, hashes, layers = read_layers()
     route_line = LineString(ROUTE)
     mats = materials()
