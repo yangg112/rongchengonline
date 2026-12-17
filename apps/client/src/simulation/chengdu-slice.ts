@@ -11,11 +11,13 @@ export type SliceZone = {
   water: SlicePolygon[];
   roads: Point[][];
   signs: [x: number, z: number, y: number, yaw: number, width: number, label: number, height?: number][];
+  street?: { file: string; origin: Point; bounds: Rectangle; centerline: Point[] };
 };
 export type SliceData = {
   attribution: string;
   sourceCommit: string;
   labels: string[];
+  signSubtitles?: Record<number, string>;
   zones: SliceZone[];
   route: Point[];
 };

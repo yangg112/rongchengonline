@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'feat/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**']
 
 permissions:
   contents: read
@@ -24,3 +24,17 @@ jobs:
       - run: npm test
       - run: pnpm build
       - run: pnpm run check:bundle
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - name: Capture browser review
+        run: |
+          pnpm --filter @rongcheng/client exec vite preview --host 127.0.0.1 --port 5181 --strictPort &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:5181/ >/dev/null
+          node tools/capture-chengdu-review.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chengdu-browser-review
+          path: outputs/chengdu-review
+          if-no-files-found: warn

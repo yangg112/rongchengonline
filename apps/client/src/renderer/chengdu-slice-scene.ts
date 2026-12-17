@@ -24,7 +24,7 @@ function distanceToZone(x: number, z: number, zone: SliceZone): number {
   return Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - z, z - bottom, 0));
 }
 
-function createAtlas(labels: string[]): THREE.CanvasTexture {
+function createAtlas(labels: string[], subtitles: Record<number, string>): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = labels.length * horizontalSignHeight + Math.ceil(labels.length / 8) * verticalSignHeight;
@@ -32,6 +32,19 @@ function createAtlas(labels: string[]): THREE.CanvasTexture {
   labels.forEach((label, row) => {
     for (const vertical of [false, true]) {
       const { x, y, w, h } = signCell(row, labels.length, vertical);
+      const subtitle = subtitles[row];
+      if (!vertical && subtitle) {
+        context.fillStyle = '#293634';
+        context.fillRect(x, y, w, h);
+        context.textBaseline = 'middle';
+        context.textAlign = 'center';
+        context.fillStyle = '#f1e2c5';
+        context.font = '500 27px "Microsoft YaHei", sans-serif';
+        context.fillText(label, x+w/2, y+22, w-40);
+        context.font = '500 13px "DM Sans", sans-serif';
+        context.fillText(subtitle.toUpperCase(), x+w/2, y+48, w-40);
+        continue;
+      }
       context.fillStyle = row >= 5 ? ['#993c32', '#325955', '#815133', '#283e50'][row % 4]!
         : row === 1 ? '#813e35' : '#31534c';
       context.fillRect(x, y, w, h);
@@ -127,18 +140,27 @@ export interface SliceScene extends CityScene {
   prepareAt(x: number, z: number): Promise<void>;
 }
 
-export async function createSliceScene(data: SliceData, mobile: boolean, onAssetError: (error: unknown) => void): Promise<SliceScene> {
+export async function createSliceScene(
+  data: SliceData, mobile: boolean, onAssetError: (error: unknown) => void, dusk = false,
+): Promise<SliceScene> {
   const scene = new THREE.Scene();
-  const skyColor = '#e2d4c1';
+  const skyColor = dusk ? '#c5a799' : '#e5ddd1';
   scene.background = new THREE.Color(skyColor);
-  scene.fog = new THREE.Fog(skyColor, mobile ? 40 : 56, mobile ? 98 : 128);
-  scene.add(new THREE.HemisphereLight('#dfe9f1', '#aa8d79', 1.62));
-  const sun = new THREE.DirectionalLight('#ffe3bc', 2.15);
-  sun.position.set(-28, 32, 23);
-  scene.add(sun);
+  scene.fog = new THREE.Fog(skyColor, mobile ? 37 : 48, mobile ? 100 : 139);
+  scene.add(new THREE.HemisphereLight(dusk ? '#b9c9ef' : '#ecf3f9', '#a79480', dusk ? 1.32 : 1.83));
+  const sun = new THREE.DirectionalLight(dusk ? '#ffc18d' : '#fff1d6', dusk ? 1.46 : 2.15);
+  const sunOffset = new THREE.Vector3(-22, dusk ? 16 : 33, 16);
+  sun.position.copy(sunOffset);
+  scene.add(sun, sun.target);
+  sun.shadow.autoUpdate = false;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.bias = -.00045;
+  sun.shadow.normalBias = .04;
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 75 });
+  sun.shadow.camera.updateProjectionMatrix();
   const background = new THREE.Mesh(new THREE.SphereGeometry(230, 12, 8), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { upper: { value: new THREE.Color('#9bb9ce') }, horizon: { value: new THREE.Color(skyColor) } },
+    uniforms: { upper: { value: new THREE.Color(dusk ? '#838db0' : '#a0c4dc') }, horizon: { value: new THREE.Color(skyColor) } },
     vertexShader: `varying float height;
       void main() { height = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `uniform vec3 upper; uniform vec3 horizon; varying float height;
@@ -155,21 +177,39 @@ export async function createSliceScene(data: SliceData, mobile: boolean, onAsset
   ground.position.set(80, -.075, 0);
   scene.add(ground);
   const loadAsset = createAssetLoader();
-  const atlas = createAtlas(data.labels);
+  const atlas = createAtlas(data.labels, data.signSubtitles ?? {});
   const signMaterial = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide });
   const surfaces = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const loaded = new Map<string, { group: THREE.Group; lod: THREE.Object3D[]; signs: THREE.Mesh | undefined; level: number }>();
+  const loaded = new Map<string, { group: THREE.Group; lod: THREE.Object3D[][]; signs: THREE.Mesh | undefined; level: number }>();
   const pending = new Map<string, Promise<void>>();
   const failed = new Set<string>();
   let disposed = false;
   const loadZone = (zone: SliceZone): Promise<void> => {
-    const request = loadAsset(zone.id + '.glb', [zone.origin[0], 0, zone.origin[1]]).then(({ scene: group }) => {
+    const request = Promise.all([
+      loadAsset(zone.id + '.glb', [zone.origin[0], 0, zone.origin[1]]),
+      zone.street && loadAsset(zone.street.file, [zone.street.origin[0], 0, zone.street.origin[1]]),
+    ]).then(([base, street]) => {
+      const group = new THREE.Group();
+      group.add(base.scene);
+      if (street) group.add(street.scene);
       if (disposed) { disposeMeshes(group); return; }
-      const roots = group.children[0]?.children ?? [];
+      const roots = base.scene.children[0]?.children ?? [];
       roots.forEach((section) => batchSection(section, surfaces));
-      const lod = roots.filter((object) => /^LOD[012]/.test(object.name))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      lod.forEach((level, index) => { level.visible = index === 0; });
+      const streetSections = street ? street.scene.children[0]?.children ?? [] : [];
+      if (street && !mobile) {
+        street.scene.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          object.castShadow = !Array.isArray(object.material) && !object.material.transparent
+            && /^LOD/.test(object.parent?.name ?? '');
+          object.receiveShadow = true;
+        });
+        sun.target.position.copy(street.scene.position);
+        sun.position.copy(sun.target.position).add(sunOffset);
+        sun.shadow.needsUpdate = true;
+      }
+      const lod = Array.from({ length: 3 }, (_, level) =>
+        [...roots, ...streetSections].filter((section) => section.name.startsWith('LOD' + level)));
+      lod.forEach((models, index) => models.forEach((model) => { model.visible = index === 0; }));
       const signs = signsForZone(zone, signMaterial, data.labels.length);
       if (signs) scene.add(signs);
       loaded.set(zone.id, { group, lod, signs, level: 0 });
@@ -223,10 +263,12 @@ export async function createSliceScene(data: SliceData, mobile: boolean, onAsset
       const level = distance < near + (current.level === 0 ? 4 : 0) ? 0
         : distance < far + (current.level === 1 ? 5 : 0) ? 1 : 2;
       if (level !== current.level) {
-        current.lod.forEach((model, index) => { model.visible = index === level; });
+        current.lod.forEach((models, index) => models.forEach((model) => { model.visible = index === level; }));
         current.level = level;
+        if (zone.street && !mobile) sun.shadow.needsUpdate = true;
       }
       if (current.signs) current.signs.visible = level === 0;
+      if (zone.street && !mobile) sun.castShadow = distance < 32;
     }
   }
   return {

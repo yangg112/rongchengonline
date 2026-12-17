@@ -16,11 +16,11 @@ test('the route models use the approved v8 source and remain scoped to four slic
     assert.equal(slice.sourceSha256[file], hash, file);
   }
   assert.deepEqual(slice.zones.map((zone) => zone.id), ['tianfu', 'shudu', 'chunxi', 'taikoo']);
-  assert.equal(slice.visualVersion, 2);
+  assert.equal(slice.visualVersion, 3);
   assert.ok(slice.triangles.rider <= 2_000);
   assert.ok(slice.triangles.scooter <= 3_000);
   for (const name of [...slice.zones.map((zone) => zone.id), 'rider', 'scooter', 'tower339',
-    'modules/taikoo-tile-roof', 'modules/taikoo-glass-box', 'modules/taikoo-timber-front']) {
+    'modules/taikoo-tile-roof', 'modules/taikoo-glass-box', 'modules/taikoo-timber-front', 'taikoo-street']) {
     const glb = readFileSync(new URL(name + '.glb', assets));
     assert.equal(glb.toString('ascii', 0, 4), 'glTF');
     assert.equal(glb.readUInt32LE(8), glb.byteLength);
@@ -29,12 +29,32 @@ test('the route models use the approved v8 source and remain scoped to four slic
     if (name === 'tianfu') {
       assert.ok(header.nodes.some((node) => node.extensions?.EXT_mesh_gpu_instancing));
     }
+    if (name === 'taikoo-street') {
+      assert.ok(header.images.length >= 4);
+      assert.ok(header.materials.some((material) => material.alphaMode === 'BLEND'));
+      assert.ok(header.materials.some((material) => material.emissiveFactor?.some((value) => value > 0)));
+      assert.deepEqual(header.nodes.flatMap((node) => node.name.match(/^LOD[0-2](?=\.|$)/)?.[0] ?? []).sort(),
+        ['LOD0', 'LOD1', 'LOD2']);
+    }
   }
   assert.ok(slice.zones.find((zone) => zone.id === 'chunxi').signs.some((sign) => sign[6] > sign[4]));
   for (const zone of slice.zones) {
     for (const [, , , , width, label, height] of zone.signs) {
       assert.ok(width > 0 && label >= 0 && label < slice.labels.length && (height === undefined || height > 0));
     }
+  }
+});
+
+test('the Taikoo sample stays on the v8 corridor and leaves its center clear', () => {
+  const zone = slice.zones.find(({ id }) => id === 'taikoo');
+  assert.equal(zone.street.file, 'taikoo-street.glb');
+  assert.ok(zone.roads.some(([first, last]) =>
+    JSON.stringify([last, first]) === JSON.stringify(zone.street.centerline)));
+  const collision = createSliceCollision(slice.zones);
+  const [[x1, z1], [x2, z2]] = zone.street.centerline;
+  for (let i = 0; i <= 50; i++) {
+    const along = i / 50;
+    assert.ok(collision.canStand(x1 + (x2 - x1) * along, z1 + (z2 - z1) * along));
   }
 });
 

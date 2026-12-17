@@ -23,6 +23,11 @@ import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
 
 const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
+const reviewPositions = {
+  plaza: { x: 0, z: 4, facing: Math.PI },
+  chunxi: { x: 144, z: 51, facing: -3 },
+  taikoo: { x: 177.24, z: 36.19, facing: -.4711 },
+};
 
 function deliveryErrorText(code: string): string {
   switch (code) {
@@ -47,13 +52,17 @@ function vehicleErrorText(code: string): string {
 export async function createGame(container: HTMLElement): Promise<{ dispose(): void }> {
   const endpoint = import.meta.env.VITE_CITY_SERVER_URL?.trim();
   const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 620;
-  const classic = new URLSearchParams(location.search).get('map') === 'classic';
+  const query = new URLSearchParams(location.search);
+  const classic = query.get('map') === 'classic';
+  const requestedReview = query.get('review');
+  const reviewPosition = requestedReview && Object.hasOwn(reviewPositions, requestedReview)
+    ? reviewPositions[requestedReview as keyof typeof reviewPositions] : undefined;
   let sliceData: SliceData | undefined;
   let slice: SliceScene | undefined;
   if (!endpoint && !classic) {
     const { createSliceScene, loadSliceData } = await import('../renderer/chengdu-slice-scene.js');
     sliceData = await loadSliceData();
-    slice = await createSliceScene(sliceData, mobile, (error) => showAssetFailure(container, error));
+    slice = await createSliceScene(sliceData, mobile, (error) => showAssetFailure(container, error), query.get('light') === 'dusk');
     container.dataset.cityLayout = 'chengdu-v8';
   }
   const sliceCollision = sliceData && createSliceCollision(sliceData.zones);
@@ -64,7 +73,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   const soloLayout = slice ? 'chengdu-v8' : 'tianfu';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(mobile ? 1 : clampRenderPixelRatio(window.devicePixelRatio));
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = Boolean(slice && !mobile);
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -77,8 +87,12 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   const camera = new THREE.PerspectiveCamera(slice ? chengduCamera.fov : soloCity ? 62 : 55, 1, 0.1, slice ? 400 : soloCity ? 155 : 100);
   const player = createPlayerState();
   if (soloCity) Object.assign(player.position, slice ? SLICE_ORIGIN : TIANFU_ORIGIN);
+  if (slice && reviewPosition && sliceCollision?.canStand(reviewPosition.x, reviewPosition.z)) {
+    player.position = { x: reviewPosition.x, z: reviewPosition.z };
+    player.facing = reviewPosition.facing;
+  }
   let browserStorage: Storage | undefined;
-  if (!endpoint) {
+  if (!endpoint && !reviewPosition) {
     try { browserStorage = window.localStorage; } catch { /* Play in memory when storage is blocked. */ }
   }
   const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, soloLayout, sliceCollision?.canStand) : undefined;

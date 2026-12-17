@@ -44,6 +44,7 @@ def arguments():
     parser.add_argument("--review", type=Path, default=ROOT / "outputs/chengdu-v8-slice")
     parser.add_argument("--actors-only", action="store_true")
     parser.add_argument("--scale-only", action="store_true")
+    parser.add_argument("--taikoo-only", action="store_true")
     opts = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     opts.assets = ROOT / opts.assets
     opts.review = ROOT / opts.review
@@ -292,7 +293,7 @@ def write_glb(root, file):
                               export_gpu_instances=True, export_animations=False, export_yup=True)
 
 
-def zone_geometry(zone, bounds, layers, mats, target):
+def zone_geometry(zone, bounds, layers, mats, target, street=None):
     region = box(*bounds)
     origin = (region.centroid.x, region.centroid.y)
     root = parent_object(zone)
@@ -372,6 +373,12 @@ def zone_geometry(zone, bounds, layers, mats, target):
     for feature in layers["buildings"]:
         shape = polygon(feature)
         if not region.covers(shape.representative_point()) or shape.area < .85:
+            continue
+        if street and shape.intersects(street.REPLACEMENT):
+            pieces = polygons(shape.difference(street.REPLACEMENT.buffer(.07)))
+            for index, piece in enumerate(pieces):
+                if piece.area >= 2:
+                    candidates.append(({**feature, "id": f"{feature['id']}-adjacent-{index}"}, piece, False))
             continue
         landmark = feature["id"] in {"science-museum-main","sports-center"}
         if not landmark and plaza.covers(shape.representative_point()):
@@ -517,9 +524,18 @@ def zone_geometry(zone, bounds, layers, mats, target):
         if obj.hide_render:
             for child in obj.children_recursive:
                 child.hide_render = True
-    return {"id": zone, "bounds": bounds, "origin": origin, "buildings": buildings,
+    if street:
+        for index, shape in enumerate(street.FOOTPRINTS):
+            buildings.append({"id": f"taikoo-v3-{index+1}", "outline": list(shape.exterior.coords), "holes": []})
+        signs = [sign for sign in signs if not street.PAVING.covers(Point(sign[0],sign[1]))]
+        signs.extend(street.emit(Batch, parent_object, color, blender_point, oval_mesh, write_glb, target))
+    result = {"id": zone, "bounds": bounds, "origin": origin, "buildings": buildings,
             "water": [{"outline": list(w.exterior.coords), "holes": [list(r.coords) for r in w.interiors]}
                       for w in polygons(water)], "roads": roads, "signs": signs}, ortho
+    if street:
+        result[0]["street"] = {"file": "taikoo-street.glb", "origin": street.ORIGIN,
+                               "bounds": street.PAVING.bounds, "centerline": [street.START, street.END]}
+    return result
 
 
 def lines(geometry):
@@ -726,6 +742,38 @@ def render_review(out):
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"chengdu-v8-slice.blend"))
 
 
+def render_taikoo_review(out, street):
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    shading = scene.display.shading
+    shading.light = "STUDIO"
+    shading.color_type = "MATERIAL"
+    shading.show_shadows = True
+    shading.show_cavity = True
+    shading.background_type = "WORLD"
+    scene.world = bpy.data.worlds.new("Taikoo review background")
+    scene.world.color = (.23,.29,.32)
+    scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 960
+    data = bpy.data.cameras.new("Taikoo review camera")
+    camera = bpy.data.objects.new("Taikoo review camera", data)
+    bpy.context.collection.objects.link(camera)
+    scene.camera = camera
+    data.type = "ORTHO"
+    data.ortho_scale = 27
+    center = Vector(blender_point(*street.ORIGIN,0))
+    camera.location = center + Vector((0,0,48))
+    camera.rotation_euler = (0,0,0)
+    scene.render.filepath = str(out/"taikoo-blender-ortho.png")
+    bpy.ops.render.render(write_still=True)
+    camera.location = Vector(blender_point(*street.world(14,22),26))
+    camera.rotation_euler = (center + Vector((0,0,3)) - camera.location).to_track_quat("-Z","Y").to_euler()
+    scene.render.filepath = str(out/"taikoo-blender-roofs.png")
+    bpy.ops.render.render(write_still=True)
+
+
 def checked_route(zones):
     """Find a continuous walkable line through the required stops."""
     from functools import lru_cache
@@ -791,6 +839,7 @@ def main():
     from shapely.geometry.polygon import orient
     from shapely.ops import substring, unary_union
     import chengdu_visual_modules as art
+    import taikoo_street
     PALETTE.update(art.PALETTE)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     opts.assets.mkdir(parents=True,exist_ok=True)
@@ -808,9 +857,23 @@ def main():
     manifest, hashes, layers = read_layers()
     route_line = LineString(ROUTE)
     mats = materials()
+    if opts.taikoo_only:
+        runtime_file = opts.assets / "slice.json"
+        runtime = json.loads(runtime_file.read_text(encoding="utf-8"))
+        assert runtime["sourceSha256"] == hashes, "The approved v8 source has changed"
+        name, bounds = ZONES[-1]
+        zone, _ = zone_geometry(name, bounds, layers, mats, opts.assets, taikoo_street)
+        runtime["zones"][-1] = zone
+        runtime["route"] = checked_route(runtime["zones"])
+        runtime["labels"] = LABELS + taikoo_street.LABELS
+        runtime["signSubtitles"] = taikoo_street.TEXT
+        runtime["visualVersion"] = 3
+        runtime_file.write_text(json.dumps(runtime, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
+        render_taikoo_review(opts.review, taikoo_street)
+        return
     zones, measurements = [], []
     for name, bounds in ZONES:
-        zone, orthographic = zone_geometry(name,bounds,layers,mats,opts.assets)
+        zone, orthographic = zone_geometry(name,bounds,layers,mats,opts.assets, taikoo_street if name == "taikoo" else None)
         zones.append(zone)
         measurements.extend(orthographic)
     triangles = {"rider": rider(mats,opts.assets,opts.review), "scooter": scooter(mats,opts.assets,opts.review)}
@@ -820,8 +883,9 @@ def main():
     module_dir.mkdir(exist_ok=True)
     art.export_modules(Batch, parent_object, mats, write_glb, module_dir, blender_point)
     walkable = checked_route(zones)
-    runtime = {"visualVersion": 2, "sourceCommit": LOCKED_COMMIT, "sourceSha256": hashes, "attribution": manifest["meta"]["attribution"],
-               "labels": LABELS,"zones": zones, "route": walkable, "triangles": triangles}
+    runtime = {"visualVersion": 3, "sourceCommit": LOCKED_COMMIT, "sourceSha256": hashes, "attribution": manifest["meta"]["attribution"],
+               "labels": LABELS + taikoo_street.LABELS, "signSubtitles": taikoo_street.TEXT,
+               "zones": zones, "route": walkable, "triangles": triangles}
     (opts.assets/"slice.json").write_text(json.dumps(runtime,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     exact = [source.hausdorff_distance(model) for source,model,is_exact in measurements if is_exact]
     simplified = [source.hausdorff_distance(model) for source,model,is_exact in measurements if not is_exact]
