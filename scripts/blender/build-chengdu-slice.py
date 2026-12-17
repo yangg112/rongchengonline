@@ -42,7 +42,11 @@ def arguments():
     parser.add_argument("--deps", type=Path, required=True)
     parser.add_argument("--assets", type=Path, default=ROOT / "apps/client/public/assets/models/v8")
     parser.add_argument("--review", type=Path, default=ROOT / "outputs/chengdu-v8-slice")
-    return parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    opts = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    opts.assets = ROOT / opts.assets
+    opts.review = ROOT / opts.review
+    opts.deps = ROOT / opts.deps
+    return opts
 
 
 def read_layers():
@@ -218,26 +222,6 @@ def facade_edge(batch, length, a, b, height, store, label_rows, signs):
                           round(min(length*.68, 5.2), 2), label_rows.pop(0)])
 
 
-def pitched_roof(batch, shape, top):
-    outline = shape.minimum_rotated_rectangle
-    # Insets keep the roof within the mapped footprint, including narrow lanes.
-    if shape.area / outline.area < .88 or shape.interiors:
-        return
-    corners = list(orient(outline, sign=-1).exterior.coords)[:-1]
-    if math.dist(corners[0], corners[1]) < math.dist(corners[1], corners[2]):
-        corners = corners[1:] + corners[:1]
-    a, b, c, d = corners
-    ridge_a = ((a[0]+d[0])/2, (a[1]+d[1])/2)
-    ridge_b = ((b[0]+c[0])/2, (b[1]+c[1])/2)
-    peak = top + min(1.35, math.dist(b,c)*.33)
-    pa, pb, pc, pd = [blender_point(*point, top) for point in corners]
-    r0, r1 = blender_point(*ridge_a, peak), blender_point(*ridge_b, peak)
-    for face in ([pa,pb,r1,r0], [r0,r1,pc,pd], [pd,pa,r0], [pb,pc,r1]):
-        batch.face("roof", face)
-    ridge = LineString([ridge_a, ridge_b]).buffer(.067, cap_style="flat").intersection(shape)
-    batch.extrude(ridge, peak-.03, peak+.07, "charcoal", "grey")
-
-
 def ellipse(x, z, sx, sz):
     return Polygon([(x+sx*math.cos(i*math.tau/48), z+sz*math.sin(i*math.tau/48)) for i in range(48)])
 
@@ -327,6 +311,23 @@ def zone_geometry(zone, bounds, layers, mats, target):
     base.polygon(walk.difference(surface), .055, "stone")
     base.polygon(curb, .073, "curb")
     base.polygon(surface, .026, "road")
+    if zone in ("chunxi", "taikoo"):
+        pedestrian = unary_union([line.buffer(f["width"]/2+.24, cap_style="flat")
+                                  for f,line in paths if f.get("sourceClass") in ("pedestrian", "footway", "path")
+                                  and f["grade"] == "surface"]).intersection(region)
+        motor = unary_union([line.buffer(f["width"]/2+.14, cap_style="flat")
+                             for f,line in paths if f["class"] != "lane"]).intersection(region)
+        alleys = pedestrian.difference(motor)
+        if zone == "taikoo":
+            stone_corridor = box(158,16,185,50)
+            stone_lanes = unary_union([line.buffer(f["width"]/2, cap_style="flat")
+                                      for f,line in paths if f["class"] == "lane" and f["grade"] == "surface"])
+            alleys = alleys.union(stone_lanes.intersection(stone_corridor).difference(motor))
+        base.polygon(alleys, .048, "granite")
+        art.paving(detail, alleys, .067, .74, .51, limit=2800)
+        art.paving(detail, walk.difference(surface).intersection(route_line.buffer(12)), .064, .81, .54, limit=2100)
+    else:
+        alleys = Polygon()
     roads = []
     square_shape = next(polygon(f) for f in layers["openSpaces"] if f["id"] == "tianfu-square")
     marked_surface = surface.difference(square_shape)
@@ -357,19 +358,7 @@ def zone_geometry(zone, bounds, layers, mats, target):
         open_spaces.append(list(shape.exterior.coords))
         base.polygon(shape, .065, "stone")
         if feature["id"] == "tianfu-square":
-            medallion = ellipse(0,0,3.1,3.1)
-            for x in [-10, -6, -2, 2, 6, 10]:
-                detail.polygon(LineString([(x,-10),(x,11)]).buffer(.034).intersection(shape).difference(medallion), .071, "curb")
-            for z in [-6,-3,0,3,6,9]:
-                detail.polygon(LineString([(-16,z),(16,z)]).buffer(.034).intersection(shape).difference(medallion), .073, "curb")
-            detail.polygon(medallion.difference(ellipse(0,0,2.8,2.8)), .076, "gold")
-            detail.polygon(ellipse(0,0,2.8,2.8), .076, "stone")
-            for x in [-10.15, 10.15]:
-                detail.extrude(ellipse(x,2.4,2.1,2.1), .04,.24,"curb","stone")
-                detail.polygon(ellipse(x,2.4,1.76,1.76), .245, "water")
-                for z in [-3.8, 7.45]:
-                    detail.block(x,z,.055,5,1.2,.21,"green")
-                    trees.extend(((x-1.2,z), (x+1.2,z)))
+            art.plaza_art(detail, shape, ellipse, trees, blender_point)
     blocks = [polygon(f).intersection(region) for f in layers["blocks"] if polygon(f).intersects(region)]
     base.polygon(unary_union(blocks).difference(walk.union(green).union(water)).difference(
         unary_union([Polygon(shape) for shape in open_spaces])), -.018, "stone")
@@ -400,6 +389,8 @@ def zone_geometry(zone, bounds, layers, mats, target):
         ):
             continue
         selected.append((feature, shape, landmark))
+    obstacles = unary_union([shape for _,shape,_ in selected])
+    frontage_line = route_line.union(LineString([(167.5,20.8),(173,24),(176,34),(172,45)])) if zone == "taikoo" else route_line
     for feature, shape, landmark in sorted(selected, key=lambda item: route_line.distance(item[1])):
         dist = route_line.distance(shape)
         if dist > 29 and shape.area < 20:
@@ -416,47 +407,45 @@ def zone_geometry(zone, bounds, layers, mats, target):
         shapes.append(near_shape)
         ortho.append((shape, near_shape, exact))
         if feature["id"] == "sports-center":
-            center = shape.centroid
-            detail.polygon(shape, .04, "green")
-            for level in range(5):
-                outside = shape.buffer(-level*.52)
-                inside = shape.buffer(-2.6-level*.22)
-                detail.extrude(outside.difference(inside), level*.43, level*.43+.43,
-                               "cream" if level%2==0 else "grey", "stone")
-            detail.polygon(ellipse(center.x,center.y,7.2,6.4), .071, "green")
+            art.stadium(detail, shape)
             medium.extrude(shape.difference(shape.buffer(-2.6)), 0, 2.2, "cream", "stone")
             distant.extrude(shape.difference(shape.buffer(-2.6)), 0, 2.0, "cream", "stone")
             continue
         if feature["id"] == "science-museum-main":
-            height = 5.5
-            detail.extrude(shape, 0, height, "cream", "curb")
-            for level in range(5):
-                step = shape.buffer(.4).intersection(box(-12,-23.0,11,-20.75-level*.27))
-                detail.extrude(step,.01,.11*(level+1),"stone","stone")
-            detail.extrude(shape.buffer(-1.2),height,height+.55,"glass","roof")
-            detail.extrude(box(-3.84,-23.22,2.77,-22.29),.47,3.72,"glass","grey")
-            detail.extrude(box(-4.18,-23.55,3.1,-21.98),3.72,3.91,"grey","grey")
-            detail.extrude(box(-7.57,-23.36,-4.17,-22.64),1.43,3.22,"glass","glass")
-            detail.extrude(box(2.93,-23.45,6.34,-22.89),1.43,3.22,"glass","glass")
-            for x in [-5,-3,-1,1,3,5]:
-                detail.block(x,-22.48,.43,.26,.31,3.36,"cream")
+            height = 5.7
+            art.science_museum(detail, shape, height)
+            signs.append([-.44,-22.06,5.37,0,4.8,1])
         elif feature["id"] == "building-178768220-0-12":
             # The registered aerial shows a low entrance canopy on the plaza axis.
             # Retain its perimeter and use a stylized roof height.
             height = .72
             detail.extrude(near_shape, .02, height, "stone", "grey")
             detail.extrude(near_shape.buffer(-.52), height, 1.05, "grey", "glass")
+        elif zone in ("chunxi", "taikoo") and frontage_line.distance(shape) < 24 and shape.area > 3:
+            style, height = art.weighted_style(feature["id"], shape, zone)
+            shade = {"timber": "cream", "glass": "glass", "retail": shade}[style]
+            detail.extrude(near_shape, 0, height, shade, "granite" if style == "glass" else "roof")
+            seed = int(hashlib.md5(feature["id"].encode()).hexdigest()[-3:], 16)
+            if style == "timber":
+                art.tile_roof(detail, near_shape, height, blender_point)
+                art.tile_roof(medium, near_shape, height, blender_point, ribs=False)
+            if style == "retail" and shape.area >= 140:
+                upper = near_shape.buffer(-.9).simplify(.15, preserve_topology=True)
+                for crown in polygons(upper):
+                    if crown.area > 18:
+                        top = height+min(7.5,math.sqrt(crown.area)*.51)
+                        detail.extrude(crown, height-.02, top, "glass", "granite")
+                        for a,b in zip(list(orient(crown).exterior.coords),list(orient(crown).exterior.coords)[1:]):
+                            if math.dist(a,b)>1.25:
+                                art.curtain_wall(art.Bay(detail,a,b), top, "glass-light", height+.13)
+                        medium.extrude(crown, height-.02, top, "glass", "granite")
+                        distant.extrude(crown, height-.02, top, "glass", "granite")
+            art.street_facades(detail, near_shape, height, style, frontage_line.distance(shape) < 13,
+                               obstacles, frontage_line, signs, label_queue, seed)
         else:
-            modern_glass = zone == "taikoo" and abs(shape.centroid.x-170) < 18 and shape.area > 19 and (
-                int(hashlib.md5(feature["id"].encode()).hexdigest()[-2:], 16) % 4 == 0)
-            if zone == "taikoo" and dist < 14:
-                height = min(height, 5)
-            detail.extrude(near_shape, 0, height, "glass" if modern_glass else shade, "roof")
-            if zone == "taikoo" and dist < 22 and not modern_glass:
-                pitched_roof(detail, near_shape, height)
+            detail.extrude(near_shape, 0, height, shade, "roof")
             if dist < 25 and shape.area > 8:
-                storefront = ("rust" if len(label_queue)%2 else "teal") if zone in ("chunxi","taikoo") else None
-                facade(detail, near_shape, height, storefront, label_queue, signs)
+                facade(detail, near_shape, height, None, label_queue, signs)
         medium.extrude(shape if exact else shape.simplify(.45), 0, height, shade, "roof")
         if exact or shape.area >= 10:
             distant.extrude(shape if landmark else shape.simplify(.75), 0, height, shade, "roof")
@@ -466,12 +455,35 @@ def zone_geometry(zone, bounds, layers, mats, target):
     from shapely.affinity import translate
     shade = unary_union([translate(shape, xoff=1.2, yoff=-.8).buffer(.23, quad_segs=3)
                          for shape in shapes if shape.area > 12])
-    base.polygon(shade.intersection(surface).difference(built).difference(square_shape), .033, "road-shadow")
+    base.polygon(shade.intersection(surface).difference(built.union(alleys).union(square_shape)), .033, "road-shadow")
+    prop_points = {
+        "tianfu": [(-11.7,6.5,"bench"),(11.8,6.5,"bench"),(13,4.5,"bin")],
+        "chunxi": [(143,46.15,"bench"),(144.3,46.15,"bin"),(145.35,46.4,"lamp"),(139.2,44.5,"lamp"),
+                   (145.22,47.72,"bike"),(146.24,48.16,"bike")],
+        "taikoo": [(170,23,"tea"),(176.6,24,"bench"),(176.1,24.8,"bin"),(176.55,21.2,"lamp")],
+    }
+    from shapely.ops import nearest_points
+    occupied = Polygon()
+    for x,z,kind in prop_points.get(zone, []):
+        point = Point(x,z)
+        radius = {"tea": .76, "bench": .62, "bike": .48, "lamp": .16, "bin": .22}[kind]
+        allowed = region.buffer(-radius).difference(unary_union([
+            built.buffer(radius), surface.buffer(radius), water.buffer(radius),
+            route_line.buffer(radius+.9), occupied.buffer(radius+.12),
+        ]))
+        if allowed.is_empty or allowed.distance(point) > 2.65:
+            continue
+        placement = nearest_points(allowed, point)[0]
+        occupied = occupied.union(placement.buffer(radius))
+        if kind == "bike":
+            art.bicycle(detail, placement.x, placement.y, blender_point)
+        else:
+            art.terrace_props(detail, placement.x, placement.y, kind, oval_mesh)
     for f,line in paths:
         if f["class"] == "arterial":
             for path in lines(line.intersection(region)):
                 other_streets(detail,path,surface,built,trees)
-    anchors = {"tianfu": [(-9,7,0),(-4,-18,1),(20.9,-54,2)],
+    anchors = {"tianfu": [(-9,7,0),(20.9,-54,2)],
                "chunxi": [(126,24.1,3)], "taikoo":[(171.3,47.9,4)]}
     for x,z,row in anchors.get(zone, []):
         detail.block(x,z,0,.12,.12,2.75,"charcoal")
@@ -542,11 +554,16 @@ def rider(mats, out, review):
     oval(body,0,.015,1.45,.252,.207,.24,"skin")
     oval(body,0,-.008,1.575,.279,.238,.19,"teal")
     oval(body,0,.125,1.61,.242,.14,.05,"charcoal")
+    oval(body,0,-.186,1.571,.154,.068,.047,"white")
     for x in [-.096,.096]:
         oval(body,x,.197,1.47,.024,.016,.031,"charcoal")
     oval(body,0,.21,1.405,.037,.022,.038,"skin")
     body.block(0,-.192,.87,.38,.235,.42,"rust")
+    body.block(0,-.195,1.263,.396,.252,.038,"honey")
     body.block(0,-.319,1.02,.24,.025,.055,"white")
+    for x in (-.142,.142):
+        body.block(x,-.323,.896,.025,.015,.37,"charcoal")
+        body.block(x,.146,.901,.031,.023,.255,"charcoal")
     for sign, leg, arm in [(-1,left,left_arm),(1,right,right_arm)]:
         x = sign*.13
         oval(leg,x,0,.48,.095,.106,.26,"denim")
@@ -566,6 +583,8 @@ def scooter(mats, out, review):
     for z in [-.49,.48]:
         oval_mesh(model,0,z,.225,.087,.225,.225,"charcoal",12,6)
         oval_mesh(model,0,z,.225,.092,.123,.123,"grey",10,5)
+        for x in (-.105,.105):
+            oval_mesh(model,x,z,.225,.019,.055,.055,"charcoal",8,4)
     oval_mesh(model,0,-.24,.39,.218,.43,.15,"teal",10,6)
     oval_mesh(model,0,.38,.47,.166,.19,.283,"teal",10,6)
     model.block(0,.01,.27,.33,.59,.09,"charcoal")
@@ -573,12 +592,14 @@ def scooter(mats, out, review):
     model.block(0,.37,.62,.063,.059,.42,"grey")
     model.block(0,.40,1.05,.59,.067,.06,"charcoal")
     model.block(0,-.56,.61,.39,.35,.30,"rust")
+    model.block(0,-.56,.895,.41,.365,.042,"charcoal")
     model.block(0,-.736,.78,.21,.024,.047,"white")
     for x in [-.262,.262]:
         model.block(x,.395,1.09,.032,.038,.135,"grey")
         oval_mesh(model,x,.395,1.25,.069,.035,.056,"glass",8,4)
     oval_mesh(model,0,.545,.62,.124,.035,.072,"white",8,4)
     oval_mesh(model,0,-.65,.46,.087,.023,.044,"rust",8,4)
+    model.block(0,-.681,.373,.114,.019,.034,"white")
     return export_actor("scooter",mats,out,review,[("frame",(0,0,0),model)])
 
 
@@ -586,7 +607,7 @@ def skyline(mats, out):
     root = parent_object("tower339")
     batch = Batch()
     batch.extrude(ellipse(0,0,1.3,1.3),0,30,"grey","grey")
-    batch.extrude(ellipse(0,0,3.5,3.5),25.2,27.1,"glass","curb")
+    batch.extrude(ellipse(0,0,3.5,3.5),25.2,27.1,"rust","curb")
     batch.extrude(ellipse(0,0,.37,.37),27.1,39,"grey","grey")
     batch.extrude(ellipse(0,0,.17,.17),39,45,"rust","white")
     batch.emit(root,(0,0),mats)
@@ -625,9 +646,9 @@ def render_review(out):
     scene.render.resolution_x = 1300
     scene.render.resolution_y = 800
     for name, eye, look in [
-        ("plaza", (1,4,3.0),(0,-23,2.3)),
-        ("chunxi", (135,45,3.0),(142,37.8,4.6)),
-        ("taikoo", (167.5,20.8,2.8),(178,34,2.7)),
+        ("plaza", (.1,11.1,5.5),(0,-12,1.7)),
+        ("chunxi", (145,50,3.8),(142,37.8,4.0)),
+        ("taikoo", (168.5,20.8,2.8),(177,34,2.3)),
     ]:
         camera.location = blender_point(*eye)
         camera.rotation_euler = (Vector(blender_point(*look))-camera.location).to_track_quat("-Z","Y").to_euler()
@@ -692,13 +713,16 @@ def checked_route(zones):
 
 
 def main():
-    global Polygon, Point, LineString, box, orient, unary_union, substring, triangulate, route_line
+    global Polygon, Point, LineString, box, orient, unary_union, substring, triangulate, route_line, art
     opts = arguments()
     sys.path.insert(0, str(opts.deps))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from shapely import constrained_delaunay_triangles as triangulate
     from shapely.geometry import LineString, Point, Polygon, box
     from shapely.geometry.polygon import orient
     from shapely.ops import substring, unary_union
+    import chengdu_visual_modules as art
+    PALETTE.update(art.PALETTE)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     opts.assets.mkdir(parents=True,exist_ok=True)
     opts.review.mkdir(parents=True,exist_ok=True)
@@ -713,8 +737,11 @@ def main():
     triangles = {"rider": rider(mats,opts.assets,opts.review), "scooter": scooter(mats,opts.assets,opts.review)}
     assert triangles["rider"] <= 2000 and triangles["scooter"] <= 3000, triangles
     skyline(mats,opts.assets)
+    module_dir = opts.assets/"modules"
+    module_dir.mkdir(exist_ok=True)
+    art.export_modules(Batch, parent_object, mats, write_glb, module_dir, blender_point)
     walkable = checked_route(zones)
-    runtime = {"sourceCommit": LOCKED_COMMIT, "sourceSha256": hashes, "attribution": manifest["meta"]["attribution"],
+    runtime = {"visualVersion": 2, "sourceCommit": LOCKED_COMMIT, "sourceSha256": hashes, "attribution": manifest["meta"]["attribution"],
                "labels": LABELS,"zones": zones, "route": walkable, "triangles": triangles}
     (opts.assets/"slice.json").write_text(json.dumps(runtime,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     exact = [source.hausdorff_distance(model) for source,model,is_exact in measurements if is_exact]

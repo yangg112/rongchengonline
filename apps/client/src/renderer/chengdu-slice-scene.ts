@@ -7,6 +7,19 @@ import { SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { CityScene } from './city-scene.js';
 
 const assetRoot = import.meta.env.BASE_URL + 'assets/models/v8/';
+const horizontalSignHeight = 64;
+const verticalSignWidth = 64;
+const verticalSignHeight = 256;
+
+function signCell(row: number, rows: number, vertical: boolean) {
+  if (!vertical) return { x: 0, y: row * horizontalSignHeight, w: 512, h: horizontalSignHeight };
+  return {
+    x: (row % 8) * verticalSignWidth,
+    y: rows * horizontalSignHeight + Math.floor(row / 8) * verticalSignHeight,
+    w: verticalSignWidth,
+    h: verticalSignHeight,
+  };
+}
 
 function distanceToZone(x: number, z: number, zone: SliceZone): number {
   const [left, top, right, bottom] = zone.bounds;
@@ -16,20 +29,35 @@ function distanceToZone(x: number, z: number, zone: SliceZone): number {
 function createAtlas(labels: string[]): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = labels.length * 64;
+  canvas.height = labels.length * horizontalSignHeight + Math.ceil(labels.length / 8) * verticalSignHeight;
   const context = canvas.getContext('2d')!;
   labels.forEach((label, row) => {
-    const y = row * 64;
-    context.fillStyle = ['#244d4a', '#824f3e', '#294857'][row % 3]!;
-    context.fillRect(0, y, 512, 64);
-    context.strokeStyle = '#eedab4';
-    context.lineWidth = 2;
-    context.strokeRect(7, y + 5, 498, 54);
-    context.fillStyle = '#fff6df';
-    context.font = 'bold 39px "Microsoft YaHei", sans-serif';
-    context.textBaseline = 'middle';
-    context.textAlign = 'center';
-    context.fillText(label, 256, y + 32, 465);
+    for (const vertical of [false, true]) {
+      const { x, y, w, h } = signCell(row, labels.length, vertical);
+      context.fillStyle = row >= 5 ? ['#993c32', '#325955', '#815133', '#283e50'][row % 4]!
+        : row === 1 ? '#813e35' : '#31534c';
+      context.fillRect(x, y, w, h);
+      context.strokeStyle = '#e8c788';
+      context.lineWidth = vertical ? 2 : 3;
+      context.strokeRect(x + 5, y + 5, w - 10, h - 10);
+      context.fillStyle = '#fff0c7';
+      context.font = `${vertical ? 32 : 43}px "Microsoft YaHei", sans-serif`;
+      context.textBaseline = 'middle';
+      context.textAlign = 'center';
+      if (vertical) {
+        [...label].forEach((character, index) => {
+          context.fillText(character, x + w / 2, y + (index + .5) * h / label.length, 47);
+        });
+      } else {
+        const width = w * .91;
+        // The raster cell is wide. Keep room for the middle strokes of short labels.
+        context.save();
+        context.translate(x + w * .5, y + h * .5);
+        context.scale(Math.min(2, 10 / label.length), 1);
+        context.fillText(label, 0, 0, width / Math.min(2, 10 / label.length));
+        context.restore();
+      }
+    }
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -37,11 +65,15 @@ function createAtlas(labels: string[]): THREE.CanvasTexture {
 }
 
 function signsForZone(zone: SliceZone, material: THREE.Material, rows: number): THREE.Mesh | undefined {
-  const items = zone.signs.map(([x, z, y, yaw, width, row]) => {
-    const geometry = new THREE.PlaneGeometry(width, width * .21);
+  const atlasHeight = rows * horizontalSignHeight + Math.ceil(rows / 8) * verticalSignHeight;
+  const items = zone.signs.map(([x, z, y, yaw, width, row, height]) => {
+    const vertical = height !== undefined && height > width;
+    const cell = signCell(row, rows, vertical);
+    const geometry = new THREE.PlaneGeometry(width, height ?? Math.min(.52, width * .21));
     const uv = geometry.getAttribute('uv');
     for (let index = 0; index < uv.count; index++) {
-      uv.setY(index, (rows - 1 - row + .04 + uv.getY(index) * .92) / rows);
+      uv.setXY(index, (cell.x + 2 + uv.getX(index) * (cell.w - 4)) / 512,
+        1 - (cell.y + cell.h - 2 - uv.getY(index) * (cell.h - 4)) / atlasHeight);
     }
     return geometry.rotateY(yaw).translate(x, y, z);
   });
@@ -99,21 +131,21 @@ export interface SliceScene extends CityScene {
 
 export async function createSliceScene(data: SliceData, mobile: boolean): Promise<SliceScene> {
   const scene = new THREE.Scene();
-  const skyColor = '#d6e1df';
+  const skyColor = '#e2d4c1';
   scene.background = new THREE.Color(skyColor);
   scene.fog = new THREE.Fog(skyColor, mobile ? 40 : 56, mobile ? 98 : 128);
-  scene.add(new THREE.HemisphereLight('#f0f7fa', '#9b947d', 2.05));
-  const sun = new THREE.DirectionalLight('#fff0d8', 1.95);
-  sun.position.set(-28, 45, 18);
+  scene.add(new THREE.HemisphereLight('#dfe9f1', '#aa8d79', 1.62));
+  const sun = new THREE.DirectionalLight('#ffe3bc', 2.15);
+  sun.position.set(-28, 32, 23);
   scene.add(sun);
   const background = new THREE.Mesh(new THREE.SphereGeometry(230, 12, 8), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { upper: { value: new THREE.Color('#a5c9dd') }, horizon: { value: new THREE.Color(skyColor) } },
+    uniforms: { upper: { value: new THREE.Color('#9bb9ce') }, horizon: { value: new THREE.Color(skyColor) } },
     vertexShader: `varying float height;
       void main() { height = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `uniform vec3 upper; uniform vec3 horizon; varying float height;
       void main() {
-        gl_FragColor = vec4(mix(horizon, upper, smoothstep(-.02, .61, height)), 1.);
+        gl_FragColor = vec4(mix(horizon, upper, smoothstep(-.055, .31, height)), 1.);
         #include <colorspace_fragment>
       }`,
   }));

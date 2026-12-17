@@ -10,7 +10,7 @@ export type SliceZone = {
   buildings: SlicePolygon[];
   water: SlicePolygon[];
   roads: Point[][];
-  signs: [number, number, number, number, number, number][];
+  signs: [x: number, z: number, y: number, yaw: number, width: number, label: number, height?: number][];
 };
 export type SliceData = {
   attribution: string;

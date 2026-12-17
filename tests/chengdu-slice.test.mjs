@@ -16,9 +16,11 @@ test('the route models use the approved v8 source and remain scoped to four slic
     assert.equal(slice.sourceSha256[file], hash, file);
   }
   assert.deepEqual(slice.zones.map((zone) => zone.id), ['tianfu', 'shudu', 'chunxi', 'taikoo']);
+  assert.equal(slice.visualVersion, 2);
   assert.ok(slice.triangles.rider <= 2_000);
   assert.ok(slice.triangles.scooter <= 3_000);
-  for (const name of [...slice.zones.map((zone) => zone.id), 'rider', 'scooter', 'tower339']) {
+  for (const name of [...slice.zones.map((zone) => zone.id), 'rider', 'scooter', 'tower339',
+    'modules/taikoo-tile-roof', 'modules/taikoo-glass-box', 'modules/taikoo-timber-front']) {
     const glb = readFileSync(new URL(name + '.glb', assets));
     assert.equal(glb.toString('ascii', 0, 4), 'glTF');
     assert.equal(glb.readUInt32LE(8), glb.byteLength);
@@ -26,6 +28,12 @@ test('the route models use the approved v8 source and remain scoped to four slic
     assert.ok(header.bufferViews.some((view) => view.extensions?.EXT_meshopt_compression), name);
     if (name === 'tianfu') {
       assert.ok(header.nodes.some((node) => node.extensions?.EXT_mesh_gpu_instancing));
+    }
+  }
+  assert.ok(slice.zones.find((zone) => zone.id === 'chunxi').signs.some((sign) => sign[6] > sign[4]));
+  for (const zone of slice.zones) {
+    for (const [, , , , width, label, height] of zone.signs) {
+      assert.ok(width > 0 && label >= 0 && label < slice.labels.length && (height === undefined || height > 0));
     }
   }
 });

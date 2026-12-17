@@ -63,7 +63,8 @@ def main():
     reference = Image.composite(review, base, mask)
     private = ROOT / "docs/map-check/private/v8"
     private.mkdir(parents=True, exist_ok=True)
-    Image.alpha_composite(reference, overlays).save(private / "slice-ortho-geotiff.png")
+    private_name = "slice-v2-ortho-geotiff.png" if runtime.get("visualVersion") == 2 else "slice-ortho-geotiff.png"
+    Image.alpha_composite(reference, overlays).save(private / private_name)
 
 
 if __name__ == "__main__":
