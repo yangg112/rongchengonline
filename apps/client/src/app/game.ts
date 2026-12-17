@@ -1,0 +1,412 @@
+import * as THREE from 'three';
+import { cityMovementSpeed, type CityMovementInput, type DeliveryCommand, type DeliveryUpdate } from '@rongcheng/shared';
+import { createCityPhone } from '../ui/city-phone.js';
+import { deliveryTarget, getDeliveryNavigation } from '../ui/delivery-navigation.js';
+import { createDeliveryMarker } from '../renderer/delivery-marker.js';
+import '../ui/city-phone.css';
+import { createInputController, movementVectorRelativeToCamera } from '../controls/input.js';
+import type { connectToCity } from '../network/city-connection.js';
+import { createCityScene, type RemotePlayerSnapshot } from '../renderer/city-scene.js';
+import { createTianfuScene } from '../renderer/tianfu-scene.js';
+import { createFollowCameraState, updateFollowCamera } from '../renderer/camera.js';
+import { clampRenderPixelRatio, createFramePacer } from '../renderer/performance.js';
+import { createPerformanceSampler } from '../renderer/performance-stats.js';
+import { createMovementSync } from '../simulation/movement-sync.js';
+import { createLocalDelivery } from '../simulation/local-delivery.js';
+import { createPlayerState, updatePlayer } from '../simulation/player.js';
+import {
+  moveWithinTianfu, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
+} from '../simulation/tianfu-layout.js';
+import { createHud } from '../ui/hud.js';
+
+const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
+
+function deliveryErrorText(code: string): string {
+  switch (code) {
+    case 'guest_invalid': return '游客凭据无效，无法继续使用原存档';
+    case 'too_far_from_pickup': return '请先进入取餐点的标记范围';
+    case 'too_far_from_delivery': return '请先进入送达点的标记范围';
+    case 'order_not_found':
+    case 'order_not_ready': return '订单状态已变化，请查看最新进度';
+    default: return '订单服务暂不可用，请稍后重试';
+  }
+}
+
+function vehicleErrorText(code: string): string {
+  switch (code) {
+    case 'insufficient_funds': return '蓉币余额不足';
+    case 'phone_open': return '收起手机后再上下车';
+    case 'phone_closed': return '请在蓉城通的钱包里升级';
+    default: return '载具服务暂不可用，请稍后重试';
+  }
+}
+
+export function createGame(container: HTMLElement): { dispose(): void } {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(clampRenderPixelRatio(window.devicePixelRatio));
+  renderer.shadowMap.enabled = false;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.setClearColor('#b5c6b5');
+  renderer.domElement.setAttribute('aria-label', '蓉城Online 三维成都街区');
+  container.append(renderer.domElement);
+
+  const endpoint = import.meta.env.VITE_CITY_SERVER_URL?.trim();
+  const soloCity = endpoint ? undefined : createTianfuScene();
+  const city = soloCity ?? createCityScene();
+  const camera = new THREE.PerspectiveCamera(soloCity ? 62 : 55, 1, 0.1, soloCity ? 155 : 100);
+  const player = createPlayerState();
+  if (soloCity) Object.assign(player.position, TIANFU_ORIGIN);
+  let browserStorage: Storage | undefined;
+  if (!endpoint) {
+    try { browserStorage = window.localStorage; } catch { /* Play in memory when storage is blocked. */ }
+  }
+  const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, 'tianfu') : undefined;
+  let connection: ReturnType<typeof connectToCity> | undefined;
+  const cameraState = createFollowCameraState();
+  const input = createInputController(window, document);
+  const hud = createHud(container, soloCity ? TIANFU_NAME : undefined);
+  const marker = createDeliveryMarker(city.scene, soloCity ? tianfuGroundHeight : undefined);
+  let deliveryProfile: DeliveryUpdate['profile'];
+  let authoritativePosition: CityMovementInput | undefined;
+  let deliveryNotice = '';
+  let upgradeNotice = '';
+  let mountNotice = '';
+  let pendingAction: ReturnType<typeof setTimeout> | undefined;
+  let pendingMount: { mounted: boolean; timeout: ReturnType<typeof setTimeout> } | undefined;
+  const phone = createCityPhone(container, {
+    onToggle(open) {
+      input.setEnabled(!open);
+      movementSync.discardPartialInput();
+      connection?.setPhoneOpen(open);
+    },
+    onCommand: sendDelivery,
+  }, soloCity ? 'tianfu' : undefined);
+  const performanceSampler = createPerformanceSampler();
+  const framePacer = createFramePacer();
+  const cameraForward = new THREE.Vector3();
+  const resizeObserver = new ResizeObserver(resize);
+  let previousDeliveryHudTime = 0;
+  let lastLocalSaveTime = 0;
+  let animationFrame = 0;
+  let isDisposed = false;
+  let prepareRenderResources = true;
+  let isOnline = false;
+  const movementSync = createMovementSync((command) => connection?.send(command));
+
+  const networkCallbacks: Parameters<typeof connectToCity>[0] = {
+    onStatus(status) {
+      isOnline = status === 'online';
+      if (!isOnline) {
+        movementSync.reset();
+        authoritativePosition = undefined;
+        player.mounted = false;
+        clearPendingAction();
+        clearPendingMount();
+        city.syncRemotePlayers([]);
+      }
+      hud.updateConnection(status, 0);
+      refreshVehicleHud();
+      refreshPhone();
+    },
+    onDelivery: applyDeliveryUpdate,
+    onVehicle(update) {
+      clearPendingMount();
+      mountNotice = update.error ? vehicleErrorText(update.error) : '';
+      refreshVehicleHud();
+    },
+    onState(sessionId, state) {
+      const ownPlayer = state.players.get(sessionId);
+      if (!ownPlayer) {
+        return;
+      }
+
+      const vehicleChanged = !authoritativePosition || player.mounted !== ownPlayer.mounted
+        || player.vehicleUpgraded !== ownPlayer.vehicleUpgraded;
+      authoritativePosition ??= { x: 0, z: 0 };
+      authoritativePosition.x = ownPlayer.x;
+      authoritativePosition.z = ownPlayer.z;
+
+      if (movementSync.receiveSnapshot(player, ownPlayer)) {
+        cameraState.targetX = player.position.x;
+        cameraState.targetZ = player.position.z;
+        cameraState.yaw = Math.PI - player.facing;
+        updateFollowCamera(camera, player.position, cameraState.yaw, 0, cameraState);
+      }
+      if (pendingMount?.mounted === player.mounted) clearPendingMount();
+      if (vehicleChanged) {
+        mountNotice = '';
+        refreshVehicleHud();
+        refreshPhone();
+      }
+
+      const others: RemotePlayerSnapshot[] = [];
+      for (const [id, { x, z, facing, mounted }] of state.players) {
+        if (id !== sessionId) {
+          others.push({ id, x, z, facing, mounted });
+        }
+      }
+      city.syncRemotePlayers(others);
+      hud.updateConnection('online', state.players.size);
+    },
+  };
+
+  if (local) {
+    applyDeliveryUpdate(local.dispatch({ action: 'sync' }, false));
+    hud.updateConnection(local.canSave ? 'solo' : 'solo-unsaved', 1);
+    refreshVehicleHud();
+  } else if (endpoint) {
+    hud.updateConnection('connecting', 0);
+    void import('../network/city-connection.js').then(({ connectToCity }) => {
+      if (isDisposed) return;
+      connection = connectToCity(networkCallbacks, endpoint);
+      connection.setPhoneOpen(phone.open);
+    }).catch(() => {
+      if (!isDisposed) hud.updateConnection('offline', 0);
+    });
+  }
+
+  function applyDeliveryUpdate(update: DeliveryUpdate): void {
+    clearPendingAction();
+    if (update.vehicleUpgrade) {
+      upgradeNotice = update.error ? vehicleErrorText(update.error) : '';
+      refreshVehicleHud();
+    } else {
+      deliveryNotice = update.error ? deliveryErrorText(update.error) : '';
+    }
+    if (update.profile) {
+      deliveryProfile = update.profile;
+      const target = deliveryTarget(deliveryProfile.order);
+      marker.show(target?.point, target?.action === 'pickup');
+    }
+    refreshPhone();
+  }
+
+  function interactionPosition(): CityMovementInput | undefined {
+    return local ? player.position : authoritativePosition;
+  }
+
+  function clearPendingAction(): void {
+    clearTimeout(pendingAction);
+    pendingAction = undefined;
+  }
+
+  function clearPendingMount(): void {
+    clearTimeout(pendingMount?.timeout);
+    pendingMount = undefined;
+  }
+
+  function refreshVehicleHud(): void {
+    const speed = cityMovementSpeed(player.mounted, player.vehicleUpgraded);
+    hud.updateVehicle(Boolean(local) || isOnline, player.mounted, speed, mountNotice);
+  }
+
+  function refreshPhone(): void {
+    const vehicle = interactionPosition()
+      ? { mounted: player.mounted, upgraded: player.vehicleUpgraded }
+      : undefined;
+    const nextRoute = local?.nextRoute();
+    phone.update(deliveryProfile, Boolean(local) || isOnline, pendingAction !== undefined, deliveryNotice,
+      vehicle, upgradeNotice, nextRoute);
+  }
+
+  function sendDelivery(command: DeliveryCommand): void {
+    if (local) {
+      applyDeliveryUpdate(local.dispatch(command, phone.open));
+      updateDeliveryHud();
+      return;
+    }
+    if (!isOnline || !deliveryProfile || pendingAction !== undefined || !connection?.sendDelivery(command)) return;
+    const upgrading = command.action === 'upgrade_vehicle';
+    if (upgrading) upgradeNotice = '';
+    else deliveryNotice = '';
+    pendingAction = setTimeout(() => {
+      clearPendingAction();
+      if (upgrading) upgradeNotice = '升级响应超时，正在重新同步';
+      else deliveryNotice = '订单响应超时，正在重新同步';
+      refreshPhone();
+      connection?.sendDelivery({ action: 'sync' });
+    }, 5000);
+    refreshPhone();
+  }
+
+  function onInteract(event: KeyboardEvent): void {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || phone.open) return;
+    if (event.code === 'KeyV') {
+      if (local) {
+        player.mounted = !player.mounted;
+        local.save();
+        refreshVehicleHud();
+        refreshPhone();
+        return;
+      }
+      if (!isOnline || !authoritativePosition || pendingMount) return;
+      const mounted = !player.mounted;
+      if (!connection?.sendVehicle({ mounted })) return;
+      mountNotice = '';
+      refreshVehicleHud();
+      pendingMount = { mounted, timeout: setTimeout(() => {
+        clearPendingMount();
+        mountNotice = '载具响应超时，请重试';
+        refreshVehicleHud();
+      }, 5000) };
+      return;
+    }
+    if (event.code !== 'KeyE') return;
+    const order = deliveryProfile?.order;
+    const target = deliveryTarget(order);
+    const position = interactionPosition();
+    if (!order || !target || !position) return;
+    if (getDeliveryNavigation(position, cameraForward, target.point).nearby) {
+      sendDelivery({ action: target.action, orderId: order.id });
+    }
+  }
+
+  function onContextRestored(): void {
+    prepareRenderResources = true;
+  }
+
+  function resetFrameTime(): void {
+    framePacer.reset();
+  }
+
+  function saveOnPageExit(): void {
+    local?.save();
+  }
+
+  function onVisibilityChange(): void {
+    resetFrameTime();
+    if (document.hidden) saveOnPageExit();
+  }
+
+  city.setPlayerTransform(player.position, player.facing, player.mounted);
+  cameraState.targetX = player.position.x;
+  cameraState.targetZ = player.position.z;
+  cameraState.targetHeight = soloCity ? tianfuGroundHeight(player.position.x, player.position.z) : 0;
+  cameraState.yaw = Math.PI - player.facing;
+  updateFollowCamera(camera, player.position, cameraState.yaw, 0, cameraState, cameraState.targetHeight,
+    soloCity ? tianfuCamera : undefined);
+  window.addEventListener('keydown', onInteract);
+  window.addEventListener('blur', resetFrameTime);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', saveOnPageExit);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+  resizeObserver.observe(container);
+  resize();
+  animationFrame = requestAnimationFrame(frame);
+
+  function resize(): void {
+    const { clientWidth, clientHeight } = container;
+    if (clientWidth === 0 || clientHeight === 0) {
+      return;
+    }
+
+    camera.aspect = clientWidth / clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(clientWidth, clientHeight);
+  }
+
+  function frame(frameTime: number): void {
+    if (isDisposed) {
+      return;
+    }
+
+    const deltaSeconds = framePacer.nextDelta(frameTime);
+    if (deltaSeconds === null) {
+      animationFrame = requestAnimationFrame(frame);
+      return;
+    }
+
+    camera.getWorldDirection(cameraForward);
+    cameraForward.y = 0;
+    cameraForward.normalize();
+
+    const movement = movementVectorRelativeToCamera(input.movementVector(), cameraForward);
+    const simulationDelta = Math.min(deltaSeconds, 0.1);
+    const beforeX = player.position.x;
+    const beforeZ = player.position.z;
+    updatePlayer(player, movement, simulationDelta, soloCity ? moveWithinTianfu : undefined);
+    if (connection) movementSync.update(player, movement, simulationDelta);
+    city.setPlayerTransform(player.position, player.facing, player.mounted);
+    soloCity?.animatePlayer(simulationDelta, Math.hypot(player.position.x - beforeX, player.position.z - beforeZ), player.mounted);
+    if (connection) city.updateRemotePlayers(simulationDelta);
+    updateFollowCamera(camera, player.position, Math.PI - player.facing, simulationDelta, cameraState,
+      soloCity ? tianfuGroundHeight(player.position.x, player.position.z) : 0, soloCity ? tianfuCamera : undefined);
+    if (prepareRenderResources) {
+      city.withVehicleWarmup(() => {
+        marker.withWarmup(() => renderer.render(city.scene, camera));
+      });
+      prepareRenderResources = false;
+    } else {
+      renderer.render(city.scene, camera);
+    }
+
+    const performanceStats = performanceSampler.record(
+      deltaSeconds * 1000,
+      renderer.info.render.calls,
+    );
+    if (performanceStats) hud.updatePerformance(performanceStats);
+    if (frameTime - previousDeliveryHudTime >= 70) {
+      previousDeliveryHudTime = frameTime;
+      if (local?.updateDeadline()) applyDeliveryUpdate(local.dispatch({ action: 'sync' }, phone.open));
+      updateDeliveryHud();
+    }
+    if (local && frameTime - lastLocalSaveTime >= 1_000) {
+      lastLocalSaveTime = frameTime;
+      local.save();
+      hud.updateConnection(local.canSave ? 'solo' : 'solo-unsaved', 1);
+    }
+    animationFrame = requestAnimationFrame(frame);
+  }
+
+  function updateDeliveryHud(): void {
+    const target = deliveryTarget(deliveryProfile?.order);
+    const position = interactionPosition();
+    const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
+    if (target) {
+      camera.getWorldDirection(cameraForward);
+      cameraForward.y = 0;
+      cameraForward.normalize();
+      const navigation = getDeliveryNavigation(player.position, cameraForward, target.point);
+      hud.updateObjective(
+        nearby
+          ? `按 E ${target.action === 'pickup' ? '取餐' : '送达'} · ${target.name}`
+          : `${target.name} · ${Math.ceil(navigation.distance)} 米`,
+        nearby ? undefined : navigation.angle,
+        deliveryNotice,
+      );
+    } else {
+      const order = deliveryProfile?.order;
+      const objective = order?.status === 'settled' ? `已送达 · +${order.reward} 蓉币`
+        : order?.status === 'timeout' ? '订单已超时，打开蓉城通查看'
+        : '按 M 打开蓉城通，开始配送';
+      hud.updateObjective(objective, undefined, deliveryNotice);
+    }
+    phone.updateLocation(player.position, nearby);
+  }
+
+  return {
+    dispose() {
+      isDisposed = true;
+      cancelAnimationFrame(animationFrame);
+      resizeObserver.disconnect();
+      window.removeEventListener('keydown', onInteract);
+      window.removeEventListener('blur', resetFrameTime);
+      clearPendingAction();
+      clearPendingMount();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', saveOnPageExit);
+      saveOnPageExit();
+      connection?.dispose();
+      input.dispose();
+      phone.dispose();
+      hud.dispose();
+      marker.dispose();
+      city.dispose();
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

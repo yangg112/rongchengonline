@@ -1,0 +1,147 @@
+:root {
+  color-scheme: light;
+  background: #b5c6b5;
+  font-family: "DM Sans", Inter, "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  isolation: isolate;
+  background: #b5c6b5;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.game-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.objective-chip {
+  min-width: 220px;
+  padding: 13px 17px 14px;
+  border: 1px solid rgb(255 248 230 / 55%);
+  border-left: 3px solid #bd6048;
+  border-radius: 4px 12px 12px 4px;
+  background: rgb(247 240 222 / 88%);
+  box-shadow: 0 8px 28px rgb(43 54 45 / 12%);
+  color: #263b34;
+  backdrop-filter: blur(10px);
+}
+
+.objective-chip p {
+  margin: 0;
+}
+
+.objective-neighborhood {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+
+.objective-destination {
+  margin-top: 5px !important;
+  color: #637367;
+  font-size: 12px;
+}
+
+.objective-arrow:not([hidden]) {
+  display: inline-block;
+  margin-right: 7px;
+  color: #86480f;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.objective-chip .objective-notice:not(:empty) {
+  margin-top: 5px;
+  color: #85430e;
+  font-size: 12px;
+}
+
+.objective-chip .connection-status {
+  margin-top: 9px;
+  color: #375a4f;
+  font-size: 12px;
+}
+
+.performance-stats {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 248 230 / 40%);
+  border-radius: 7px;
+  background: rgb(35 63 53 / 78%);
+  color: #f5eedc;
+  font-family: "IBM Plex Mono", "Courier New", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 5px 20px rgb(43 54 45 / 12%);
+}
+
+.controls-hint {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid rgb(255 248 230 / 36%);
+  border-radius: 7px;
+  background: rgb(35 63 53 / 82%);
+  color: #f5eedc;
+  font-size: 12px;
+  letter-spacing: 0.025em;
+  box-shadow: 0 5px 20px rgb(43 54 45 / 14%);
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 600px) {
+  .game-hud {
+    padding: 14px;
+  }
+
+  .performance-stats {
+    top: 14px;
+    right: 14px;
+    font-size: 10px;
+  }
+
+  .objective-chip {
+    min-width: 0;
+    padding: 10px 12px;
+  }
+
+  .controls-hint {
+    font-size: 11px;
+  }
+}
+.vehicle-hint:not([hidden]) {
+  display: block;
+  margin-top: 4px;
+}
+

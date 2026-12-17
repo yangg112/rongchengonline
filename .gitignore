@@ -1,0 +1,31 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+
+# Local tooling and logs
+.pnpm-store/
+work/
+__pycache__/
+/outputs/
+.DS_Store
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Generated asset intermediates
+assets/.cache/
+
+# Private reference imagery stays outside the client and build.
+/references/private/
+*.sat.png
+*.sat.jpg
+/data/raw/chengdu_core_osm.geojson
+/docs/map-check/private/

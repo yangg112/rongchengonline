@@ -1,0 +1,24 @@
+{
+  "name": "rongcheng-online",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "scripts": {
+    "dev:client": "pnpm --filter @rongcheng/shared build && pnpm --filter @rongcheng/client dev",
+    "dev:server": "pnpm --filter @rongcheng/shared build && pnpm --filter @rongcheng/server dev",
+    "build": "pnpm --recursive --if-present run build",
+    "typecheck": "pnpm --filter @rongcheng/shared build && pnpm --recursive --if-present run typecheck",
+    "test": "pnpm --filter @rongcheng/shared build && node --test tests/*.test.mjs && pnpm --filter @rongcheng/client test && pnpm --filter @rongcheng/server test",
+    "check:assets": "node tools/check-project-assets.mjs",
+    "check:bundle": "node tools/check-project-assets.mjs --bundle",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

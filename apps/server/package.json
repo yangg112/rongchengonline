@@ -1,0 +1,27 @@
+{
+  "name": "@rongcheng/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --env-file-if-exists=../../.env --import tsx --test test/*.test.mjs",
+    "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/persistence/migrate-cli.ts"
+  },
+  "dependencies": {
+    "@rongcheng/shared": "workspace:*",
+    "@colyseus/core": "0.18.30",
+    "@colyseus/schema": "5.0.52",
+    "@colyseus/ws-transport": "0.18.5",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/pg": "^8.23.1",
+    "@colyseus/sdk": "0.18.10",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}
