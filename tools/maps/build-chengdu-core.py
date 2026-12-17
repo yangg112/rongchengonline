@@ -6,15 +6,16 @@ from math import ceil, cos, pi, sin
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 from shapely import get_parts
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import polygonize, unary_union
+from shapely.ops import nearest_points, polygonize, unary_union
 
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIVATE = ROOT / "references" / "private"
 DOCS = ROOT / "docs" / "maps"
+PROCESSED = ROOT / "data" / "processed"
 GAME_SCALE = 0.5
 FONT = Path("C:/Windows/Fonts/msyh.ttc")
 INK = {"arterial": "#485b72", "secondary": "#7d8fa4", "lane": "#a4b2c1"}
@@ -82,7 +83,7 @@ def road_blocks(road_lines, roads, rivers, excluded):
     return blocks
 
 
-def reviewed_bridges(road_lines, roads, rivers):
+def bridge_candidates(road_lines, roads, rivers):
     roads_by_id = {road["id"]: line for road, line in zip(roads, road_lines)}
     water_by_id = {river["id"]: LineString(river["centerline"]) for river in rivers}
     bridges = []
@@ -92,17 +93,152 @@ def reviewed_bridges(road_lines, roads, rivers):
         ("jiuyan", "九眼桥", "east-ring", "downstream"),
     ]:
         crossing = roads_by_id[road_id].intersection(water_by_id[river_id])
+        status = "planar-crossing-candidate"
         if crossing.geom_type != "Point":
-            raise ValueError(f"Expected one crossing for {id}")
+            crossing = nearest_points(roads_by_id[road_id], water_by_id[river_id])[1]
+            status = "unresolved-crossing"
         bridges.append({
             "id": id, "name": name, "roadId": road_id, "riverId": river_id,
             "position": [round(crossing.x, 2), round(crossing.y, 2)],
-            "status": "road-and-satellite-review",
+            "status": status,
         })
     return bridges
 
 
-def compile_blueprint(traces, registration, *, calibrate_east=True):
+def overview_to_view(points, view):
+    scale = view["scale"]
+    rotation = view["rotationComponent"]
+    matrix = np.array([[scale, rotation], [-rotation, scale]])
+    return np.array(points) @ matrix + view["offset"]
+
+
+def view_to_overview(points, view):
+    scale = view["scale"]
+    rotation = view["rotationComponent"]
+    matrix = np.array([[scale, rotation], [-rotation, scale]])
+    return (np.array(points) - view["offset"]) @ np.linalg.inv(matrix)
+
+
+def review_points(segment, registration):
+    points = np.array(segment["points"])
+    view = segment["view"]
+    if view == "overview":
+        return points
+    if view == "plaza":
+        controls = registration["calibration"]
+        matrix = np.linalg.lstsq(
+            [source + [1] for _, source, _ in controls],
+            [satellite for _, _, satellite in controls], rcond=None,
+        )[0]
+        return (points - matrix[2]) @ np.linalg.inv(matrix[:2])
+    return view_to_overview(points, registration["reviewViews"][view])
+
+
+def compile_review(traces, registration):
+    # The full map defines the coordinate system. Each close-up is registered
+    # to that map before a trace can replace a feature.
+    config, to_overview, to_satellite = compile_reference_base(traces, registration)
+    origin = np.array(registration["origin"])
+
+    def to_world(point):
+        return np.round((point - origin) * GAME_SCALE, 2).tolist()
+
+    def trace_line(segments):
+        points = np.concatenate([review_points(segment, registration) for segment in segments])
+        # Long joins require a separate, visibly traced connector in the input.
+        for first, second in zip(segments, segments[1:]):
+            gap = np.linalg.norm(review_points(first, registration)[-1] - review_points(second, registration)[0])
+            if gap > 8:
+                raise ValueError(f"Untraced gap between {first['view']} and {second['view']}: {gap:.1f}px")
+        return unique_points([to_world(point) for point in points])
+
+    for layer, key in [("roads", "reviewRoads"), ("rivers", "reviewRivers")]:
+        overrides = registration[key]
+        unknown = set(overrides) - {item["id"] for item in config[layer]}
+        if unknown:
+            raise ValueError(f"Review entries with no matching feature: {sorted(unknown)}")
+        for item in config[layer]:
+            if item["id"] in overrides:
+                item["centerline"] = trace_line(overrides[item["id"]])
+                item["source"] = "registered-reference-trace"
+            else:
+                item["source"] = "previous-reference-trace"
+            item["widthBasis"] = "gameplay-estimate"
+
+    for layer in ("districts", "openSpaces"):
+        for feature in config[layer]:
+            key = "renmin-park" if feature["id"] == "renmin-park-gardens" else feature["id"]
+            override = registration["reviewOutlines"].get(key)
+            if override:
+                feature["outline"] = [to_world(point) for point in review_points(override, registration)]
+    for landmark in config["landmarks"]:
+        override = registration["reviewLandmarks"].get(landmark["id"])
+        if override:
+            landmark["position"] = to_world(review_points(override, registration)[0])
+            landmark["status"] = "registered-reference-anchor"
+
+    roads, rivers = config["roads"], config["rivers"]
+    lines = [LineString(road["centerline"]) for road in roads]
+    config["bridges"] = bridge_candidates(lines, roads, rivers)
+    config["junctions"] = road_junctions(lines, roads)
+    road_connections = {road["id"]: [] for road in roads}
+    for index, junction in enumerate(config["junctions"], start=1):
+        junction["id"] = f"junction-{index:03}"
+        for road_id in junction["roadIds"]:
+            road_connections[road_id].append(junction["id"])
+    for road in roads:
+        road["candidateJunctionIds"] = road_connections[road["id"]]
+    join = next(river for river in rivers if river["id"] == "fu")["centerline"][-1]
+    config["waterConnections"][0]["position"] = join
+    bridge_anchors = {item["id"]: item["position"] for item in config["bridges"]}
+    for item in config["landmarks"]:
+        if item["id"] in bridge_anchors:
+            item["position"] = bridge_anchors[item["id"]]
+            item["status"] = "planar-crossing-candidate"
+        elif item["id"] == "hejiang":
+            item["position"] = join
+            item["status"] = "registered-reference-anchor"
+        elif item["id"] == "renmin-park":
+            park = next(space for space in config["openSpaces"] if space["kind"] == "park")
+            item["position"] = [round(value, 2) for value in Polygon(park["outline"]).representative_point().coords[0]]
+
+    excluded = [Polygon(feature["outline"]).buffer(0)
+                for feature in [*config["openSpaces"], *config["buildingFootprints"]]]
+    config["blocks"] = road_blocks(lines, roads, rivers, excluded)
+    config["version"] = 7
+    config["status"] = "pending-osm-and-overlay-approval"
+    bounds = config["bounds"]
+    coordinates = [point for item in [*roads, *rivers] for point in item["centerline"]]
+    for axis, index in (("X", 0), ("Z", 1)):
+        values = [point[index] for point in coordinates]
+        bounds["min" + axis] = min(bounds["min" + axis], int(min(values)) - 4)
+        bounds["max" + axis] = max(bounds["max" + axis], ceil(max(values)) + 4)
+    config["geometryBasis"].update(
+        roadCenterlines="overview-with-registered-detail-retraces",
+        riverCenterlines="overview-with-registered-west-detail-retrace",
+        bridgeCrossings="planar-crossing-candidates",
+    )
+    config["meta"] = {
+        **config["coordinates"],
+        "originLandmarkId": "tianfu",
+        "uniformScale": GAME_SCALE,
+        "scaleBasis": "game-units-per-overview-pixel",
+        "osmIntegrated": False,
+    }
+    config["parks"] = [item for item in config["openSpaces"] if item["kind"] == "park"]
+    phase_one = {"tianfu", "science-museum", "sports-center", "chengdu-museum", "renmin-park",
+                 "kuanzhai", "chunxi", "ifs", "taikoo"}
+    phase_three = {"339"}
+    config["nodes"] = [
+        {"id": point["id"], "name": point["name"], "position": point["position"],
+         "type": point["kind"], "layer": "landmarks", "status": point["status"],
+         "stage": 1 if point["id"] in phase_one else 3 if point["id"] in phase_three else 2}
+        for point in config["landmarks"]
+    ]
+    return config, to_overview, to_satellite
+
+
+def compile_reference_base(traces, registration):
     origin = np.array(registration["origin"])
     anchors = registration["calibration"]
     anchor_input = np.array([source + [1] for _, source, _ in anchors])
@@ -123,65 +259,17 @@ def compile_blueprint(traces, registration, *, calibrate_east=True):
     def world_to_satellite(point):
         return np.r_[world_to_map(point), 1] @ transform
 
-    controls = registration["eastControlPoints"] if calibrate_east else []
-    control_sites = np.array([source for _, source, _, _ in controls]).reshape(-1, 2)
-    control_radius = np.array([radius for _, _, _, radius in controls])
-    shifts = np.array([(inverse @ [*satellite, 1])[:2] - source
-                       for _, source, satellite, _ in controls]).reshape(-1, 2)
-
-    def to_world(point):
-        distances = np.linalg.norm(control_sites - point, axis=1)
-        influence = distances < control_radius
-        if not influence.any():
-            return uncorrected_world(point)
-        nearest = np.argmin(distances)
-        if distances[nearest] < 1e-5:
-            return uncorrected_world(np.array(point) + shifts[nearest])
-        # Blend measured offsets only around corresponding bridge and river
-        # features. The fixed satellite-to-game transform remains uniform.
-        weights = (1 - distances[influence] / control_radius[influence]) ** 2 / distances[influence] ** 2
-        correction = np.sum(weights[:, None] * shifts[influence], axis=0) / (weights.sum() + 1 / 58**2)
-        return uncorrected_world(np.array(point) + correction)
-
-    def project_line(points):
-        if not controls:
-            return unique_points([to_world(point) for point in points])
-        vertices = []
-        for start, end in zip(points, points[1:]):
-            a, b = np.array(start), np.array(end)
-            line = LineString([a, b])
-            samples = max(1, ceil(line.length / 5)) if any(
-                line.distance(Point(site)) < radius for site, radius in zip(control_sites, control_radius)
-            ) else 1
-            vertices.extend(to_world(a + (b - a) * (i / samples)) for i in range(samples))
-        return unique_points([*vertices, to_world(points[-1])])
-
-    def registered_centerline(feature):
-        points = feature["sourcePoints"]
-        trace = registration["satelliteCenterlines"].get(feature["id"]) if calibrate_east else None
-        if trace is None:
-            overrides = registration.get("roadVertexOverrides", {}).get(feature["id"], {}) if calibrate_east else {}
-            if not overrides:
-                return project_line(points)
-            return unique_points([
-                satellite_to_world(overrides[str(index)]) if str(index) in overrides else to_world(point)
-                for index, point in enumerate(points)
-            ])
-        prefix = points[:trace.get("keepRoadReferenceVertices", 0)]
-        return unique_points([*(project_line(prefix) if prefix else []),
-                              *(satellite_to_world(point) for point in trace["points"])])
-
     roads = []
     for road in traces["roads"]:
         kind = road["class"]
         roads.append({
             "id": road["id"], "name": road["name"], "class": kind,
             "width": road["width"], "sidewalk": 2 if kind == "arterial" else 1.35 if kind == "secondary" else 0.9,
-            "centerline": registered_centerline(road),
+            "centerline": unique_points([uncorrected_world(point) for point in road["sourcePoints"]]),
         })
     rivers = [
         {"id": river["id"], "name": river["name"], "width": river["width"],
-         "centerline": registered_centerline(river)}
+         "centerline": unique_points([uncorrected_world(point) for point in river["sourcePoints"]])}
         for river in traces["rivers"]
     ]
     site_outlines = {
@@ -191,7 +279,7 @@ def compile_blueprint(traces, registration, *, calibrate_east=True):
     }
     districts = [
         {"id": entry["id"], "name": entry["name"],
-         "outline": site_outlines.get(entry["id"]) or simple_polygon(entry["sourcePolygon"], to_world)}
+         "outline": site_outlines.get(entry["id"]) or simple_polygon(entry["sourcePolygon"], uncorrected_world)}
         for entry in traces["districts"]
     ]
     open_spaces = [
@@ -220,7 +308,7 @@ def compile_blueprint(traces, registration, *, calibrate_east=True):
                                         center[1] + radius_z * sin(i * pi / 24)]) for i in range(48)],
     })
     landmarks = [
-        {"id": id, "name": name, "position": to_world(position), "kind": kind,
+        {"id": id, "name": name, "position": uncorrected_world(position), "kind": kind,
          "status": "approximate" if id in {"ifs", "339", "jianshe", "wuhou", "jinli", "jiuyan"} else "candidate"}
         for id, name, position, kind in traces["landmarks"]
     ]
@@ -235,75 +323,26 @@ def compile_blueprint(traces, registration, *, calibrate_east=True):
             landmark["position"] = [round(value, 2) for value in fixed[landmark["id"]]]
             landmark["status"] = "satellite-precinct" if landmark["id"] == "renmin-park" else "satellite-outline"
 
-    # Split candidate street blocks against roads, water, and reserved public spaces.
-    road_lines = [LineString(road["centerline"]) for road in roads]
-    bridges = reviewed_bridges(road_lines, roads, rivers)
-    bridge_positions = {bridge["id"]: bridge["position"] for bridge in bridges}
-    for landmark in landmarks:
-        if landmark["id"] == "hejiang":
-            landmark["position"] = rivers[0]["centerline"][-1]
-        elif landmark["id"] == "ifs":
-            footprint = next(item["outline"] for item in buildings if item["id"] == "chunxi-ifs")
-            landmark["position"] = [round(value, 2) for value in Polygon(footprint).centroid.coords[0]]
-            landmark["status"] = "satellite-roof-group"
-        elif landmark["id"] in bridge_positions:
-            landmark["position"] = bridge_positions[landmark["id"]]
-            landmark["status"] = "road-and-satellite-review" if calibrate_east else "road-reference"
-    excluded = [Polygon(feature["outline"]).buffer(0)
-                for feature in [*open_spaces, *buildings]]
-    blocks = road_blocks(road_lines, roads, rivers, excluded)
-    residuals = np.linalg.norm(anchor_input @ transform - anchor_output, axis=1)
-    checkpoints = []
-    for name, source, satellite in registration["checks"]:
-        measured = np.linalg.norm(np.array(source + [1]) @ transform - satellite)
-        checkpoints.append({"name": name, "offsetReviewPixels": round(float(measured), 1)})
-    bridge_checks = []
-    for bridge in bridges:
-        satellite_point = registration["bridgeChecks"][bridge["id"]]
-        delta = float(np.linalg.norm(world_to_satellite(bridge["position"]) - satellite_point))
-        used_for_local_fit = bridge["id"] in {"dongmen", "jiuyan"} and calibrate_east
-        checkpoints.append({"name": bridge["name"], "offsetReviewPixels": round(delta, 1),
-                            "usedForLocalFit": used_for_local_fit})
-        bridge_checks.append((bridge, satellite_point, delta))
-    if calibrate_east:
-        centerlines = {feature["id"]: feature["centerline"] for feature in [*roads, *rivers]}
-        for name, feature_id, satellite_point in registration["eastIndependentChecks"]:
-            satellite_centerline = LineString([world_to_satellite(point) for point in centerlines[feature_id]])
-            delta = satellite_centerline.distance(Point(satellite_point))
-            checkpoints.append({"name": name, "offsetReviewPixels": round(delta, 1)})
-    readout = {
-        "registrationControlPoints": len(anchors),
-        "fitMeanReviewPixels": round(float(residuals.mean()), 1),
-        "fitMaxReviewPixels": round(float(residuals.max()), 1),
-        "checkpoints": checkpoints,
-    }
     config = {
-        "version": 6, "status": "pending-overlay-review",
         "coordinates": {"origin": [0, 0, 0], "east": "+X", "up": "+Y", "north": "-Z", "unit": "game-unit"},
         "bounds": {"minX": -315, "minZ": -280, "maxX": 380, "maxZ": 211},
         "geometryBasis": {
-            "roadCenterlines": "road-reference-with-local-satellite-registration",
-            "riverCenterlines": "road-reference-with-satellite-trace-in-east",
             "buildingFootprints": "satellite-exteriors-and-roof-groups",
             "blockParcels": "road-network-enclosure",
             "roadWidths": "gameplay-estimates",
             "junctions": "planar-crossing-candidates",
-            "bridgeCrossings": "registered-centerline-crossings",
         },
         "roads": roads,
-        "junctions": road_junctions(road_lines, roads),
         "rivers": rivers,
-        "bridges": bridges,
         "waterConnections": [{"id": "hejiang", "position": rivers[0]["centerline"][-1],
                               "inbound": ["fu", "nan"], "outbound": "downstream"}],
         "districts": districts,
         "openSpaces": open_spaces,
-        "blocks": blocks,
         "buildingFootprints": buildings,
         "landmarks": landmarks,
         "plazaFeatures": registration["plazaFeatures"],
     }
-    return config, readout, world_to_map, world_to_satellite, bridge_checks
+    return config, world_to_map, world_to_satellite
 
 
 def validate_blueprint(config):
@@ -331,6 +370,8 @@ def validate_blueprint(config):
     plaza_interior = Polygon(plaza["outline"]).buffer(-0.1)
     if not plaza_interior.contains(Point(0, 0)) or any(line.intersects(plaza_interior) for line in roads.values()):
         raise ValueError("Tianfu Square must contain the origin with no road through its interior")
+    if any(line.intersects(plaza_interior) for line in rivers.values()):
+        raise ValueError("The rivers must avoid Tianfu Square")
 
 
 def svg_coordinates(points):
@@ -366,7 +407,7 @@ def write_svg(config):
 
     layer("blocks", [
         f'<path d="{" ".join(closed_path(ring) for ring in [item["outline"], *item["holes"]])}" '
-        'fill="#edf0f3" fill-rule="evenodd" stroke="#dbe2e9" stroke-width=".45"/>'
+        'fill="#ebeff1" fill-rule="evenodd" stroke="#99a8b4" stroke-width=".55"/>'
         for item in config["blocks"]
     ])
     layer("open-spaces", [
@@ -416,123 +457,160 @@ def write_svg(config):
     (DOCS / "chengdu-core-calibration.svg").write_text("\n".join(svg) + "\n", encoding="utf-8")
 
 
-def overlay(config, source, crop, project, path, caption, satellite=False, checkpoints=(), offset=(0, 0),
-            parcel_boundaries=False, review_lines=None, review_outlines=None, review_checks=None,
-            review_transform=None, opacity=0.62, line_width=2):
-    base = ImageOps.colorize(source.convert("L").crop(crop), "#253343", "#b0b8c2")
-    base = base.resize((base.width * 2, base.height * 2), Image.Resampling.LANCZOS)
-    sheet = Image.new("RGB", (base.width, base.height + 56), "#f3f5f9")
-    sheet.paste(base, (0, 56))
+def measure_checks(before, after, project, entries):
+    def shape(config, kind, feature_id):
+        if kind == "point":
+            item = next(item for item in config["landmarks"] if item["id"] == feature_id)
+            return Point(project(item["position"]))
+        if kind == "outline":
+            items = [*config["openSpaces"], *config["buildingFootprints"], *config["districts"]]
+            item = next(item for item in items if item["id"] == feature_id)
+            return Polygon([project(point) for point in item["outline"]]).boundary
+        item = next(item for item in [*config["roads"], *config["rivers"]] if item["id"] == feature_id)
+        return LineString([project(point) for point in item["centerline"]])
+
+    checks = []
+    for key, name, kind, feature_id, reference in entries:
+        target = Point(reference)
+        pair = [nearest_points(shape(config, kind, feature_id), target)[0] for config in (before, after)]
+        checks.append({
+            "id": key, "name": name, "feature": feature_id, "reference": reference,
+            "predictions": [[point.x, point.y] for point in pair],
+            "beforePx": round(pair[0].distance(target), 1), "afterPx": round(pair[1].distance(target), 1),
+        })
+    return checks
+
+
+def overlay_panel(config, base, crop, project, checks, revision, plaza):
+    scale = base.width / (crop[2] - crop[0])
+    aa = 2
+    layer = Image.new("RGBA", (base.width * aa, base.height * aa))
+    draw = ImageDraw.Draw(layer)
+
+    def local(point, multiplier=1):
+        return ((point[0] - crop[0]) * scale * multiplier, (point[1] - crop[1]) * scale * multiplier)
+
+    def paint(points, fill, width, closed=False):
+        projected = [local(project(point), aa) for point in points]
+        if closed:
+            projected.append(projected[0])
+        draw.line(projected, fill=fill, width=max(1, round(width * aa)), joint="curve")
+
+    def composite(image):
+        return Image.alpha_composite(image, layer.resize(base.size, Image.Resampling.LANCZOS))
+
+    width_scale = np.linalg.norm(np.array(project([1, 0])) - project([0, 0])) * scale
+    for item in config["rivers"]:
+        paint(item["centerline"], (27, 210, 145, 58), item["width"] * width_scale * .75)
+    for item in config["roads"]:
+        if item["class"] == "arterial":
+            paint(item["centerline"], (223, 39, 64, 37), item["width"] * width_scale * .65)
+    panel = composite(base.convert("RGBA"))
+    layer.paste((0, 0, 0, 0), (0, 0, layer.width, layer.height))
+
+    for item in config["blocks"]:
+        for ring in [item["outline"], *item["holes"]]:
+            paint(ring, (149, 95, 29, 133), .75, True)
+    for key, color in [("districts", (184, 115, 20, 167)), ("openSpaces", (24, 214, 110, 203)),
+                       ("buildingFootprints", (24, 219, 116, 225))]:
+        for item in config[key]:
+            paint(item["outline"], color, 1.3 if plaza else .85, True)
+    for item in config["roads"]:
+        main = item["class"] == "arterial"
+        paint(item["centerline"], (221, 24, 55, 218 if main else 145), 1.5 if main else .8)
+    for item in config["rivers"]:
+        paint(item["centerline"], (0, 155, 92, 225), 1.8)
+    if plaza:
+        for item in config["plazaFeatures"]:
+            x, z = item["center"]
+            rx, rz = item["radii"]
+            ring = [(x + rx * cos(i*pi/24), z + rz * sin(i*pi/24)) for i in range(48)]
+            paint(ring, (253, 209, 62, 221), 1.2, True)
+    x, y = local(project([0, 0]), aa)
+    draw.ellipse((x-8, y-8, x+8, y+8), fill="#bf2436", outline="#fff", width=2)
+    panel = composite(panel).convert("RGB")
+
+    markers = ImageDraw.Draw(panel)
+    font = ImageFont.truetype(str(FONT), 13)
+    used = []
+    for check in checks:
+        target = local(check["reference"])
+        tx, ty = target
+        px, py = local(check["predictions"][revision])
+        markers.line([target, (px, py)], fill="#831b55", width=2)
+        markers.ellipse((px-4, py-4, px+4, py+4), outline="#952463", width=2)
+        markers.ellipse((tx-2, ty-2, tx+2, ty+2), fill="#fff5d0", outline="#7e4b08")
+        for dx, dy in [(10,-24), (10,10), (-42,-24), (-42,10), (14,-42), (-46,23), (35,10), (0,40)]:
+            lx = min(max(tx + dx, 4), panel.width - 36)
+            ly = min(max(ty + dy, 4), panel.height - 22)
+            box = (lx, ly, lx + 30, ly + 18)
+            if any(box[0] < prior[2]+3 and box[2]+3 > prior[0] and box[1] < prior[3]+3
+                   and box[3]+3 > prior[1] for prior in used):
+                continue
+            used.append(box)
+            markers.line([target, (lx+15, ly+9)], fill="#69535d")
+            markers.rounded_rectangle(box, radius=4, fill="#fffdfa", outline="#917886")
+            markers.text((lx+5, ly+1), check["id"], font=font, fill="#572544")
+            break
+    return panel
+
+
+def write_comparison(path, title, source, crop, project, before, after, checks, plaza=False):
+    width = 860
+    height = round(width * (crop[3] - crop[1]) / (crop[2] - crop[0]))
+    base = source.convert("RGB").crop(crop).resize((width, height), Image.Resampling.LANCZOS)
+    margin, gap, header = 24, 18, 122
+    footer = 54 + ceil(len(checks) / 2) * 25
+    sheet = Image.new("RGB", (width * 2 + gap + margin * 2, header + height + footer), "#f7f8f6")
+    title_font = ImageFont.truetype(str(FONT), 28)
+    small_font = ImageFont.truetype(str(FONT), 17)
     draw = ImageDraw.Draw(sheet)
+    draw.text((margin, 16), title, font=title_font, fill="#1e2b38")
+    draw.text((margin, 62), "红线道路 · 绿色水系/轮廓 · 棕色街坊 · 紫线偏差 · 红点原点", font=small_font, fill="#495967")
+    for index, config in enumerate((before, after)):
+        left = margin + index * (width + gap)
+        draw.text((left, 96), ("修正前 · v6", "修正后 · v7")[index], font=small_font, fill="#203c52")
+        panel = overlay_panel(config, base, crop, project, checks, index, plaza)
+        sheet.paste(panel, (left, header))
+    draw.text((margin, header + height + 12), "样点偏差单位为对应参考图像素。图中保留偏差连线，便于逐点复核。", font=small_font, fill="#495967")
+    for index, item in enumerate(checks):
+        column, row = index % 2, index // 2
+        x = margin + column * (width + gap)
+        y = header + height + 38 + row * 25
+        draw.text((x, y), f'{item["id"]} {item["name"]}  {item["beforePx"]:.1f} → {item["afterPx"]:.1f}px', font=small_font, fill="#314252")
+    sheet.save(path, optimize=True)
 
-    def source_pixel(point):
-        x, y = point
-        return ((x + offset[0] - crop[0]) * 2, (y + offset[1] - crop[1]) * 2 + 56)
 
-    def pixel(point):
-        return source_pixel(project(point))
-
-    if parcel_boundaries:
-        for feature in config["blocks"]:
-            for ring in [feature["outline"], *feature["holes"]]:
-                outline = [pixel(point) for point in ring]
-                draw.line(outline + outline[:1], fill="#c9a6ef", width=2)
-        for feature in config["districts"]:
-            outline = [pixel(point) for point in feature["outline"]]
-            draw.line(outline + outline[:1], fill="#f58ab9", width=2)
-    if review_lines is None:
-        for river in config["rivers"]:
-            draw.line([pixel(point) for point in river["centerline"]], fill="#38d4ff", width=5, joint="curve")
-        for road in sorted(config["roads"], key=lambda item: {"arterial": 2, "secondary": 1, "lane": 0}[item["class"]]):
-            color = "#ffcb68" if road["class"] == "arterial" else "#fdf5e3" if road["class"] == "secondary" else "#96b2e3"
-            draw.line([pixel(point) for point in road["centerline"]], fill=color, width=3 if road["class"] == "arterial" else 2)
-    else:
-        for view in review_lines.values():
-            for feature in view:
-                draw.line([project(point) for point in feature["points"]], fill=feature.get("color", "#e42e58"),
-                          width=feature.get("width", line_width), joint="curve")
-        if review_outlines:
-            for feature in review_outlines.values():
-                draw.line([project(point) for point in feature["points"] + [feature["points"][0]]],
-                          fill=feature.get("color", "#28a86b"), width=feature.get("width", line_width), joint="curve")
-        if review_checks:
-            for check in review_checks:
-                x, y = project(check["point"])
-                rx, ry = project(check["reference"])
-                draw.line([(x, y), (rx, ry)], fill="#e04775", width=2)
-                draw.ellipse((x - 5, y - 5, x + 5, y + 5), outline="#e04775", width=2)
-                draw.ellipse((rx - 4, ry - 4, rx + 4, ry + 4), fill="#29a56c", outline="#fff", width=1)
-                draw.text((rx + 8, ry - 10), f'{check["id"]} {check["offset"]:.1f}px',
-                          font=ImageFont.truetype(str(FONT), 17), fill="#7f193f", stroke_width=2, stroke_fill="#fff")
-    if satellite:
-        features = [*config["buildingFootprints"],
-                    *config["openSpaces"]]
-        for feature in features:
-            outline = [pixel(point) for point in feature["outline"]]
-            draw.line(outline + outline[:1], fill="#96f2b5", width=3, joint="curve")
-        for feature in config["plazaFeatures"]:
-            radii = feature["radii"]
-            x, z = feature["center"]
-            shape = [pixel([x + radii[0] * cos(i*pi/20), z + radii[1] * sin(i*pi/20)]) for i in range(41)]
-            draw.line(shape, fill="#96f2b5", width=2)
-    for landmark in config["landmarks"]:
-        if landmark["id"] not in {"tianfu", "science-museum", "sports-center", "chengdu-museum",
-                                  "renmin-park", "kuanzhai", "chunxi", "taikoo", "hejiang"}:
-            continue
-        x, y = pixel(landmark["position"])
-        if 16 < x < sheet.width - 20 and 72 < y < sheet.height - 24:
-            draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill="#faffff")
-            draw.text((x + 9, y - 11), landmark["name"], font=ImageFont.truetype(str(FONT), 17),
-                      fill="#fff", stroke_width=2, stroke_fill="#24344b")
-    for bridge, reference, offset_pixels in checkpoints:
-        predicted = pixel(bridge["position"])
-        x, y = source_pixel(reference)
-        if not (16 < x < sheet.width - 20 and 72 < y < sheet.height - 24):
-            continue
-        draw.line([predicted, (x, y)], fill="#ff82b0", width=3)
-        for (px, py), color in [(predicted, "#ffc668"), ((x, y), "#ff82b0")]:
-            draw.ellipse((px - 5, py - 5, px + 5, py + 5), fill=color, outline="#263345", width=1)
-        draw.text((x + 10, y + 8), f"{bridge['name']}  {offset_pixels:.1f} px",
-                  font=ImageFont.truetype(str(FONT), 23), fill="#fff",
-                  stroke_width=3, stroke_fill="#24344b")
-    draw.rectangle((0, 0, sheet.width, 55), fill="#f3f5f9")
-    draw.line([(0, 55), (sheet.width, 55)], fill="#7d91a7", width=2)
-    draw.text((24, 12), caption, font=ImageFont.truetype(str(FONT), 25), fill="#182e48")
-    sheet.save(path)
+def main():
+    traces = load_private("chengdu-traces.private.json")
+    registration = load_private("core-registration.private.json")
+    before = load_private("core-v6-baseline.json")
+    config, to_overview, to_satellite = compile_review(traces, registration)
+    validate_blueprint(config)
+    check_dir = ROOT / "docs" / "map-check"
+    private_output = check_dir / "private"
+    private_output.mkdir(exist_ok=True)
+    offset = np.array(registration["referenceCropOffset"])
+    views = [
+        ("overview", "成都核心区 · 总览前后叠图", "core-road-reference.png", (255, 5, 1645, 977), to_overview, np.zeros(2), False),
+        ("west", "人民公园与南河 · 西部特写前后叠图", "core-detail-west.png", (45, 130, 1685, 983), lambda point: overview_to_view(to_overview(point), registration["reviewViews"]["west"]), np.zeros(2), False),
+        ("east", "春熙路与太古里 · 东部特写前后叠图", "core-detail-east.png", (250, 150, 1620, 925), lambda point: overview_to_view(to_overview(point), registration["reviewViews"]["east"]), np.zeros(2), False),
+        ("plaza", "天府广场 · 科技馆与体育中心前后叠图", "chengdu-tiff-review.jpg", (950, 1060, 1555, 1504), to_satellite, offset, True),
+    ]
+    summary = {}
+    for name, title, filename, crop, project, shift, plaza in views:
+        entries = registration["reviewChecks"][name]
+        checks = measure_checks(before, config, project, entries)
+        summary[name] = [{key: item[key] for key in ("id", "name", "feature", "beforePx", "afterPx")} for item in checks]
+        shifted = [{**item, "reference": (np.array(item["reference"]) + shift).tolist(), "predictions": [(np.array(p) + shift).tolist() for p in item["predictions"]]} for item in checks]
+        with Image.open(PRIVATE / filename) as source:
+            write_comparison(private_output / f"{name}-before-after.png", title, source, crop, lambda point: np.array(project(point)) + shift, before, config, shifted, plaza)
+    write_json(check_dir / "deviations.json", {"unit": "pixels-in-each-source-view", "views": summary})
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    write_json(PROCESSED / "chengdu-core-calibration.json", config)
+    write_svg(config)
+    print(json.dumps({key: len(config[key]) for key in ("roads", "rivers", "blocks", "buildingFootprints", "junctions", "landmarks")}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    traces = load_private("chengdu-traces.private.json")
-    registration = load_private("core-registration.private.json")
-    before, before_metrics, world_to_map, world_to_satellite, before_bridges = compile_blueprint(
-        traces, registration, calibrate_east=False,
-    )
-    config, after_metrics, _, _, bridge_checks = compile_blueprint(traces, registration)
-    validate_blueprint(config)
-    metrics = {"beforeLocalRegistration": before_metrics, "afterLocalRegistration": after_metrics}
-    write_json(DOCS / "chengdu-core-calibration.json", config)
-    write_json(PRIVATE / "chengdu-core-overlay-metrics.json", metrics)
-    write_svg(config)
-    road_reference = Image.open(PRIVATE / "core-road-reference.png")
-    satellite_reference = Image.open(PRIVATE / "chengdu-tiff-review.jpg")
-    overlay(before, road_reference, (202, 0, 1610, 975), world_to_map,
-            PRIVATE / "chengdu-core-road-overlay.png", "内部叠图 · 路网图描线 / 金色主干道 · 浅色街巷 · 蓝色水系")
-    overlay(config, road_reference, (202, 0, 1610, 975), world_to_map,
-            PRIVATE / "chengdu-core-road-after.png", "内部叠图 · 路网、街坊与片区 / 紫色街坊边界 · 粉色片区边界",
-            parcel_boundaries=True)
-    offset = registration["referenceCropOffset"]
-    overlay(config, satellite_reference, (950, 1060, 1555, 1504), world_to_satellite,
-            PRIVATE / "chengdu-tianfu-satellite-overlay.png", "内部叠图 · 天府广场 / 绿色为建筑与开放空间外轮廓",
-            satellite=True, offset=offset)
-    for name, drawing, checkpoints, caption in [
-        ("chengdu-core-satellite-before", before, before_bridges,
-         "内部叠图 · 局部配准前 / 黄点为路网图，粉点为 TIFF 读点"),
-        ("chengdu-core-satellite-overlay", config, bridge_checks,
-         "内部叠图 · 局部配准后 / 粉点为 TIFF 读点 · 东门大桥、九眼桥参与校正"),
-    ]:
-        overlay(drawing, satellite_reference, (920, 1000, 2060, 1930), world_to_satellite,
-                PRIVATE / f"{name}.png", caption, satellite=True, checkpoints=checkpoints, offset=offset)
-    print(json.dumps({
-        "roads": len(config["roads"]), "junctions": len(config["junctions"]), "blocks": len(config["blocks"]),
-        "footprints": len(config["buildingFootprints"]), "fit": metrics,
-    }, ensure_ascii=True))
+    main()

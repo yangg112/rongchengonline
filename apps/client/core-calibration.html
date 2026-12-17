@@ -15,6 +15,9 @@
     h1 { font-size: clamp(23px, 3vw, 31px); line-height: 1.25; margin: 0; }
     .subtitle { margin: 5px 0 0; color: #495d76; }
     .downloads { display: flex; gap: 16px; }
+    .downloads button { padding: 0; border: 0; background: none; color: #254c7a; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+    #export-status { color: #8a2e37; font-size: 12px; }
+    #export-status:empty { display: none; }
     a { color: #254c7a; text-underline-offset: 3px; white-space: nowrap; }
     .board { display: grid; grid-template-columns: minmax(0, 1fr) 230px; background: #fff; border: 1px solid #ced7e3; border-radius: 8px; overflow: hidden; }
     .map { min-width: 0; margin: 0; }
@@ -51,11 +54,12 @@
     <header>
       <div>
         <h1>成都核心区 2D 校准图</h1>
-        <p class="subtitle">蓉城Online · 天府广场原点 · 待叠图验收</p>
+        <p class="subtitle">蓉城Online · 天府广场原点 · v7 待叠图验收</p>
       </div>
       <nav class="downloads" aria-label="下载校准文件">
         <a id="download-json" download="chengdu-core-calibration.json">下载 JSON</a>
         <a id="download-svg" download="chengdu-core-calibration.svg">下载 SVG</a>
+        <button id="download-png" type="button">下载 PNG</button>
       </nav>
     </header>
     <section class="board">
@@ -77,7 +81,7 @@
           <label><input type="checkbox" data-layer="#districts" checked><i class="key" style="--ink:#5972aa"></i>片区边界</label>
           <label><input type="checkbox" data-layer="#junctions" checked><i class="key" style="--ink:#253c59"></i>候选路口</label>
           <label><input type="checkbox" data-layer="#open-spaces, #plaza-features" checked><i class="key" style="--ink:#aebfa7"></i>开放空间</label>
-          <label><input type="checkbox" data-layer="#bridges" checked><i class="key" style="--ink:#2676a0"></i>已核桥位</label>
+          <label><input type="checkbox" data-layer="#bridges" checked><i class="key" style="--ink:#2676a0"></i>候选桥位</label>
         </div>
         <div class="landmark-heading">
           <h2>地标定位</h2>
@@ -87,6 +91,7 @@
         <p id="selection" role="status"></p>
       </aside>
     </section>
+    <p id="export-status" role="status"></p>
   </main>
   <script type="module" src="./core-calibration.js"></script>
 </body>

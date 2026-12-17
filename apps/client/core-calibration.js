@@ -1,7 +1,8 @@
-import config from '../../docs/maps/chengdu-core-calibration.json';
+import config from '../../data/processed/chengdu-core-calibration.json';
 import drawing from '../../docs/maps/chengdu-core-calibration.svg?raw';
 
 const root = new DOMParser().parseFromString(drawing, 'image/svg+xml').documentElement;
+const fullView = root.getAttribute('viewBox');
 const svg = document.importNode(root, true);
 const map = document.querySelector('#map');
 map.prepend(svg);
@@ -14,7 +15,45 @@ function addDownload(selector, text, type) {
 addDownload('#download-json', JSON.stringify(config, null, 2) + '\n', 'application/json');
 addDownload('#download-svg', drawing, 'image/svg+xml');
 document.querySelector('#map-caption').textContent =
-  `${config.roads.length} 条道路 · ${config.junctions.length} 个候选路口 · ${config.buildingFootprints.length} 个建筑轮廓 · 北 −Z / 东 +X`;
+  `${config.roads.length} 条道路 · ${config.junctions.length} 个候选路口 · ${config.blocks.length} 个街坊 · ${config.buildingFootprints.length} 个建筑轮廓 · 北 −Z / 东 +X`;
+
+const downloadPng = document.querySelector('#download-png');
+const exportStatus = document.querySelector('#export-status');
+downloadPng.addEventListener('click', async () => {
+  downloadPng.disabled = true;
+  exportStatus.textContent = '';
+  try {
+    const [,, fullWidth, fullHeight] = fullView.split(/\s+/).map(Number);
+    const canvas = document.createElement('canvas');
+    canvas.width = 1800;
+    canvas.height = Math.round(canvas.width * fullHeight / fullWidth);
+    const exportSvg = root.cloneNode(true);
+    exportSvg.setAttribute('width', canvas.width);
+    exportSvg.setAttribute('height', canvas.height);
+    const source = new XMLSerializer().serializeToString(exportSvg);
+    const svgUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
+    try {
+      const image = new Image();
+      image.src = svgUrl;
+      await image.decode();
+      canvas.getContext('2d').drawImage(image, 0, 0);
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
+    const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('PNG export failed');
+    const url = URL.createObjectURL(png);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'chengdu-core-calibration.png';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    exportStatus.textContent = 'PNG 导出失败，请重试。';
+  } finally {
+    downloadPng.disabled = false;
+  }
+});
 
 for (const toggle of document.querySelectorAll('[data-layer]')) {
   const features = svg.querySelectorAll(toggle.dataset.layer);
@@ -28,7 +67,6 @@ for (const toggle of document.querySelectorAll('[data-layer]')) {
 const landmarkIndex = document.querySelector('#landmark-index');
 const selection = document.querySelector('#selection');
 const resetMap = document.querySelector('#reset-map');
-const fullView = svg.getAttribute('viewBox');
 const { minX, minZ, maxX, maxZ } = config.bounds;
 const zoomWidth = (maxX - minX) / 3;
 const zoomHeight = (maxZ - minZ) / 3;

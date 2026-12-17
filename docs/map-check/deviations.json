@@ -1,0 +1,167 @@
+{
+  "unit": "pixels-in-each-source-view",
+  "views": {
+    "overview": [
+      {
+        "id": "A1",
+        "name": "一环 · 抚琴北段",
+        "feature": "yipin",
+        "beforePx": 0.2,
+        "afterPx": 1.4
+      },
+      {
+        "id": "A2",
+        "name": "一环 · 高升桥弯道",
+        "feature": "yipin",
+        "beforePx": 11.7,
+        "afterPx": 0.4
+      },
+      {
+        "id": "A3",
+        "name": "一环 · 玉双路北段",
+        "feature": "east-ring",
+        "beforePx": 18.3,
+        "afterPx": 0.8
+      },
+      {
+        "id": "A4",
+        "name": "一环 · 九眼桥南侧",
+        "feature": "east-ring",
+        "beforePx": 11.0,
+        "afterPx": 0.4
+      },
+      {
+        "id": "A5",
+        "name": "府河 · 华星路东弯",
+        "feature": "fu",
+        "beforePx": 26.5,
+        "afterPx": 3.1
+      },
+      {
+        "id": "A6",
+        "name": "合江亭 · 两河汇流",
+        "feature": "hejiang",
+        "beforePx": 25.8,
+        "afterPx": 1.4
+      },
+      {
+        "id": "A7",
+        "name": "锦江 · 九眼桥下游",
+        "feature": "downstream",
+        "beforePx": 14.0,
+        "afterPx": 1.2
+      }
+    ],
+    "west": [
+      {
+        "id": "W1",
+        "name": "南河 · 散花楼下游",
+        "feature": "nan",
+        "beforePx": 3.0,
+        "afterPx": 0.2
+      },
+      {
+        "id": "W2",
+        "name": "南河 · 百花潭东侧",
+        "feature": "nan",
+        "beforePx": 6.4,
+        "afterPx": 0.8
+      },
+      {
+        "id": "W3",
+        "name": "南河 · 大石东路下游",
+        "feature": "nan",
+        "beforePx": 4.4,
+        "afterPx": 0.3
+      },
+      {
+        "id": "W4",
+        "name": "蜀都大道 · 人民公园北弯",
+        "feature": "shudu",
+        "beforePx": 6.9,
+        "afterPx": 1.4
+      },
+      {
+        "id": "W5",
+        "name": "人民公园 · 西缘",
+        "feature": "renmin-park-gardens",
+        "beforePx": 31.9,
+        "afterPx": 3.0
+      },
+      {
+        "id": "W6",
+        "name": "小南街 · 人民公园西南",
+        "feature": "xiaonan",
+        "beforePx": 2.9,
+        "afterPx": 0.1
+      }
+    ],
+    "east": [
+      {
+        "id": "E1",
+        "name": "总府路 · 顺城大街东段",
+        "feature": "shudu",
+        "beforePx": 1.7,
+        "afterPx": 0.3
+      },
+      {
+        "id": "E2",
+        "name": "大慈寺路 · 太古里北侧",
+        "feature": "shudu",
+        "beforePx": 9.1,
+        "afterPx": 3.2
+      },
+      {
+        "id": "E3",
+        "name": "东大街 · 红星路以西",
+        "feature": "dongdajie",
+        "beforePx": 97.2,
+        "afterPx": 0.6
+      },
+      {
+        "id": "E4",
+        "name": "红星路 · 春熙路站北侧",
+        "feature": "hongxing",
+        "beforePx": 23.1,
+        "afterPx": 1.7
+      },
+      {
+        "id": "E5",
+        "name": "顺城大街 · 东大街以南",
+        "feature": "shuncheng",
+        "beforePx": 2.3,
+        "afterPx": 0.6
+      }
+    ],
+    "plaza": [
+      {
+        "id": "P1",
+        "name": "天府广场 · 南缘",
+        "feature": "tianfu-square",
+        "beforePx": 0.0,
+        "afterPx": 0.0
+      },
+      {
+        "id": "P2",
+        "name": "科技馆 · 西立面",
+        "feature": "science-museum-main",
+        "beforePx": 1.0,
+        "afterPx": 1.0
+      },
+      {
+        "id": "P3",
+        "name": "体育中心 · 椭圆东缘",
+        "feature": "sports-center",
+        "beforePx": 6.4,
+        "afterPx": 6.4
+      },
+      {
+        "id": "P4",
+        "name": "人民南路 · 广场以南",
+        "feature": "renmin-south",
+        "beforePx": 1.9,
+        "afterPx": 0.0
+      }
+    ]
+  }
+}

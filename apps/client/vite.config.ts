@@ -11,6 +11,8 @@ export default defineConfig({
         '.yarnrc.yml',
         '**/.git/**',
         '**/references/private/**',
+        '**/docs/map-check/private/**',
+        '**/data/raw/chengdu_core_osm.geojson',
         '**/work/**',
       ],
     },
