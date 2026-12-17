@@ -2,6 +2,7 @@ import type { PerformanceStats } from '../renderer/performance-stats.js';
 import type { CityConnectionStatus } from '../network/city-connection.js';
 
 export interface GameHud {
+  updateDistrict(name: string): void;
   updateObjective(text: string, angle?: number, notice?: string): void;
   updatePerformance(stats: PerformanceStats): void;
   updateConnection(status: CityConnectionStatus | 'solo' | 'solo-unsaved', players: number): void;
@@ -61,6 +62,10 @@ export function createHud(container: HTMLElement, districtName = '春熙路街�
   container.append(hud);
 
   return {
+    updateDistrict(name) {
+      const label = `成都 · ${name}`;
+      if (neighborhood.textContent !== label) neighborhood.textContent = label;
+    },
     updateObjective(label, angle, nextNotice = '') {
       if (guidance.textContent !== label) guidance.textContent = label;
       if (notice.textContent !== nextNotice) notice.textContent = nextNotice;

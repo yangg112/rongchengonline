@@ -56,3 +56,48 @@ export function createTianfuMap(): HTMLCanvasElement {
   }
   return canvas;
 }
+import { SLICE_BOUNDS, type SliceData } from '../simulation/chengdu-slice.js';
+
+export function createSliceMap(slice: SliceData): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 514;
+  canvas.height = 380;
+  canvas.className = 'phone-tianfu-vector';
+  canvas.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%';
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = canvas.getContext('2d')!;
+  const [left, top, right, bottom] = SLICE_BOUNDS;
+  const sx = canvas.width / (right - left), sy = canvas.height / (bottom - top);
+  ctx.setTransform(sx, 0, 0, sy, -left * sx, -top * sy);
+  ctx.fillStyle = '#eae7dc';
+  ctx.fillRect(left, top, right - left, bottom - top);
+  function trace(points: ReadonlyArray<readonly [number, number]>) {
+    points.forEach(([x, z], index) => index ? ctx.lineTo(x, z) : ctx.moveTo(x, z));
+  }
+  for (const zone of slice.zones) {
+    const [minX, minZ, maxX, maxZ] = zone.bounds;
+    ctx.fillStyle = '#fdf6e8';
+    ctx.fillRect(minX, minZ, maxX - minX, maxZ - minZ);
+    for (const group of ['buildings', 'water'] as const) {
+      ctx.fillStyle = group === 'buildings' ? '#b7b09d' : '#74aaa5';
+      for (const polygon of zone[group]) {
+        ctx.beginPath();
+        trace(polygon.outline);
+        for (const hole of polygon.holes) trace(hole);
+        ctx.fill('evenodd');
+      }
+    }
+    ctx.lineWidth = .73;
+    ctx.strokeStyle = '#8f9e97';
+    ctx.beginPath();
+    for (const path of zone.roads) trace(path);
+    ctx.stroke();
+  }
+  ctx.setLineDash([2, 1.4]);
+  ctx.lineWidth = .74;
+  ctx.strokeStyle = '#aa5b49';
+  ctx.beginPath();
+  trace(slice.route);
+  ctx.stroke();
+  return canvas;
+}

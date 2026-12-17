@@ -18,6 +18,9 @@ import {
   moveWithinTianfu, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
 } from '../simulation/tianfu-layout.js';
 import { createHud } from '../ui/hud.js';
+import { createSliceCollision, SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
+import type { SliceData } from '../simulation/chengdu-slice.js';
+import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
 
 const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
 
@@ -41,9 +44,32 @@ function vehicleErrorText(code: string): string {
   }
 }
 
-export function createGame(container: HTMLElement): { dispose(): void } {
+export async function createGame(container: HTMLElement): Promise<{ dispose(): void }> {
+  const endpoint = import.meta.env.VITE_CITY_SERVER_URL?.trim();
+  const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 620;
+  const classic = new URLSearchParams(location.search).get('map') === 'classic';
+  let sliceData: SliceData | undefined;
+  let slice: SliceScene | undefined;
+  if (!endpoint && !classic) {
+    try {
+      const { createSliceScene, loadSliceData } = await import('../renderer/chengdu-slice-scene.js');
+      sliceData = await loadSliceData();
+      slice = await createSliceScene(sliceData, mobile);
+      container.dataset.cityLayout = 'chengdu-v8';
+    } catch (error) {
+      sliceData = undefined;
+      container.dataset.cityLayout = 'classic-fallback';
+      console.warn('Chengdu route could not load. Opening the previous plaza scene.', error);
+    }
+  }
+  const sliceCollision = sliceData && createSliceCollision(sliceData.zones);
+  const cameraProfile = sliceCollision ? {
+    distance: 4.9, height: 2.75, lookHeight: 1.48, lookAhead: 2.45, clearance: sliceCollision.cameraClearance,
+  } : tianfuCamera;
+  const groundHeight = slice ? () => .061 : tianfuGroundHeight;
+  const soloLayout = slice ? 'chengdu-v8' : 'tianfu';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(clampRenderPixelRatio(window.devicePixelRatio));
+  renderer.setPixelRatio(mobile ? 1 : clampRenderPixelRatio(window.devicePixelRatio));
   renderer.shadowMap.enabled = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -52,22 +78,27 @@ export function createGame(container: HTMLElement): { dispose(): void } {
   renderer.domElement.setAttribute('aria-label', '蓉城Online 三维成都街区');
   container.append(renderer.domElement);
 
-  const endpoint = import.meta.env.VITE_CITY_SERVER_URL?.trim();
-  const soloCity = endpoint ? undefined : createTianfuScene();
+  const soloCity = endpoint ? undefined : slice ?? createTianfuScene();
   const city = soloCity ?? createCityScene();
-  const camera = new THREE.PerspectiveCamera(soloCity ? 62 : 55, 1, 0.1, soloCity ? 155 : 100);
+  const camera = new THREE.PerspectiveCamera(slice ? 51 : soloCity ? 62 : 55, 1, 0.1, slice ? 400 : soloCity ? 155 : 100);
   const player = createPlayerState();
-  if (soloCity) Object.assign(player.position, TIANFU_ORIGIN);
+  if (soloCity) Object.assign(player.position, slice ? SLICE_ORIGIN : TIANFU_ORIGIN);
   let browserStorage: Storage | undefined;
   if (!endpoint) {
     try { browserStorage = window.localStorage; } catch { /* Play in memory when storage is blocked. */ }
   }
-  const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, 'tianfu') : undefined;
+  const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, soloLayout, sliceCollision?.canStand) : undefined;
+  if (slice) {
+    // Restore the saved neighborhood before presenting the first frame.
+    await slice.prepareAt(player.position.x, player.position.z).catch((error: unknown) => {
+      console.warn('Could not preload the saved neighborhood', error);
+    });
+  }
   let connection: ReturnType<typeof connectToCity> | undefined;
   const cameraState = createFollowCameraState();
   const input = createInputController(window, document);
   const hud = createHud(container, soloCity ? TIANFU_NAME : undefined);
-  const marker = createDeliveryMarker(city.scene, soloCity ? tianfuGroundHeight : undefined);
+  const marker = createDeliveryMarker(city.scene, soloCity ? groundHeight : undefined);
   let deliveryProfile: DeliveryUpdate['profile'];
   let authoritativePosition: CityMovementInput | undefined;
   let deliveryNotice = '';
@@ -82,9 +113,9 @@ export function createGame(container: HTMLElement): { dispose(): void } {
       connection?.setPhoneOpen(open);
     },
     onCommand: sendDelivery,
-  }, soloCity ? 'tianfu' : undefined);
+  }, soloCity ? 'tianfu' : undefined, sliceData);
   const performanceSampler = createPerformanceSampler();
-  const framePacer = createFramePacer();
+  const framePacer = createFramePacer(slice && mobile ? 30 : 60);
   const cameraForward = new THREE.Vector3();
   const resizeObserver = new ResizeObserver(resize);
   let previousDeliveryHudTime = 0;
@@ -92,6 +123,7 @@ export function createGame(container: HTMLElement): { dispose(): void } {
   let animationFrame = 0;
   let isDisposed = false;
   let prepareRenderResources = true;
+  let hasRenderedSlice = false;
   let isOnline = false;
   const movementSync = createMovementSync((command) => connection?.send(command));
 
@@ -283,10 +315,10 @@ export function createGame(container: HTMLElement): { dispose(): void } {
   city.setPlayerTransform(player.position, player.facing, player.mounted);
   cameraState.targetX = player.position.x;
   cameraState.targetZ = player.position.z;
-  cameraState.targetHeight = soloCity ? tianfuGroundHeight(player.position.x, player.position.z) : 0;
+  cameraState.targetHeight = soloCity ? groundHeight(player.position.x, player.position.z) : 0;
   cameraState.yaw = Math.PI - player.facing;
   updateFollowCamera(camera, player.position, cameraState.yaw, 0, cameraState, cameraState.targetHeight,
-    soloCity ? tianfuCamera : undefined);
+    soloCity ? cameraProfile : undefined);
   window.addEventListener('keydown', onInteract);
   window.addEventListener('blur', resetFrameTime);
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -326,13 +358,13 @@ export function createGame(container: HTMLElement): { dispose(): void } {
     const simulationDelta = Math.min(deltaSeconds, 0.1);
     const beforeX = player.position.x;
     const beforeZ = player.position.z;
-    updatePlayer(player, movement, simulationDelta, soloCity ? moveWithinTianfu : undefined);
+    updatePlayer(player, movement, simulationDelta, soloCity ? sliceCollision?.move ?? moveWithinTianfu : undefined);
     if (connection) movementSync.update(player, movement, simulationDelta);
     city.setPlayerTransform(player.position, player.facing, player.mounted);
     soloCity?.animatePlayer(simulationDelta, Math.hypot(player.position.x - beforeX, player.position.z - beforeZ), player.mounted);
     if (connection) city.updateRemotePlayers(simulationDelta);
     updateFollowCamera(camera, player.position, Math.PI - player.facing, simulationDelta, cameraState,
-      soloCity ? tianfuGroundHeight(player.position.x, player.position.z) : 0, soloCity ? tianfuCamera : undefined);
+      soloCity ? groundHeight(player.position.x, player.position.z) : 0, soloCity ? cameraProfile : undefined);
     if (prepareRenderResources) {
       city.withVehicleWarmup(() => {
         marker.withWarmup(() => renderer.render(city.scene, camera));
@@ -340,6 +372,10 @@ export function createGame(container: HTMLElement): { dispose(): void } {
       prepareRenderResources = false;
     } else {
       renderer.render(city.scene, camera);
+    }
+    if (slice && !hasRenderedSlice) {
+      performance.mark('chengdu-first-frame');
+      hasRenderedSlice = true;
     }
 
     const performanceStats = performanceSampler.record(
@@ -361,6 +397,11 @@ export function createGame(container: HTMLElement): { dispose(): void } {
   }
 
   function updateDeliveryHud(): void {
+    if (slice) {
+      const { x, z } = player.position;
+      hud.updateDistrict(x >= 151 ? '太古里' : x >= 101 ? '春熙路'
+        : x >= 42 ? '蜀都大道' : z <= -40 ? '成都体育中心' : z <= -11 ? '四川科技馆' : TIANFU_NAME);
+    }
     const target = deliveryTarget(deliveryProfile?.order);
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);

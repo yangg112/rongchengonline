@@ -31,6 +31,16 @@ canvas {
   height: 100%;
 }
 
+@media (min-width: 620px) and (pointer: fine) {
+  #app[data-city-layout="chengdu-v8"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 44%, transparent 55%, rgb(56 55 55 / 12%) 100%);
+  }
+}
+
 .game-hud {
   position: absolute;
   inset: 0;

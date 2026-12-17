@@ -4,6 +4,7 @@ import {
 } from '@rongcheng/shared';
 import { wrapAngle, type PlayerState } from './player.ts';
 import { canStandInTianfu, TIANFU_ROUTES } from './tianfu-layout.ts';
+import { SLICE_ROUTES } from './chengdu-slice.ts';
 
 export const LOCAL_SAVE_KEY = 'rongcheng.solo.v1';
 
@@ -16,7 +17,7 @@ export const LOCAL_ROUTES = [
 type Profile = NonNullable<DeliveryUpdate['profile']>;
 type LocalStatus = 'heading_to_pickup' | 'heading_to_delivery' | 'settled' | 'timeout' | 'cancelled';
 type Save = {
-  layout?: 'tianfu';
+  layout?: 'tianfu' | 'chengdu-v8';
   balance: number;
   orderCount: number;
   order: { route: number; status: LocalStatus; expiresAt: number } | null;
@@ -58,14 +59,15 @@ function readSave(storage?: Pick<Storage, 'getItem'>): Save | undefined {
 }
 
 export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  now = Date.now, layout?: 'tianfu') {
-  const routes = layout === 'tianfu' ? TIANFU_ROUTES : LOCAL_ROUTES;
+  now = Date.now, layout?: Save['layout'], canStandInSlice?: (x: number, z: number) => boolean) {
+  const routes = layout === 'chengdu-v8' ? SLICE_ROUTES : layout === 'tianfu' ? TIANFU_ROUTES : LOCAL_ROUTES;
   const restored = readSave(storage);
   const saved: Save = restored ?? { balance: initialBalance, orderCount: 0, order: null, messages: [], player };
   if (restored) {
     const { x, z } = restored.player.position;
-    if (restored.layout === layout && (layout === 'tianfu'
-      ? canStandInTianfu(x, z) : validPosition(x) && validPosition(z))) {
+    const canRestorePosition = layout === 'chengdu-v8' ? canStandInSlice?.(x, z)
+      : layout === 'tianfu' ? canStandInTianfu(x, z) : validPosition(x) && validPosition(z);
+    if (restored.layout === layout && canRestorePosition) {
       player.position = { ...restored.player.position };
       player.facing = wrapAngle(restored.player.facing);
     }
