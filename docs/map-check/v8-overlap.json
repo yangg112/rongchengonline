@@ -1,0 +1,247 @@
+{
+  "unit": "original GeoTIFF pixels",
+  "coreView": "core",
+  "method": {
+    "geotiff": "Manual stratified visible-feature traces, sampled at up to 32 px spacing; one-way nearest geometric support.",
+    "osm": "All exported OSM-backed features at up to 20 px spacing, compared with the cached OpenFreeMap z14 source geometry.",
+    "blocks": "Road centerline enclosure proxy for the image audit; source centerline network support for the OSM check."
+  },
+  "geotiff": {
+    "full": {
+      "roads": {
+        "samples": 265,
+        "meanPx": 13.78,
+        "p90Px": 33.24,
+        "p95Px": 42.69,
+        "thresholdPx": 20,
+        "aboveThreshold": 61,
+        "abovePct": 23.0,
+        "withinPct": 77.0,
+        "windows": 15,
+        "traces": 48
+      },
+      "rivers": {
+        "samples": 176,
+        "meanPx": 304.6,
+        "p90Px": 816.06,
+        "p95Px": 2371.63,
+        "thresholdPx": 25,
+        "aboveThreshold": 50,
+        "abovePct": 28.4,
+        "withinPct": 71.6,
+        "windows": 10,
+        "traces": 13
+      },
+      "blocks": {
+        "samples": 126,
+        "meanPx": 45.61,
+        "p90Px": 106.48,
+        "p95Px": 216.53,
+        "thresholdPx": 24,
+        "aboveThreshold": 53,
+        "abovePct": 42.1,
+        "withinPct": 57.9,
+        "windows": 13,
+        "traces": 42
+      },
+      "buildings": {
+        "samples": 127,
+        "meanPx": 43.21,
+        "p90Px": 50.1,
+        "p95Px": 364.7,
+        "thresholdPx": 25,
+        "aboveThreshold": 31,
+        "abovePct": 24.4,
+        "withinPct": 75.6,
+        "windows": 16,
+        "traces": 64
+      }
+    },
+    "core": {
+      "roads": {
+        "samples": 185,
+        "meanPx": 12.49,
+        "p90Px": 33.55,
+        "p95Px": 36.77,
+        "thresholdPx": 20,
+        "aboveThreshold": 35,
+        "abovePct": 18.9,
+        "withinPct": 81.1,
+        "windows": 8,
+        "traces": 36
+      },
+      "rivers": {
+        "samples": 103,
+        "meanPx": 7.62,
+        "p90Px": 14.68,
+        "p95Px": 17.07,
+        "thresholdPx": 25,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "windows": 6,
+        "traces": 8
+      },
+      "blocks": {
+        "samples": 86,
+        "meanPx": 54.35,
+        "p90Px": 166.4,
+        "p95Px": 200.22,
+        "thresholdPx": 24,
+        "aboveThreshold": 37,
+        "abovePct": 43.0,
+        "withinPct": 57.0,
+        "windows": 8,
+        "traces": 29
+      },
+      "buildings": {
+        "samples": 74,
+        "meanPx": 9.6,
+        "p90Px": 20.47,
+        "p95Px": 25.97,
+        "thresholdPx": 25,
+        "aboveThreshold": 4,
+        "abovePct": 5.4,
+        "withinPct": 94.6,
+        "windows": 8,
+        "traces": 32
+      }
+    }
+  },
+  "riverCoverage": {
+    "full": {
+      "screeningDistancePx": 120,
+      "outsideScreeningDistance": 48,
+      "waterSurfaceCoversOutsidePoints": 43,
+      "waterSurfaceCoversSamples": 171,
+      "conditionalDistance": {
+        "samples": 128,
+        "meanPx": 9.19,
+        "p90Px": 15.05,
+        "p95Px": 17.73,
+        "thresholdPx": 25,
+        "aboveThreshold": 2,
+        "abovePct": 1.6,
+        "withinPct": 98.4
+      }
+    },
+    "core": {
+      "screeningDistancePx": 120,
+      "outsideScreeningDistance": 0,
+      "waterSurfaceCoversOutsidePoints": 0,
+      "waterSurfaceCoversSamples": 103,
+      "conditionalDistance": {
+        "samples": 103,
+        "meanPx": 7.62,
+        "p90Px": 14.68,
+        "p95Px": 17.07,
+        "thresholdPx": 25,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0
+      }
+    }
+  },
+  "osm": {
+    "full": {
+      "roads": {
+        "samples": 145655,
+        "meanPx": 0.02,
+        "p90Px": 0.03,
+        "p95Px": 0.04,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 8014,
+        "excludedManualTracesInFullExport": 0
+      },
+      "rivers": {
+        "samples": 1811,
+        "meanPx": 0.02,
+        "p90Px": 0.03,
+        "p95Px": 0.03,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 3,
+        "excludedManualTracesInFullExport": 0
+      },
+      "blocks": {
+        "samples": 141676,
+        "meanPx": 0.02,
+        "p90Px": 0.05,
+        "p95Px": 0.07,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 2040,
+        "excludedManualTracesInFullExport": 0
+      },
+      "buildings": {
+        "samples": 365004,
+        "meanPx": 0.02,
+        "p90Px": 0.03,
+        "p95Px": 0.03,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 27387,
+        "excludedManualTracesInFullExport": 2
+      }
+    },
+    "core": {
+      "roads": {
+        "samples": 25083,
+        "meanPx": 0.02,
+        "p90Px": 0.03,
+        "p95Px": 0.03,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 1691,
+        "excludedManualTracesInFullExport": 0
+      },
+      "rivers": {
+        "samples": 714,
+        "meanPx": 0.02,
+        "p90Px": 0.03,
+        "p95Px": 0.03,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 3,
+        "excludedManualTracesInFullExport": 0
+      },
+      "blocks": {
+        "samples": 30805,
+        "meanPx": 0.02,
+        "p90Px": 0.05,
+        "p95Px": 0.07,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 547,
+        "excludedManualTracesInFullExport": 0
+      },
+      "buildings": {
+        "samples": 59753,
+        "meanPx": 0.02,
+        "p90Px": 0.03,
+        "p95Px": 0.03,
+        "thresholdPx": 1,
+        "aboveThreshold": 0,
+        "abovePct": 0.0,
+        "withinPct": 100.0,
+        "features": 4652,
+        "excludedManualTracesInFullExport": 2
+      }
+    }
+  }
+}

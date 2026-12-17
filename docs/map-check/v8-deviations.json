@@ -3,18 +3,33 @@
   "historical": {
     "P3-v7-report": {
       "distancePx": 6.4,
-      "unit": "v7 resized JPEG pixels"
-    }
-  },
-  "samples": [
-    {
+      "unit": "v7 resized JPEG pixels",
+      "conversion": "Add the v7 crop offset, then scale X by 19456/2600 and Z by 18688/2497."
+    },
+    "P3": {
       "id": "P3",
       "name": "旧点 · 体育中心东南侧",
       "view": "stadium",
-      "note": "旧样点落在椭圆外的东南侧场地，保留原位并记录偏差",
+      "note": "旧样点位于椭圆外的东南侧场地，已退出有效样点",
       "beforePx": 47.8,
       "afterPx": 86.5
     },
+    "R2-old": {
+      "id": "R2-old",
+      "name": "南河旧样点",
+      "view": "river",
+      "note": "靠北岸，已退出有效样点",
+      "beforePx": 28.3,
+      "afterPx": 36.3
+    },
+    "R1-v8-previous-matcher": {
+      "beforePx": 18.3,
+      "afterPx": 40.3,
+      "matchedRoadId": "road-2118225662-0-1",
+      "note": "只按名称匹配到北幅。原点复测使用无名南幅，路段几何无需移动。"
+    }
+  },
+  "samples": [
     {
       "id": "T1",
       "name": "体育中心东缘",
@@ -59,17 +74,17 @@
       "id": "R1",
       "name": "人民东路南幅",
       "view": "plaza",
-      "note": "与最近的同名车行方向比较",
+      "note": "原样点固定，按南幅路段 ID 复测。v7 只有蜀都大道单线",
       "beforePx": 18.3,
-      "afterPx": 40.3
+      "afterPx": 5.6
     },
     {
       "id": "R2",
       "name": "南河西侧中心线",
       "view": "river",
-      "note": "目视水面中线",
-      "beforePx": 28.3,
-      "afterPx": 36.3
+      "note": "原截面两条可见岸线之间的中点",
+      "beforePx": 70.0,
+      "afterPx": 4.6
     },
     {
       "id": "R3",

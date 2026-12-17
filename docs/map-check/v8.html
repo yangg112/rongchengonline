@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>成都核心区 v8 · 2D 叠图审阅</title>
 <style>
   :root { color: #243331; background: #f4f4ee; font: 15px/1.55 "Microsoft YaHei", system-ui, sans-serif; }
@@ -33,6 +34,9 @@
   aside ol { padding-left: 28px; margin-bottom: 0; }
   aside li { padding-bottom: 3px; }
   .samples { margin-top: 12px; }
+  .table-scroll { overflow-x: auto; margin-bottom: 12px; }
+  .table-scroll table { min-width: 610px; font-variant-numeric: tabular-nums; }
+  h3 { font-size: 14px; margin: 12px 0 4px; }
   table { border-collapse: collapse; width: 100%; text-align: left; }
   th, td { padding: 6px; border-bottom: 1px solid #e0e4db; }
   td:nth-child(2), td:nth-child(3) { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -44,7 +48,7 @@
 <body>
 <header>
   <h1>成都核心区 v8</h1>
-  <p>2D 叠图审阅 · 北向上 · 天府广场为游戏原点</p>
+  <p>2D 终审 · 北向上 · 天府广场为游戏原点</p>
   <p>红线为道路，绿线为水系与绿地，黄线为轮廓，紫线为样点偏差。标号对应地标索引。</p>
 </header>
 <div class="controls">
@@ -56,6 +60,7 @@
   <button type="button" data-mode="vector" aria-pressed="false">仅纯矢量</button>
 </div>
 <fieldset id="layers"><legend>v8 图层</legend></fieldset>
+<p><label><input type="checkbox" id="observations"> 在叠图标出分层抽样点与超阈值连线</label></p>
 <main class="layout">
   <section id="panels" aria-label="地图面板">
     <p id="fallback">本地证据由地图生成脚本生成。可直接打开<a href="chengdu-core-v8.svg">全图纯矢量 SVG</a>。</p>
@@ -64,8 +69,13 @@
 </main>
 <section class="samples">
   <h2>样点偏差</h2>
-  <p>单位为原始 GeoTIFF 像素。P3 保留历史位置，T1–T4 对应体育中心可见外缘。</p>
+  <p>单位为原始 GeoTIFF 像素。T1–T4 对应体育中心可见外缘。旧 P3 和旧 R2 已转入历史记录。</p>
   <table><thead><tr><th>样点</th><th>v7</th><th>v8</th><th>判读说明</th></tr></thead><tbody id="samples"></tbody></table>
+</section>
+<section class="samples" aria-labelledby="overlap-heading">
+  <h2 id="overlap-heading">分层偏差</h2>
+  <p>距离单位为原始 GeoTIFF 像素。GeoTIFF 表使用目视抽样，OSM 表核查导出几何与数据源的一致性。</p>
+  <div id="overlap-tables"></div>
 </section>
 <footer>
   <p id="statistics"></p>
@@ -74,10 +84,12 @@
     <a href="chengdu-core-v8.png" download>全图 PNG</a>
     <a href="../../data/processed/chengdu-core-v8/manifest.json">分层 JSON 清单</a>
     <a href="v8-deviations.json">偏差 JSON</a>
+    <a href="v8-overlap.json">分层统计 JSON</a>
   </div>
   <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · OpenMapTiles / OpenFreeMap · ODbL 1.0</p>
 </footer>
 <script src="private/v8/index.js"></script>
+<script src="private/v8/overlap.js"></script>
 <script src="v8-review.js"></script>
 </body>
 </html>

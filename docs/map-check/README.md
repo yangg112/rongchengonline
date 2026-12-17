@@ -4,16 +4,9 @@
 
 ## v8 本地审阅
 
-打开 [v8 审阅页](v8.html)，可选择一环与二环总图、天府广场、成都体育中心、西区、东区和水系六个视口。各视口支持底图与纯矢量双栏、v7 与 v8 同底图对照以及图层开关。含底图对照在本机 `private/v8/`，可分享的文件见 [纯矢量 SVG](chengdu-core-v8.svg)、[纯矢量 PNG](chengdu-core-v8.png)、[分层 JSON 清单](../../data/processed/chengdu-core-v8/manifest.json)和[v8 偏差表](v8-deviations.json)。
+打开 [v8 审阅页](v8.html#core)，可选 11 个视口，支持底图与纯矢量双栏、v7 与 v8 同底图对照、图层开关和分层抽样误差标注。含底图对照在本机 `private/v8/`。可分享的文件包括 [纯矢量 SVG](chengdu-core-v8.svg)、[纯矢量 PNG](chengdu-core-v8.png)、[分层 JSON 清单](../../data/processed/chengdu-core-v8/manifest.json)、[样点复测](v8-deviations.json)和[分层统计](v8-overlap.json)。
 
-| 项目 | 处理 | 待复核 |
-| --- | --- | --- |
-| 道路与环线 | 使用 OSM 道路几何替换手描长斜线和外围环线。保留次干道、主要街巷和沿街建筑轮廓 | 道路宽度采用游戏估计。一环和二环的道路名称来自瓦片标签，路段名和路口拓扑仍需结合更完整的 OSM 源复核 |
-| 水系 | 沿 OSM 河道几何保留府河、南河与下游转折，同名河段跨瓦片接缝后在合江亭形成 Y 形。保留东门大桥和九眼桥 | 旧 R2 西侧样点为 36.3 个原始像素，仍需复核水面中线 |
-| 体育中心 | 按原始 GeoTIFF 上可见的外缘描绘，T1 东缘从 24.3 降至 0.8 个原始像素，另保留北、南、西三个样点 | 旧 P3 报告为 6.4 个缩小预览像素。统一到原始 GeoTIFF 坐标后为 47.8 → 86.5。点在椭圆外的东南侧场地，保留作历史对照 |
-| 核心片区 | 重描广场铺装、科技馆主楼和前广场、人民公园边界，并保留宽窄巷子与春熙路、太古里主要街区范围 | 片区边界是外部空间示意。R1 人民东路南幅样点与同名矢量差 40.3 个原始像素，待复核车行方向及标签归属 |
-
-样点为人工在参考图选择的局部校验位置。T1–T4 校验可见外缘和当前描线的贴合程度，暂未统计全域逐要素重合率。分层 JSON 共包含 8,014 个道路要素、2,040 个道路围合街坊和 27,389 个建筑轮廓。道路要素含分幅、拆分路段与街巷，同一条命名道路可对应多个要素。瓦片裁切、来源覆盖和敏感用地筛除会影响局部密度。详查可用原始 OSM GeoJSON 补充。
+[2D 终审报告](v8-final-review.md)记录 R1、R2 和旧 P3 的复核、核心区与全图误差口径及剩余缺口，附 [Blender 生成计划](v8-blender-plan.md)。分层 JSON 含 8,014 个道路要素、2,040 个道路围合街坊和 27,389 个建筑轮廓。道路要素含分幅、拆分路段与街巷。瓦片裁切、来源覆盖和敏感用地筛除会影响局部密度。
 
 v8 本地生成使用 `python tools/maps/build-chengdu-v8.py --reference <用户 GeoTIFF 本地路径>`。依赖 NumPy、Pillow、Shapely 和 mapbox-vector-tile，读取 `work/osm-v8/` 中的 OpenFreeMap z14 瓦片，以及 `references/private/` 中 v7 配准与 v8 描线。数据依据 [OSM ODbL](https://www.openstreetmap.org/copyright)，瓦片由 OpenMapTiles 与 OpenFreeMap 提供。私有输入和含底图产物需留在本地。
 

@@ -30,6 +30,9 @@ ROAD_CLASS = {"motorway": "arterial", "trunk": "arterial", "primary": "arterial"
 SENSITIVE_AREAS = {"military", "school", "college", "university", "kindergarten"}
 RIVER_SOURCE = {"fu": "府河", "nan": "南河", "downstream": "锦江"}
 CREDIT = "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL"
+# The southbound carriageway is unnamed in this tile snapshot. The two
+# exported pieces meet at a shared vertex and follow the south carriageway.
+REVIEWED_ROAD_NAMES = {"8951114542": "人民东路"}
 
 
 def parts(geometry, kind):
@@ -183,6 +186,7 @@ def osm_roads(layers, project, sensitive):
                             possible.append((error + .1, label))
                 if possible:
                     name = min(possible)[1]
+            name = REVIEWED_ROAD_NAMES.get(key.rsplit("-", 1)[0], name)
             if name:
                 record["name"] = name
                 if "一环路" in name and kind != "lane":

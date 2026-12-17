@@ -36,3 +36,18 @@ test('v8 stitches river seams through the confluence and preserves the downstrea
     assert.ok(bridge.roadIds.every((id) => roads.get(id)?.grade === 'bridge'));
   }
 });
+
+test('v8 verifies the south carriageway and keeps retired reference points out of active checks', () => {
+  const auditDirectory = new URL('../docs/map-check/', import.meta.url);
+  const deviations = JSON.parse(readFileSync(new URL('v8-deviations.json', auditDirectory), 'utf8'));
+  const active = new Map(deviations.samples.map((sample) => [sample.id, sample]));
+  assert.equal(active.has('P3'), false);
+  assert.equal(active.has('R2-old'), false);
+  assert.equal(deviations.historical['P3-v7-report'].distancePx, 6.4);
+  for (const id of ['R1', 'R2', 'R3', 'T1', 'T2', 'T3', 'T4']) {
+    assert.ok(active.get(id).afterPx < 10, id);
+  }
+  const roads = readLayer('roads').filter((road) => road.id.startsWith('road-8951114542-'));
+  assert.equal(roads.length, 2);
+  assert.ok(roads.every((road) => road.name === '人民东路'));
+});
