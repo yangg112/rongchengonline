@@ -1,0 +1,114 @@
+{
+  "version": 8,
+  "status": "pending-overlay-approval",
+  "meta": {
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "originLandmarkId": "tianfu",
+    "axes": {
+      "x": "east",
+      "y": "up",
+      "z": "south"
+    },
+    "units": "game units",
+    "gameUnitsPerSourceGridUnit": 0.05,
+    "registration": "north-up GeoTIFF affine and a single uniform game scale",
+    "source": "OpenFreeMap / OpenMapTiles z14 based on OpenStreetMap",
+    "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+    "license": "ODbL-1.0",
+    "attributionUrl": "https://www.openstreetmap.org/copyright",
+    "roadWidths": "gameplay estimates per mapped line",
+    "junctions": "shared vertices on surface lines, subject to source data topology"
+  },
+  "bounds": {
+    "minX": -469,
+    "minZ": -505,
+    "maxX": 504,
+    "maxZ": 430
+  },
+  "layers": {
+    "roads": {
+      "count": 8014,
+      "files": [
+        "roads.json"
+      ]
+    },
+    "rivers": {
+      "count": 3,
+      "files": [
+        "rivers.json"
+      ]
+    },
+    "waterAreas": {
+      "count": 109,
+      "files": [
+        "waterAreas.json"
+      ]
+    },
+    "parks": {
+      "count": 297,
+      "files": [
+        "parks.json"
+      ]
+    },
+    "blocks": {
+      "count": 2040,
+      "files": [
+        "blocks.json"
+      ]
+    },
+    "buildings": {
+      "count": 27389,
+      "files": [
+        "buildings-01.json",
+        "buildings-02.json",
+        "buildings-03.json"
+      ]
+    },
+    "landmarks": {
+      "count": 20,
+      "files": [
+        "landmarks.json"
+      ]
+    },
+    "nodes": {
+      "count": 20,
+      "files": [
+        "nodes.json"
+      ]
+    },
+    "junctions": {
+      "count": 4193,
+      "files": [
+        "junctions.json"
+      ]
+    },
+    "districts": {
+      "count": 4,
+      "files": [
+        "districts.json"
+      ]
+    },
+    "openSpaces": {
+      "count": 2,
+      "files": [
+        "openSpaces.json"
+      ]
+    },
+    "bridges": {
+      "count": 3,
+      "files": [
+        "bridges.json"
+      ]
+    },
+    "waterConnections": {
+      "count": 1,
+      "files": [
+        "waterConnections.json"
+      ]
+    }
+  }
+}

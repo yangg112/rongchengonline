@@ -1,0 +1,22 @@
+[
+{"id":"tianfu","name":"天府广场","position":[0,0],"type":"anchor","layer":"landmarks","status":"candidate","stage":1},
+{"id":"science-museum","name":"四川科技馆","position":[-0.66,-26.17],"type":"landmark","layer":"landmarks","status":"satellite-outline","stage":1},
+{"id":"sports-center","name":"成都体育中心","position":[12.68,-64.28],"type":"landmark","layer":"landmarks","status":"satellite-outline","stage":1},
+{"id":"chengdu-museum","name":"成都博物馆","position":[-21.47,1.11],"type":"landmark","layer":"landmarks","status":"satellite-outline","stage":1},
+{"id":"renmin-park","name":"人民公园","position":[-75.77,5.53],"type":"park","layer":"landmarks","status":"satellite-precinct","stage":1},
+{"id":"kuanzhai","name":"宽窄巷子","position":[-114.75,-68.07],"type":"historic","layer":"landmarks","status":"candidate","stage":1},
+{"id":"chunxi","name":"春熙路","position":[122.72,25.92],"type":"district","layer":"landmarks","status":"registered-reference-anchor","stage":1},
+{"id":"ifs","name":"IFS 熊猫爬楼意象","position":[145.08,28.72],"type":"landmark","layer":"landmarks","status":"approximate","stage":1},
+{"id":"taikoo","name":"太古里","position":[168.5,43.03],"type":"district","layer":"landmarks","status":"registered-reference-anchor","stage":1},
+{"id":"wenshu","name":"文殊院","position":[22.46,-168.98],"type":"historic","layer":"landmarks","status":"candidate","stage":2},
+{"id":"luomashi","name":"骡马市","position":[-0.41,-104.38],"type":"junction","layer":"landmarks","status":"candidate","stage":2},
+{"id":"wuhou","name":"武侯祠","position":[-177.47,121.75],"type":"historic","layer":"landmarks","status":"approximate","stage":2},
+{"id":"jinli","name":"锦里","position":[-168.81,119.91],"type":"historic","layer":"landmarks","status":"approximate","stage":2},
+{"id":"jinjiang-hotel","name":"锦江宾馆","position":[2.59,79.69],"type":"junction","layer":"landmarks","status":"candidate","stage":2},
+{"id":"huaxiba","name":"华西坝","position":[2.31,157.39],"type":"junction","layer":"landmarks","status":"candidate","stage":2},
+{"id":"dongmen","name":"东门大桥","position":[186.11,92.33],"type":"bridge","layer":"landmarks","status":"planar-crossing-candidate","stage":2},
+{"id":"hejiang","name":"合江亭","position":[169.75,162.99],"type":"confluence","layer":"landmarks","status":"registered-reference-anchor","stage":2},
+{"id":"jiuyan","name":"九眼桥","position":[216.04,188.18],"type":"bridge","layer":"landmarks","status":"planar-crossing-candidate","stage":2},
+{"id":"339","name":"339 远景","position":[310.62,-35.05],"type":"horizon","layer":"landmarks","status":"approximate","stage":3},
+{"id":"jianshe","name":"建设路方向","position":[370.31,-136.9],"type":"horizon","layer":"landmarks","status":"approximate","stage":2}
+]

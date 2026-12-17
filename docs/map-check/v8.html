@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成都核心区 v8 · 2D 叠图审阅</title>
+<style>
+  :root { color: #243331; background: #f4f4ee; font: 15px/1.55 "Microsoft YaHei", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { max-width: 1680px; padding: clamp(12px, 2vw, 32px); margin: auto; }
+  h1 { font-size: clamp(24px, 3vw, 38px); margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  p { margin: 0 0 12px; }
+  a { color: #145d51; }
+  button, select { font: inherit; }
+  button, select, .downloads a { border: 1px solid #a5b5ac; border-radius: 5px; padding: 6px 10px; background: #fffefa; color: #173c34; }
+  button[aria-pressed="true"] { background: #22584f; color: #fff; border-color: #22584f; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid #155cbb; outline-offset: 2px; }
+  header { padding-bottom: 14px; border-bottom: 1px solid #ccd4cb; }
+  .controls, .downloads, #layers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls { margin: 14px 0 10px; }
+  #layers { border: 0; padding: 0; margin: 0 0 10px; }
+  #layers legend { margin-bottom: 5px; font-weight: bold; }
+  #layers label { white-space: nowrap; background: #fffefa; border-radius: 4px; padding: 4px 6px; }
+  input[type="checkbox"] { accent-color: #22584f; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); gap: 14px; }
+  #panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 10px; align-items: start; }
+  figure, aside, .samples { margin: 0; border: 1px solid #ccd4cb; border-radius: 6px; background: #fffefa; min-width: 0; }
+  figcaption { padding: 8px 10px; font-weight: bold; }
+  .map { position: relative; overflow: hidden; background: #fbf9f4; }
+  .map img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+  aside, .samples { padding: 12px; }
+  aside ol { padding-left: 28px; margin-bottom: 0; }
+  aside li { padding-bottom: 3px; }
+  .samples { margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; text-align: left; }
+  th, td { padding: 6px; border-bottom: 1px solid #e0e4db; }
+  td:nth-child(2), td:nth-child(3) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  footer { margin-top: 14px; color: #42544e; }
+  .downloads a { text-decoration: none; }
+  @media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } aside ol { columns: 2; } }
+  @media (max-width: 440px) { th, td { font-size: 12px; padding: 5px 3px; } }
+</style>
+<body>
+<header>
+  <h1>成都核心区 v8</h1>
+  <p>2D 叠图审阅 · 北向上 · 天府广场为游戏原点</p>
+  <p>红线为道路，绿线为水系与绿地，黄线为轮廓，紫线为样点偏差。标号对应地标索引。</p>
+</header>
+<div class="controls">
+  <label for="view">观察区域</label>
+  <select id="view"></select>
+  <button type="button" data-mode="compare" aria-pressed="true">叠图与纯矢量</button>
+  <button type="button" data-mode="before" aria-pressed="false">v7 与 v8</button>
+  <button type="button" data-mode="source" aria-pressed="false">仅底图</button>
+  <button type="button" data-mode="vector" aria-pressed="false">仅纯矢量</button>
+</div>
+<fieldset id="layers"><legend>v8 图层</legend></fieldset>
+<main class="layout">
+  <section id="panels" aria-label="地图面板">
+    <p id="fallback">本地证据由地图生成脚本生成。可直接打开<a href="chengdu-core-v8.svg">全图纯矢量 SVG</a>。</p>
+  </section>
+  <aside aria-label="地标索引"><h2>地标索引</h2><ol id="landmarks"></ol></aside>
+</main>
+<section class="samples">
+  <h2>样点偏差</h2>
+  <p>单位为原始 GeoTIFF 像素。P3 保留历史位置，T1–T4 对应体育中心可见外缘。</p>
+  <table><thead><tr><th>样点</th><th>v7</th><th>v8</th><th>判读说明</th></tr></thead><tbody id="samples"></tbody></table>
+</section>
+<footer>
+  <p id="statistics"></p>
+  <div class="downloads">
+    <a href="chengdu-core-v8.svg" download>全图 SVG</a>
+    <a href="chengdu-core-v8.png" download>全图 PNG</a>
+    <a href="../../data/processed/chengdu-core-v8/manifest.json">分层 JSON 清单</a>
+    <a href="v8-deviations.json">偏差 JSON</a>
+  </div>
+  <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · OpenMapTiles / OpenFreeMap · ODbL 1.0</p>
+</footer>
+<script src="private/v8/index.js"></script>
+<script src="v8-review.js"></script>
+</body>
+</html>

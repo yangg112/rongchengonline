@@ -1,0 +1,22 @@
+[
+{"id":"tianfu","name":"天府广场","position":[0,0],"kind":"anchor","status":"candidate","source":"v8-aligned-reference-or-osm"},
+{"id":"science-museum","name":"四川科技馆","position":[-0.66,-26.17],"kind":"landmark","status":"satellite-outline","source":"v8-aligned-reference-or-osm"},
+{"id":"sports-center","name":"成都体育中心","position":[12.68,-64.28],"kind":"landmark","status":"satellite-outline","source":"v8-aligned-reference-or-osm"},
+{"id":"chengdu-museum","name":"成都博物馆","position":[-21.47,1.11],"kind":"landmark","status":"satellite-outline","source":"v7-approximate-anchor"},
+{"id":"renmin-park","name":"人民公园","position":[-75.77,5.53],"kind":"park","status":"satellite-precinct","source":"v8-aligned-reference-or-osm"},
+{"id":"kuanzhai","name":"宽窄巷子","position":[-114.75,-68.07],"kind":"historic","status":"candidate","source":"v8-aligned-reference-or-osm"},
+{"id":"chunxi","name":"春熙路","position":[122.72,25.92],"kind":"district","status":"registered-reference-anchor","source":"v8-aligned-reference-or-osm"},
+{"id":"ifs","name":"IFS 熊猫爬楼意象","position":[145.08,28.72],"kind":"landmark","status":"approximate","source":"v7-approximate-anchor"},
+{"id":"taikoo","name":"太古里","position":[168.5,43.03],"kind":"district","status":"registered-reference-anchor","source":"v8-aligned-reference-or-osm"},
+{"id":"wenshu","name":"文殊院","position":[22.46,-168.98],"kind":"historic","status":"candidate","source":"v7-approximate-anchor"},
+{"id":"luomashi","name":"骡马市","position":[-0.41,-104.38],"kind":"junction","status":"candidate","source":"v7-approximate-anchor"},
+{"id":"wuhou","name":"武侯祠","position":[-177.47,121.75],"kind":"historic","status":"approximate","source":"v7-approximate-anchor"},
+{"id":"jinli","name":"锦里","position":[-168.81,119.91],"kind":"historic","status":"approximate","source":"v7-approximate-anchor"},
+{"id":"jinjiang-hotel","name":"锦江宾馆","position":[2.59,79.69],"kind":"junction","status":"candidate","source":"v7-approximate-anchor"},
+{"id":"huaxiba","name":"华西坝","position":[2.31,157.39],"kind":"junction","status":"candidate","source":"v7-approximate-anchor"},
+{"id":"dongmen","name":"东门大桥","position":[186.11,92.33],"kind":"bridge","status":"planar-crossing-candidate","source":"v8-aligned-reference-or-osm"},
+{"id":"hejiang","name":"合江亭","position":[169.75,162.99],"kind":"confluence","status":"registered-reference-anchor","source":"v8-aligned-reference-or-osm"},
+{"id":"jiuyan","name":"九眼桥","position":[216.04,188.18],"kind":"bridge","status":"planar-crossing-candidate","source":"v8-aligned-reference-or-osm"},
+{"id":"339","name":"339 远景","position":[310.62,-35.05],"kind":"horizon","status":"approximate","source":"v7-approximate-anchor"},
+{"id":"jianshe","name":"建设路方向","position":[370.31,-136.9],"kind":"horizon","status":"approximate","source":"v7-approximate-anchor"}
+]
