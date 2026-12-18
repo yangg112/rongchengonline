@@ -1,0 +1,317 @@
+"""Audit local BBBike OSM geometry against the locked v8 game-coordinate layers.
+
+The raw extract is never copied to the output. The report contains only game
+coordinates, distance summaries, tags, and aggregate counts. It uses the
+Tianfu Square feature tagged in the extract as the local origin and the same
+uniform scale used by the v8 build. This is a source-matching diagnostic, not
+an approval to replace v8 geometry.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pbf", type=Path, required=True)
+    parser.add_argument("--v8", type=Path, default=Path("data/processed/chengdu-core-v8"))
+    parser.add_argument("--output", type=Path, required=True)
+    return parser.parse_args()
+
+
+def read_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def polygon_centroid(points):
+    if len(points) >= 4 and points[0] == points[-1]:
+        area2 = cx = cy = 0.0
+        for first, second in zip(points, points[1:]):
+            cross = first[0] * second[1] - second[0] * first[1]
+            area2 += cross
+            cx += (first[0] + second[0]) * cross
+            cy += (first[1] + second[1]) * cross
+        if abs(area2) > 1e-12:
+            return cx / (3 * area2), cy / (3 * area2)
+    if not points:
+        return None
+    return (
+        sum(point[0] for point in points) / len(points),
+        sum(point[1] for point in points) / len(points),
+    )
+
+
+def line_centroid(points):
+    if len(points) < 2:
+        return points[0] if points else None
+    total = sx = sy = 0.0
+    for first, second in zip(points, points[1:]):
+        length = math.hypot(second[0] - first[0], second[1] - first[1])
+        total += length
+        sx += (first[0] + second[0]) * 0.5 * length
+        sy += (first[1] + second[1]) * 0.5 * length
+    return (sx / total, sy / total) if total else points[0]
+
+
+def load_v8(v8_dir: Path):
+    roads = read_json(v8_dir / "roads.json")
+    rivers = read_json(v8_dir / "rivers.json")
+    buildings = []
+    for filename in ("buildings-01.json", "buildings-02.json", "buildings-03.json"):
+        buildings.extend(read_json(v8_dir / filename))
+    landmarks = read_json(v8_dir / "landmarks.json")
+    return roads, rivers, buildings, landmarks
+
+
+def game_transform(origin_lon, origin_lat):
+    earth_radius = 6378137.0
+    grid_meters = 2 * math.pi * earth_radius / (2**14 * 4096)
+    game_scale = 0.05 / grid_meters
+    origin_y = math.log(math.tan(math.pi / 4 + math.radians(origin_lat) / 2))
+
+    def project(lon, lat):
+        mercator_x = earth_radius * math.radians(lon)
+        mercator_y = earth_radius * math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+        origin_x = earth_radius * math.radians(origin_lon)
+        return ((mercator_x - origin_x) * game_scale, -(mercator_y - earth_radius * origin_y) * game_scale)
+
+    return project, game_scale
+
+
+def quantize(value):
+    return round(value, 2)
+
+
+def nearest_distance(point, candidates):
+    if not candidates:
+        return None
+    return min(math.hypot(point[0] - other[0], point[1] - other[1]) for other in candidates)
+
+
+def point_to_segment(point, first, second):
+    dx = second[0] - first[0]
+    dy = second[1] - first[1]
+    if dx == 0 and dy == 0:
+        return math.hypot(point[0] - first[0], point[1] - first[1])
+    t = ((point[0] - first[0]) * dx + (point[1] - first[1]) * dy) / (dx * dx + dy * dy)
+    t = max(0.0, min(1.0, t))
+    return math.hypot(point[0] - (first[0] + t * dx), point[1] - (first[1] + t * dy))
+
+
+def line_to_line_distance(line, candidates):
+    distances = []
+    for point in line:
+        best = None
+        for candidate in candidates:
+            for first, second in zip(candidate, candidate[1:]):
+                distance = point_to_segment(point, first, second)
+                if best is None or distance < best:
+                    best = distance
+        if best is not None:
+            distances.append(best)
+    return sum(distances) / len(distances) if distances else None
+
+
+def summarize(distances, thresholds=(2, 5, 10, 20)):
+    values = sorted(value for value in distances if value is not None and math.isfinite(value))
+    if not values:
+        return {"samples": 0}
+    percentile = lambda p: values[min(len(values) - 1, int(math.ceil(len(values) * p) - 1))]
+    return {
+        "samples": len(values),
+        "meanGameUnits": quantize(sum(values) / len(values)),
+        "medianGameUnits": quantize(percentile(0.5)),
+        "p90GameUnits": quantize(percentile(0.9)),
+        "p95GameUnits": quantize(percentile(0.95)),
+        "withinPercent": {str(t): round(sum(value <= t for value in values) * 100 / len(values), 1) for t in thresholds},
+    }
+
+
+def main() -> None:
+    args = parse_args()
+    sys.path.insert(0, str(Path("work/pyosmium").resolve()))
+    import osmium
+
+    class Handler(osmium.SimpleHandler):
+        def __init__(self):
+            super().__init__()
+            self.ways = {}
+            self.buildings = []
+            self.highways = []
+            self.waterways = []
+            self.named_ways = []
+            self.relations = []
+
+        def way(self, obj):
+            points = []
+            for node in obj.nodes:
+                if node.location.valid():
+                    points.append((node.location.lon, node.location.lat))
+            if len(points) < 2:
+                return
+            tags = dict(obj.tags)
+            self.ways[int(obj.id)] = points
+            if "building" in tags or "building:part" in tags:
+                self.buildings.append((int(obj.id), tags, points))
+            if "highway" in tags:
+                self.highways.append((int(obj.id), tags, points))
+            if "waterway" in tags:
+                self.waterways.append((int(obj.id), tags, points))
+            if tags.get("name:zh") or tags.get("name"):
+                self.named_ways.append((int(obj.id), tags, points))
+
+        def relation(self, obj):
+            tags = dict(obj.tags)
+            if "building" not in tags and "building:part" not in tags and "name:zh" not in tags and "name" not in tags:
+                return
+            members = [int(member.ref) for member in obj.members if member.type == "w" and member.ref in self.ways]
+            self.relations.append((int(obj.id), tags, members))
+
+    handler = Handler()
+    handler.apply_file(str(args.pbf), locations=True)
+    tianfu_candidates = [
+        points for _id, tags, points in handler.named_ways
+        if (tags.get("name:zh") or tags.get("name")) == "天府广场"
+    ]
+    if not tianfu_candidates:
+        raise RuntimeError("The BBBike extract has no named Tianfu Square way")
+    origin = polygon_centroid(tianfu_candidates[0])
+    project, game_scale = game_transform(origin[0], origin[1])
+
+    pbf_building_centroids = [project(*polygon_centroid(points)) for _id, _tags, points in handler.buildings]
+    pbf_highway_centroids = []
+    pbf_highway_names = defaultdict(list)
+    for _id, tags, points in handler.highways:
+        name = tags.get("name:zh") or tags.get("name")
+        if not name:
+            continue
+        centroid = project(*line_centroid(points))
+        pbf_highway_centroids.append(centroid)
+        pbf_highway_names[name].append(centroid)
+    pbf_waterway_lines = []
+    for _id, tags, points in handler.waterways:
+        kind = tags.get("waterway")
+        if kind:
+            pbf_waterway_lines.append((kind, [project(*point) for point in points]))
+
+    pbf_named_features = defaultdict(list)
+    for _id, tags, points in handler.named_ways:
+        name = tags.get("name:zh") or tags.get("name")
+        if name:
+            pbf_named_features[name].append(project(*polygon_centroid(points)))
+    for _id, tags, members in handler.relations:
+        name = tags.get("name:zh") or tags.get("name")
+        if not name:
+            continue
+        member_points = [point for member in members for point in handler.ways.get(member, [])]
+        centroid = polygon_centroid(member_points)
+        if centroid:
+            pbf_named_features[name].append(project(*centroid))
+
+    roads, rivers, buildings, landmarks = load_v8(args.v8)
+    v8_building_centroids = [polygon_centroid(item["outline"]) for item in buildings if item.get("outline")]
+    v8_building_centroids = [point for point in v8_building_centroids if point]
+    v8_road_centroids = [line_centroid(item["centerline"]) for item in roads if item.get("centerline")]
+
+    named_road_distances = []
+    named_road_rows = []
+    for road in roads:
+        name = road.get("name")
+        if not name or name not in pbf_highway_names:
+            continue
+        distance = nearest_distance(line_centroid(road["centerline"]), pbf_highway_names[name])
+        named_road_distances.append(distance)
+        if len(named_road_rows) < 80:
+            named_road_rows.append({"name": name, "distanceGameUnits": quantize(distance)})
+
+    water_distances = []
+    for river in rivers:
+        candidates = [line for _kind, line in pbf_waterway_lines]
+        if candidates:
+            water_distances.append(line_to_line_distance(river["centerline"], candidates))
+
+    landmark_rows = []
+    landmark_distances = []
+    for landmark in landmarks:
+        name = landmark.get("name")
+        candidates = pbf_named_features.get(name, [])
+        if not name or not candidates:
+            continue
+        distance = nearest_distance(landmark["position"], candidates)
+        landmark_distances.append(distance)
+        landmark_rows.append({
+            "id": landmark.get("id"),
+            "name": name,
+            "candidateCount": len(candidates),
+            "distanceGameUnits": quantize(distance),
+        })
+
+    core_box = (-190, -210, 245, 245)
+    in_box = lambda point: core_box[0] <= point[0] <= core_box[2] and core_box[1] <= point[1] <= core_box[3]
+    v8_building_core = [point for point in v8_building_centroids if in_box(point)]
+    v8_building_full = v8_building_centroids
+    # A uniform grid keeps the nearest-centroid audit bounded without retaining raw coordinates.
+    grid = defaultdict(list)
+    cell_size = 10.0
+    for point in pbf_building_centroids:
+        grid[(math.floor(point[0] / cell_size), math.floor(point[1] / cell_size))].append(point)
+
+    def nearest_grid(point):
+        cx, cy = math.floor(point[0] / cell_size), math.floor(point[1] / cell_size)
+        best = None
+        for radius in range(0, 16):
+            for gx in range(cx - radius, cx + radius + 1):
+                for gy in range(cy - radius, cy + radius + 1):
+                    for candidate in grid.get((gx, gy), []):
+                        distance = math.hypot(point[0] - candidate[0], point[1] - candidate[1])
+                        if best is None or distance < best:
+                            best = distance
+            if best is not None and best <= radius * cell_size:
+                return best
+        return best
+
+    building_core_distances = [nearest_grid(point) for point in v8_building_core]
+    building_full_distances = [nearest_grid(point) for point in v8_building_full]
+    report = {
+        "method": {
+            "source": "local BBBike OSM PBF",
+            "baseline": "locked data/processed/chengdu-core-v8",
+            "registration": "named Tianfu Square centroid as local origin, Web Mercator east/north projection, v8 uniform game scale",
+            "distanceUnit": "game units",
+            "buildingMatch": "nearest building centroid, not polygon overlap or physical-building identity",
+            "rawCoordinatesIncluded": False,
+        },
+        "sourceAudit": {
+            "pbfBytes": args.pbf.stat().st_size,
+            "tianfuNamedWayCandidates": len(tianfu_candidates),
+            "rawBuildingWays": len(handler.buildings),
+            "rawHighwayWays": len(handler.highways),
+            "rawWaterwayWays": len(handler.waterways),
+            "v8BuildingFeatures": len(buildings),
+            "v8RoadFeatures": len(roads),
+        },
+        "registration": {"gameUnitsPerMercatorMetre": game_scale},
+        "namedRoadCenterlineMatch": {"summary": summarize(named_road_distances), "rows": named_road_rows},
+        "riverCenterlineMatch": summarize(water_distances),
+        "landmarkAnchorMatch": {"summary": summarize(landmark_distances), "rows": landmark_rows},
+        "buildingCentroidMatch": {
+            "coreBox": {"minX": core_box[0], "minZ": core_box[1], "maxX": core_box[2], "maxZ": core_box[3]},
+            "core": summarize(building_core_distances, thresholds=(1, 2, 5, 10)),
+            "full": summarize(building_full_distances, thresholds=(1, 2, 5, 10)),
+            "pbfCandidateCentroids": len(pbf_building_centroids),
+        },
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
