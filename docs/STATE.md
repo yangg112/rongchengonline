@@ -7,7 +7,7 @@
 - 补全 26 栋目标占地与 BBBike 原始 PBF 建筑 way/relation 的 IoU 统计。20 游戏单位范围内共 106 条 way 候选（43 条带高度/层数标签），并解析出 51 个建筑 relation（均不在目标范围内）。way 中有正面积重叠的仅 2 条，IoU≥0.25 的仅 1 条，IoU≥0.5 的为 0 条；两条重叠候选均无高度/层数标签。附近有层数标注的建筑不能用于推断目标楼高度。无原始坐标写入结果，保留 © OpenStreetMap contributors · ODbL-1.0 署名。
 - 复核数据见 [`taikoo-footprint-tag-review.md`](map-check/taikoo-footprint-tag-review.md) 和机器可读 [`taikoo-footprint-tags.json`](map-check/taikoo-footprint-tags.json)。目标建筑高度及立面细节仍缺少可证明为同一栋、同一侧的多角度证据。本检查点不代表写实外观通过，也不扩展街区。
 - Blender 5.2 渲染/导出警告来自已弃用的 `Material.use_nodes` 赋值。本轮已移除两处冗余赋值，复跑成功，GLB 哈希保持不变。
-- 审计检查点已提交为 `b66abf9`。本地分支 `feat/map-reconstruction` 当前领先 `origin/feat/map-reconstruction` 3 个提交，远端停在 `a543f0f`。本轮两次 HTTPS 推送分别遇到连接重置与连接超时，未触及 main，未 force push。私有参考目录和 outputs 仍不进入 Git、`public/` 或构建。
+- 审计检查点已提交在 `feat/map-reconstruction`，远端 `origin/feat/map-reconstruction` 仍停在 `a543f0f`。本轮两次 HTTPS 推送分别遇到连接重置与连接超时，未触及 main，未 force push。私有参考目录和 outputs 仍不进入 Git、`public/` 或构建。
 
 ## 2026-12-18 BBBike OSM 输入检查点
 
