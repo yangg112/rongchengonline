@@ -1,0 +1,524 @@
+{
+  "method": "Register raw BBBike OSM PBF to the approved v8 game origin, polygonize building relation outer members, then compare nearby way/relation polygons with the target footprint.",
+  "sourceAttribution": "© OpenStreetMap contributors · ODbL-1.0",
+  "rawCoordinatesIncluded": false,
+  "v8FeatureId": "building-202753130-0-1101",
+  "v8Footprint": {
+    "areaGameUnits": 8.68,
+    "perimeterGameUnits": 11.81,
+    "boundsGameUnits": [
+      3.9,
+      4.05
+    ]
+  },
+  "searchRadiusGameUnits": 20.0,
+  "nearbyRawOsmBuildingWays": 106,
+  "nearbyWaysWithHeightOrLevelTags": 43,
+  "parsedBuildingRelations": 51,
+  "relationsWithPolygonizedOuterGeometry": 51,
+  "nearbyRawOsmBuildingRelations": 0,
+  "nearbyRelationsWithHeightOrLevelTags": 0,
+  "overlapSummary": {
+    "combined": {
+      "candidateCount": 106,
+      "withHeightOrLevelTags": 43,
+      "iouThresholds": {
+        "gt0.00": {
+          "candidateCount": 2,
+          "candidatePercent": 1.9,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.10": {
+          "candidateCount": 2,
+          "candidatePercent": 1.9,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.25": {
+          "candidateCount": 1,
+          "candidatePercent": 0.9,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.50": {
+          "candidateCount": 0,
+          "candidatePercent": 0.0,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.75": {
+          "candidateCount": 0,
+          "candidatePercent": 0.0,
+          "withHeightOrLevelTags": 0
+        }
+      }
+    },
+    "ways": {
+      "candidateCount": 106,
+      "withHeightOrLevelTags": 43,
+      "iouThresholds": {
+        "gt0.00": {
+          "candidateCount": 2,
+          "candidatePercent": 1.9,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.10": {
+          "candidateCount": 2,
+          "candidatePercent": 1.9,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.25": {
+          "candidateCount": 1,
+          "candidatePercent": 0.9,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.50": {
+          "candidateCount": 0,
+          "candidatePercent": 0.0,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.75": {
+          "candidateCount": 0,
+          "candidatePercent": 0.0,
+          "withHeightOrLevelTags": 0
+        }
+      }
+    },
+    "relations": {
+      "candidateCount": 0,
+      "withHeightOrLevelTags": 0,
+      "iouThresholds": {
+        "gt0.00": {
+          "candidateCount": 0,
+          "candidatePercent": 0,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.10": {
+          "candidateCount": 0,
+          "candidatePercent": 0,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.25": {
+          "candidateCount": 0,
+          "candidatePercent": 0,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.50": {
+          "candidateCount": 0,
+          "candidatePercent": 0,
+          "withHeightOrLevelTags": 0
+        },
+        "gte0.75": {
+          "candidateCount": 0,
+          "candidatePercent": 0,
+          "withHeightOrLevelTags": 0
+        }
+      }
+    }
+  },
+  "bestFootprintMatches": [
+    {
+      "osmType": "way",
+      "osmId": 653814106,
+      "distanceGameUnits": 0.0,
+      "intersectionOverUnion": 0.424,
+      "areaRatioSourceToV8": 0.997,
+      "centroidOffsetGameUnits": [
+        0.7,
+        -0.87
+      ],
+      "boundsGameUnits": [
+        3.9,
+        4.05
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814107,
+      "distanceGameUnits": 0.0,
+      "intersectionOverUnion": 0.146,
+      "areaRatioSourceToV8": 0.718,
+      "centroidOffsetGameUnits": [
+        -0.72,
+        1.82
+      ],
+      "boundsGameUnits": [
+        3.49,
+        3.26
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814097,
+      "distanceGameUnits": 0.89,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.636,
+      "centroidOffsetGameUnits": [
+        -2.97,
+        -2.51
+      ],
+      "boundsGameUnits": [
+        3.49,
+        2.77
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814098,
+      "distanceGameUnits": 0.91,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.68,
+      "centroidOffsetGameUnits": [
+        -4.29,
+        0.0
+      ],
+      "boundsGameUnits": [
+        3.36,
+        3.33
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217746,
+      "distanceGameUnits": 0.96,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.5,
+      "centroidOffsetGameUnits": [
+        3.01,
+        2.42
+      ],
+      "boundsGameUnits": [
+        3.78,
+        2.39
+      ],
+      "heightTags": {
+        "building:levels": "7"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217747,
+      "distanceGameUnits": 1.06,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.591,
+      "centroidOffsetGameUnits": [
+        3.97,
+        -0.61
+      ],
+      "boundsGameUnits": [
+        3.04,
+        3.86
+      ],
+      "heightTags": {
+        "building:levels": "7"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814096,
+      "distanceGameUnits": 1.11,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 1.0,
+      "centroidOffsetGameUnits": [
+        -1.53,
+        -5.05
+      ],
+      "boundsGameUnits": [
+        3.91,
+        4.08
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 1165036855,
+      "distanceGameUnits": 1.11,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 1.0,
+      "centroidOffsetGameUnits": [
+        -1.53,
+        -5.05
+      ],
+      "boundsGameUnits": [
+        3.91,
+        4.08
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217743,
+      "distanceGameUnits": 1.36,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.297,
+      "centroidOffsetGameUnits": [
+        1.95,
+        4.38
+      ],
+      "boundsGameUnits": [
+        2.92,
+        2.12
+      ],
+      "heightTags": {
+        "building:levels": "6"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814108,
+      "distanceGameUnits": 1.9,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.701,
+      "centroidOffsetGameUnits": [
+        -1.95,
+        4.14
+      ],
+      "boundsGameUnits": [
+        3.47,
+        3.23
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814105,
+      "distanceGameUnits": 2.01,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.831,
+      "centroidOffsetGameUnits": [
+        2.44,
+        -4.22
+      ],
+      "boundsGameUnits": [
+        3.66,
+        3.58
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814099,
+      "distanceGameUnits": 2.05,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.903,
+      "centroidOffsetGameUnits": [
+        -5.66,
+        2.54
+      ],
+      "boundsGameUnits": [
+        3.97,
+        3.61
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217742,
+      "distanceGameUnits": 3.46,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.424,
+      "centroidOffsetGameUnits": [
+        0.99,
+        6.65
+      ],
+      "boundsGameUnits": [
+        3.44,
+        2.5
+      ],
+      "heightTags": {
+        "building:levels": "6"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217748,
+      "distanceGameUnits": 3.51,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.49,
+      "centroidOffsetGameUnits": [
+        5.88,
+        0.6
+      ],
+      "boundsGameUnits": [
+        2.74,
+        3.81
+      ],
+      "heightTags": {
+        "building:levels": "7"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217749,
+      "distanceGameUnits": 3.65,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.31,
+      "centroidOffsetGameUnits": [
+        6.55,
+        -2.32
+      ],
+      "boundsGameUnits": [
+        2.77,
+        2.15
+      ],
+      "heightTags": {
+        "building:levels": "5"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 662217744,
+      "distanceGameUnits": 4.2,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.438,
+      "centroidOffsetGameUnits": [
+        4.41,
+        5.14
+      ],
+      "boundsGameUnits": [
+        2.53,
+        3.01
+      ],
+      "heightTags": {
+        "building:levels": "7"
+      },
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814100,
+      "distanceGameUnits": 4.38,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.555,
+      "centroidOffsetGameUnits": [
+        -0.08,
+        -7.77
+      ],
+      "boundsGameUnits": [
+        3.02,
+        2.93
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 1339072478,
+      "distanceGameUnits": 5.04,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 3.665,
+      "centroidOffsetGameUnits": [
+        9.61,
+        -5.55
+      ],
+      "boundsGameUnits": [
+        8.8,
+        7.53
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814104,
+      "distanceGameUnits": 5.09,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 0.7,
+      "centroidOffsetGameUnits": [
+        3.8,
+        -6.76
+      ],
+      "boundsGameUnits": [
+        3.47,
+        3.21
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "osmType": "way",
+      "osmId": 653814095,
+      "distanceGameUnits": 5.46,
+      "intersectionOverUnion": 0.0,
+      "areaRatioSourceToV8": 2.09,
+      "centroidOffsetGameUnits": [
+        -6.15,
+        -6.85
+      ],
+      "boundsGameUnits": [
+        6.39,
+        6.9
+      ],
+      "heightTags": {},
+      "buildingTags": {
+        "building": "yes",
+        "roof:shape": "gabled"
+      }
+    }
+  ],
+  "interpretation": "Way and relation geometries are separate source candidates and may represent the same physical building. Polygon proximity and overlap identify candidates only. OSM height or level tags are reported as source annotations and must not be described as field-measured values."
+}

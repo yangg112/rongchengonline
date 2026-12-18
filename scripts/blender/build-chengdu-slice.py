@@ -75,7 +75,6 @@ def materials():
     for key, value in PALETTE.items():
         mat = bpy.data.materials.new(key)
         mat.diffuse_color = color(value)
-        mat.use_nodes = True
         node = mat.node_tree.nodes.get("Principled BSDF")
         node.inputs["Base Color"].default_value = mat.diffuse_color
         node.inputs["Roughness"].default_value = .38 if key.startswith("glass") else .85

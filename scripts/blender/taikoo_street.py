@@ -110,7 +110,6 @@ def materials(color):
     for index, (name, (shade, roughness, pattern)) in enumerate(FINISHES.items()):
         mat = bpy.data.materials.new(name)
         mat.diffuse_color = color(shade)
-        mat.use_nodes = True
         nodes = mat.node_tree.nodes
         links = mat.node_tree.links
         bsdf = nodes.get("Principled BSDF")

@@ -1,5 +1,14 @@
 # 当前状态
 
+## 2026-12-18 Blender 可用性与太古里来源复核
+
+- 用户提供的桌面快捷方式已解析到 Blender CLI `E:\blender.exe`，本机版本为 Blender 5.2.2 LTS。此前“环境没有 Blender CLI”的记录已过时。
+- 在隔离目录 `outputs/taikoo-l2/round-6-repro/` 使用 `scripts/blender/build-chengdu-slice.py --taikoo-only` 重跑。导出的 `taikoo.glb` 和 `taikoo-street.glb` 分别与正式资产 SHA-256 完全一致，因此本次复现没有带来视觉改进，也没有覆盖正式资产。Blender 正交图留在被忽略的本地 outputs 中。
+- 补全 26 栋目标占地与 BBBike 原始 PBF 建筑 way/relation 的 IoU 统计。20 游戏单位范围内共 106 条 way 候选（43 条带高度/层数标签），并解析出 51 个建筑 relation（均不在目标范围内）。way 中有正面积重叠的仅 2 条，IoU≥0.25 的仅 1 条，IoU≥0.5 的为 0 条；两条重叠候选均无高度/层数标签。附近有层数标注的建筑不能用于推断目标楼高度。无原始坐标写入结果，保留 © OpenStreetMap contributors · ODbL-1.0 署名。
+- 复核数据见 [`taikoo-footprint-tag-review.md`](map-check/taikoo-footprint-tag-review.md) 和机器可读 [`taikoo-footprint-tags.json`](map-check/taikoo-footprint-tags.json)。目标建筑高度及立面细节仍缺少可证明为同一栋、同一侧的多角度证据。本检查点不代表写实外观通过，也不扩展街区。
+- Blender 5.2 渲染/导出警告来自已弃用的 `Material.use_nodes` 赋值。本轮已移除两处冗余赋值，复跑成功，GLB 哈希保持不变。
+- 本轮审计代码、结果和文档在 `feat/map-reconstruction` 检查点提交。私有参考目录和 outputs 仍不进入 Git、`public/` 或构建。
+
 ## 2026-12-18 BBBike OSM 输入检查点
 
 - 已在 `feat/map-reconstruction` 获取 BBBike 核心区 OSM PBF。文件 `data/raw/bbbike/chengdu-core.osm.pbf` 为 785,545 字节，用户提供 MD5 校验一致，SHA-256 已记入 `data-sources-manifest.json`。约 22 km²，数据 replication 时间为 `2026-12-18T00:00:00Z`，许可为 ODbL 1.0。
@@ -70,5 +79,5 @@
 - Desktop fixed views measured 60 FPS at 16.7 ms with 25, 27, and 40 draw calls. Mobile viewport measured 30 FPS at 33.3 ms with 39 draw calls.
 - `taikoo-street.glb` was genuinely requested and audited at runtime with 30 meshes, 16 material slots, 13 texture slots, and LOD0/LOD1/LOD2. No page errors, console errors, asset errors, or unavailable-save banner were observed.
 - Local evidence is in `outputs/chengdu-review-current/`. The screenshots and report remain ignored from Git.
-- New Blender generation is still blocked because no `blender.exe` or importable `bpy` is present in this environment.
-- The local runtime-review commit is `ccc7ff7`. Three push attempts were reset by the GitHub connection, so `origin/feat/map-reconstruction` still needs this commit when network access recovers.
+- Blender CLI was later located from the desktop shortcut at `E:\blender.exe` and verified as 5.2.2 LTS. An isolated rerun generated exact byte-identical GLBs, so the browser validation remains valid but no new visual upgrade was produced.
+- The local runtime-review commit is `ccc7ff7`, followed by local push-diagnostic commit `e385174`. Push attempts, including a retry on 2026-12-18, were reset by the GitHub connection. Verify `origin/feat/map-reconstruction` before the next push attempt.

@@ -25,4 +25,4 @@ The Taikoo Li street GLB audit reported a `21.27 × 10.89 × 22.34 m` envelope, 
 
 Screenshots and the full machine-readable report remain local in `outputs/chengdu-review-current/` and are not part of the committed package.
 
-The current browser path is runtime-validated. New Blender generation remains blocked until a local `blender.exe` or equivalent Blender CLI is available.
+The current browser path is runtime-validated. Blender 5.2.2 LTS was later found at `E:\blender.exe`. An isolated rerun of the current Taikoo Li generator reproduced both shipped GLBs byte-for-byte, so it did not create a visual upgrade. See [the footprint-tag review](taikoo-footprint-tag-review.md).
