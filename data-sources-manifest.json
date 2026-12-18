@@ -1,0 +1,686 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18",
+  "project": "RongchengOnline",
+  "policies": {
+    "privateReferences": "Keep in references/private/ and ignored by Git. Never ship, publish, or use as runtime textures.",
+    "osm": "Preserve © OpenStreetMap contributors attribution and comply with ODbL-1.0.",
+    "unverifiedSources": "Do not import assets until source identity, individual license, and commercial redistribution rights are confirmed.",
+    "gameCoordinates": "Use Tianfu Square as local origin and keep original geodetic coordinates in local-only import sources."
+  },
+  "sources": [
+    {
+      "id": "osm-openfreemap-v8",
+      "category": "map-data",
+      "name": "OpenStreetMap vector data through OpenFreeMap/OpenMapTiles",
+      "sourceUrl": "https://www.openfreemap.org/",
+      "upstreamUrl": "https://www.openstreetmap.org/copyright",
+      "author": "OpenStreetMap contributors; OpenMapTiles; OpenFreeMap service",
+      "license": "ODbL-1.0 for the OSM database. OpenFreeMap/OpenMapTiles service and style terms are separate.",
+      "intendedUse": "Existing locked v8 roads, water, parks, blocks, building footprints, and landmark context. Heights from render_height are not treated as surveyed heights.",
+      "downloadPath": ["work/osm-v8/*.pbf", "data/processed/chengdu-core-v8/*.json"],
+      "status": "used-and-locked",
+      "access": "No API key was needed for the existing tiles.",
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL"
+    },
+    {
+      "id": "osm-overpass",
+      "category": "map-data",
+      "name": "Overpass API / Overpass Turbo",
+      "sourceUrl": "https://overpass-turbo.eu/",
+      "apiUrl": "https://overpass-api.de/api/interpreter",
+      "author": "OpenStreetMap contributors and Overpass API contributors",
+      "license": "ODbL-1.0 for OSM data; endpoint software/service terms apply separately.",
+      "intendedUse": "Refresh raw OSM road, water, green-space, building-outline, and optional height/levels tags for a bounded Chengdu area.",
+      "downloadPath": "data/raw/chengdu_core_osm.geojson (not present; current locked geometry came from v8 vector tiles)",
+      "status": "not-downloaded-endpoint-unavailable-during-check",
+      "access": "No key is normally required. Local probes returned HTTP 406/502 or an HTML database error, so no new OSM extract was accepted.",
+      "queryDocumentation": "data/raw/README.md"
+    },
+    {
+      "id": "osm-api",
+      "category": "map-data",
+      "name": "OpenStreetMap API",
+      "sourceUrl": "https://api.openstreetmap.org/api/0.6/",
+      "author": "OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "intendedUse": "Verify individual OSM way tags and edits where endpoint access permits.",
+      "downloadPath": null,
+      "status": "not-downloaded-timeout-during-check",
+      "access": "No key normally required. Direct API request timed out from this environment."
+    },
+    {
+      "id": "geofabrik-china",
+      "category": "map-data",
+      "name": "Geofabrik China OSM extract",
+      "sourceUrl": "https://download.geofabrik.de/asia/china.html",
+      "author": "OpenStreetMap contributors; Geofabrik GmbH provides extracts",
+      "license": "ODbL-1.0 for OSM-derived database; Geofabrik download/service terms apply.",
+      "intendedUse": "Fallback for fresh raw OSM geometry when Overpass is unavailable; clip and deduplicate locally before processing.",
+      "downloadPath": "data/raw/ (not downloaded)",
+      "status": "candidate-not-downloaded",
+      "access": "No API key normally required. Large regional file, so do not fetch until a bounded-source need is confirmed."
+    },
+    {
+      "id": "osm2world",
+      "category": "tool",
+      "name": "OSM2World",
+      "sourceUrl": "https://github.com/OSM2World/OSM2World",
+      "author": "OSM2World contributors",
+      "license": "GPL-3.0-or-later for the tool; generated OSM-derived data remains subject to ODbL obligations.",
+      "intendedUse": "Candidate comparison tool for OSM-based massing only; not the source of the hand-authored landmark models.",
+      "downloadPath": null,
+      "status": "not-installed-or-used"
+    },
+    {
+      "id": "private-geotiff-reference",
+      "category": "private-reference",
+      "name": "User-provided Chengdu GeoTIFF map image",
+      "sourceUrl": null,
+      "author": "User-provided; original publisher and redistribution license not established",
+      "license": "Unverified and treated as private reference material.",
+      "intendedUse": "Local-only plan-view alignment and visual checks. Not a game texture or a distributable map.",
+      "downloadPath": "E:/BaiduNetdiskDownload/tb239831120524.tif (external local path; not tracked)",
+      "status": "private-reference-only",
+      "access": "No API key. Do not commit, publish, attach to GitHub, or include in builds."
+    },
+    {
+      "id": "private-street-photo-package",
+      "category": "private-reference",
+      "name": "User-provided Chengdu core-area street-photo moodboard",
+      "sourceUrl": null,
+      "author": "User-provided package; image creators and redistribution rights are not independently verified",
+      "license": "Unverified; internal reference only.",
+      "intendedUse": "Analyze building form, facade rhythm, proportions, materials, and street furniture. Never use the photographs as textures.",
+      "downloadPath": "references/private/moodboard/成都核心区3D建模参考街拍/ (ignored by Git)",
+      "status": "private-reference-only",
+      "access": "No API key. The directory is ignored and has no tracked files."
+    },
+    {
+      "id": "noto-sans-sc",
+      "category": "font",
+      "name": "Noto Sans SC 500 subset",
+      "sourceUrl": "https://github.com/notofonts/noto-cjk",
+      "packageUrl": "https://www.npmjs.com/package/@fontsource/noto-sans-sc",
+      "author": "Noto CJK project contributors",
+      "license": "SIL Open Font License 1.1",
+      "intendedUse": "Chinese UI and fictional in-game signage text.",
+      "downloadPath": "apps/client/public/assets/fonts/noto-sans-sc-500.woff2; OFL copy recorded with the font package and work/NotoSansSC-OFL.txt",
+      "status": "used"
+    },
+    {
+      "id": "polyhaven-grey-roof-01",
+      "category": "pbr-texture",
+      "name": "Grey Roof 01, 1K PBR maps",
+      "sourceUrl": "https://polyhaven.com/a/grey_roof_01",
+      "apiUrl": "https://api.polyhaven.com/files/grey_roof_01",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "intendedUse": "Neutral grey roof material for Blender study models. It is a generic surface and does not establish the exact material of any specific Chengdu building.",
+      "downloadPath": "assets-kit/materials/polyhaven/grey_roof_01/ (diffuse, roughness, OpenGL normal, and AO JPG; 1K)",
+      "status": "downloaded-and-used-in-local-study",
+      "access": "Public download; no key. Each file SHA-256 is recorded in the source audit and Git commit.",
+      "licenseUrl": "https://polyhaven.com/license",
+      "files": [
+        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_diff_1k.jpg", "bytes": 419760, "sha256": "D988FC8E8DCF3D817D15D84E1CB1D9131095184C74C5F7B18B6491103489C2BD" },
+        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_rough_1k.jpg", "bytes": 404455, "sha256": "F01F3377DE6DA22BEECD69BC54B498B1BBF81184504B90589242F51A0488F041" },
+        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_nor_gl_1k.jpg", "bytes": 623013, "sha256": "2D37930361E93495706B43B9406744C43C9C86EB1B813562E787F9EAD2C429CD" },
+        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_ao_1k.jpg", "bytes": 226571, "sha256": "BC1BD6E4B3947F99D3D09C2043BB57DC9CA1BFC5AC43FDFF2DB44FC159B008ED" }
+      ]
+    },
+    {
+      "id": "polyhaven",
+      "category": "pbr-texture-and-hdri-library",
+      "name": "Poly Haven",
+      "sourceUrl": "https://polyhaven.com/",
+      "apiUrl": "https://api.polyhaven.com/assets?t=textures",
+      "author": "Per-asset authors listed by Poly Haven",
+      "license": "Poly Haven states its published assets are CC0; verify the individual asset page and current terms before use.",
+      "intendedUse": "Candidate PBR/HDRI assets. Only grey_roof_01 is currently imported.",
+      "downloadPath": "assets-kit/materials/polyhaven/ (only the named asset above)",
+      "status": "partially-used",
+      "access": "Public API and asset download verified without a key."
+    },
+    {
+      "id": "ambientcg",
+      "category": "pbr-texture-and-hdri-library",
+      "name": "ambientCG",
+      "sourceUrl": "https://ambientcg.com/",
+      "licenseUrl": "https://ambientcg.com/license",
+      "author": "ambientCG contributors; verify per asset record",
+      "license": "CC0 for ambientCG assets per its license page; verify the specific asset and version before import.",
+      "intendedUse": "Candidate for asphalt, concrete, stone, and surface detail maps.",
+      "downloadPath": "assets-kit/materials/ambientcg/ (not downloaded)",
+      "status": "license-page-reachable-not-used",
+      "access": "Public download; no API key normally required."
+    },
+    {
+      "id": "kenney",
+      "category": "3d-assets",
+      "name": "Kenney asset library",
+      "sourceUrl": "https://kenney.nl/assets",
+      "author": "Kenney Vleugels",
+      "license": "CC0 for published asset packs; retain the exact pack page and included license on import.",
+      "intendedUse": "Candidate modular street furniture and generic props; no asset currently imported.",
+      "downloadPath": "assets-kit/kenney/ (not downloaded)",
+      "status": "candidate-not-downloaded",
+      "access": "Public packs; no API key normally required."
+    },
+    {
+      "id": "quaternius",
+      "category": "3d-assets",
+      "name": "Quaternius asset library",
+      "sourceUrl": "https://quaternius.com/",
+      "author": "Quaternius",
+      "license": "CC0 for packs explicitly marked CC0; preserve per-pack license and source page.",
+      "intendedUse": "Candidate generic props, subject to visual adaptation and scale review.",
+      "downloadPath": "assets-kit/quaternius/ (not downloaded)",
+      "status": "candidate-not-downloaded",
+      "access": "Public packs; no API key normally required."
+    },
+    {
+      "id": "poly-pizza",
+      "category": "3d-assets",
+      "name": "Poly Pizza",
+      "sourceUrl": "https://poly.pizza/",
+      "author": "Per-model creator",
+      "license": "Per-model license varies. Require CC0 or a verified commercial license for each model.",
+      "intendedUse": "Candidate generic props only after per-model license and attribution review.",
+      "downloadPath": "assets-kit/poly-pizza/ (not downloaded)",
+      "status": "candidate-license-review-required",
+      "access": "No key expected for browsing; account or download restrictions may vary."
+    },
+    {
+      "id": "wikimedia-commons",
+      "category": "reference-image",
+      "name": "Wikimedia Commons",
+      "sourceUrl": "https://commons.wikimedia.org/",
+      "author": "Per-image contributor",
+      "license": "Per-file license varies. Check author, attribution, share-alike, and commercial-use terms per image.",
+      "intendedUse": "Optional reference imagery only; never assume permission to use a photo as a game texture.",
+      "downloadPath": "references/private/moodboard/commons/ (not downloaded)",
+      "status": "candidate-license-review-required",
+      "access": "Public pages; no API key normally required."
+    },
+    {
+      "id": "mapillary",
+      "category": "street-imagery",
+      "name": "Mapillary API",
+      "sourceUrl": "https://www.mapillary.com/",
+      "apiUrl": "https://graph.mapillary.com/",
+      "author": "Per-image contributor",
+      "license": "Mapillary service and image terms apply; no permission to rebundle as textures is assumed.",
+      "intendedUse": "Street-level facade/location reference, subject to API terms and individual image rights.",
+      "downloadPath": "references/private/mapillary/ (not accessed)",
+      "status": "not-accessible-without-token",
+      "access": "Needs a Meta developer app and Mapillary access token. MAPILLARY_ACCESS_TOKEN is not configured."
+    },
+    {
+      "id": "kartaview",
+      "category": "street-imagery",
+      "name": "KartaView",
+      "sourceUrl": "https://kartaview.org/",
+      "author": "Per-image contributor",
+      "license": "Service and image rights need per-image verification before use or redistribution.",
+      "intendedUse": "Optional street-level facade reference, not a runtime texture source.",
+      "downloadPath": "references/private/kartaview/ (not accessed)",
+      "status": "site-reachable-license-and-api-review-needed",
+      "access": "Landing page reachable without a key; API/data terms not verified."
+    },
+    {
+      "id": "tencent-streetview",
+      "category": "street-imagery",
+      "name": "Tencent Maps street view",
+      "sourceUrl": "https://lbs.qq.com/",
+      "author": "Tencent Maps and imagery licensors",
+      "license": "API terms and imagery redistribution rights need explicit verification.",
+      "intendedUse": "Potentially reference-only if developer terms permit.",
+      "downloadPath": "references/private/tencent/ (not accessed)",
+      "status": "requires-account-and-product-permission",
+      "access": "Needs Tencent developer account, an enabled service, and TENCENT_MAP_KEY. Not configured."
+    },
+    {
+      "id": "baidu-panorama",
+      "category": "street-imagery",
+      "name": "Baidu Maps panorama/open platform",
+      "sourceUrl": "https://lbsyun.baidu.com/",
+      "author": "Baidu Maps and imagery licensors",
+      "license": "API terms and imagery redistribution rights need explicit verification.",
+      "intendedUse": "Potentially reference-only if developer terms permit.",
+      "downloadPath": "references/private/baidu/ (not accessed)",
+      "status": "requires-account-and-product-permission",
+      "access": "Needs Baidu developer account, an enabled panorama product, and BAIDU_MAP_AK. Not configured."
+    },
+    {
+      "id": "amap-open-platform",
+      "category": "map-service",
+      "name": "Amap Open Platform",
+      "sourceUrl": "https://lbs.amap.com/",
+      "author": "Amap and data licensors",
+      "license": "Service terms restrict some data access and redistribution; check the selected API product terms.",
+      "intendedUse": "Potential route/context lookup only if terms permit; not a default source for packaged geometry or imagery.",
+      "downloadPath": "data/raw/amap/ (not accessed)",
+      "status": "requires-account-and-product-review",
+      "access": "Needs developer account, an enabled product, and AMAP_WEB_KEY. Not configured."
+    },
+    {
+      "id": "tianditu-sichuan",
+      "category": "map-service",
+      "name": "Tianditu / Sichuan map services",
+      "sourceUrl": "https://www.tianditu.gov.cn/",
+      "author": "National Platform for Common Geospatial Information Services and its data providers",
+      "license": "Service use, attribution, and redistribution terms must be checked for the selected service and output.",
+      "intendedUse": "Potential reference or approved data endpoint; not downloaded.",
+      "downloadPath": "data/raw/tianditu/ (not downloaded)",
+      "status": "requires-account-key-and-terms-review",
+      "access": "Needs a registered account and service token. TIANDITU_KEY is not configured."
+    },
+    {
+      "id": "chengdu-gis-platform",
+      "category": "map-data",
+      "name": "Chengdu geographic information public service platform",
+      "sourceUrl": null,
+      "author": "Chengdu platform operator and data providers",
+      "license": "Dataset-specific authorization and redistribution license unknown; no data imported.",
+      "intendedUse": "Potential local building-height, terrain, or city data only after written access and game redistribution rights are confirmed.",
+      "downloadPath": "data/raw/chengdu-gis/ (not downloaded)",
+      "status": "access-url-account-and-license-needed",
+      "access": "Need the exact portal/service URL, account, API credentials if applicable, and written permission for commercial game use. CHENGDU_GIS_TOKEN is not configured."
+    },
+    {
+      "id": "national-building-height-data",
+      "category": "building-height-data",
+      "name": "China urban building footprint/height research dataset",
+      "sourceUrl": "https://www.geodata.cn/",
+      "author": "Dataset-specific authors to be identified from its record",
+      "license": "Dataset record and project-use terms must be checked; no rights assumed.",
+      "intendedUse": "Potential height validation if the dataset covers Chengdu and grants redistribution/derivative-use rights.",
+      "downloadPath": "data/raw/building-height/ (not downloaded)",
+      "status": "dataset-record-and-access-review-needed",
+      "access": "May require portal account and project application. Need the exact dataset record, access approval, and license."
+    },
+    {
+      "id": "global-building-atlas",
+      "category": "building-height-data",
+      "name": "GlobalBuildingAtlas",
+      "sourceUrl": "https://globalbuildingatlas.com/",
+      "author": "GlobalBuildingAtlas research team; exact dataset record to be confirmed",
+      "license": "Dataset-specific license/access terms not verified; no data imported.",
+      "intendedUse": "Potential building footprint/height cross-check after coverage and commercial derivative rights are confirmed.",
+      "downloadPath": "data/raw/global-building-atlas/ (not downloaded)",
+      "status": "domain-and-license-unverified",
+      "access": "www.globalbuildingatlas.com did not resolve in this environment. Need a reachable official download record and its license."
+    },
+    {
+      "id": "gis5g-chengdu-buildings",
+      "category": "building-height-data",
+      "name": "GIS5G Chengdu building outlines and floor counts",
+      "sourceUrl": null,
+      "author": "Dataset publisher not identified from the supplied name",
+      "license": "Unknown; no use permitted until source and license are verified.",
+      "intendedUse": "Potential height/floor-count validation.",
+      "downloadPath": "data/raw/gis5g/ (not downloaded)",
+      "status": "exact-source-url-and-license-needed",
+      "access": "Need the dataset citation or download URL, account if restricted, and commercial-use rights."
+    },
+    {
+      "id": "srtm-dem",
+      "category": "elevation-data",
+      "name": "NASA SRTM 30 m DEM",
+      "sourceUrl": "https://www.earthdata.nasa.gov/data/instruments/srtm",
+      "author": "NASA/JPL and mission partners",
+      "license": "NASA Earth science data are generally openly available; verify the selected product metadata and attribution.",
+      "intendedUse": "Terrain-level context only; 30 m grid is too coarse for building elevations or street curbs.",
+      "downloadPath": "data/raw/dem/srtm/ (not downloaded)",
+      "status": "candidate-not-downloaded",
+      "access": "Some portals require NASA Earthdata Login. No account token is configured."
+    },
+    {
+      "id": "copernicus-dem",
+      "category": "elevation-data",
+      "name": "Copernicus DEM GLO-30",
+      "sourceUrl": "https://dataspace.copernicus.eu/",
+      "author": "Copernicus Programme / contributing organizations",
+      "license": "Check the current Copernicus DEM terms, attribution, and redistribution conditions for the selected product.",
+      "intendedUse": "Terrain-level context only; 30 m grid cannot provide building-height detail.",
+      "downloadPath": "data/raw/dem/copernicus/ (not downloaded)",
+      "status": "candidate-account-and-terms-review-needed",
+      "access": "May require Copernicus Data Space registration and an access token. No account token is configured."
+    },
+    {
+      "id": "sketchfab",
+      "category": "3d-model-library",
+      "name": "Sketchfab",
+      "sourceUrl": "https://sketchfab.com/",
+      "author": "Per-model creator",
+      "license": "Per-model terms vary; only CC0 or explicitly commercial-compatible licenses are acceptable.",
+      "intendedUse": "Candidate reference or asset source after per-model license, attribution, and derivative terms review.",
+      "downloadPath": "assets-kit/sketchfab/ (not downloaded)",
+      "status": "candidate-license-review-required",
+      "access": "A user account may be required for downloads. No account used."
+    },
+    {
+      "id": "google-3d-warehouse",
+      "category": "3d-model-library",
+      "name": "Google 3D Warehouse",
+      "sourceUrl": "https://3dwarehouse.sketchup.com/",
+      "author": "Per-model uploader",
+      "license": "No project redistribution rights verified; service terms may restrict reuse.",
+      "intendedUse": "Reference only unless a specific model's commercial game redistribution rights are clear.",
+      "downloadPath": null,
+      "status": "blocked-from-import-pending-rights-review",
+      "access": "Account may be required. Do not scrape or bundle models."
+    },
+    {
+      "id": "3dexport",
+      "category": "3d-model-library",
+      "name": "3DExport",
+      "sourceUrl": "https://3dexport.com/",
+      "author": "Per-model creator",
+      "license": "Marketplace terms; no paid asset purchase is authorized.",
+      "intendedUse": "None in the current work unless a genuinely free model carries an explicit suitable license.",
+      "downloadPath": null,
+      "status": "not-used-paid-assets-prohibited"
+    },
+    {
+      "id": "ai-3d-services",
+      "category": "ai-model-generation",
+      "name": "Tencent Hunyuan3D, Meshy, Tripo, Hi3D",
+      "sourceUrl": "https://3d.hunyuan.tencent.com/",
+      "author": "Service providers and generated-output terms vary by provider and plan",
+      "license": "Must verify commercial output rights, training/input terms, retention, and service plan per provider before use.",
+      "intendedUse": "Optional model-generation experiments only after terms permit commercial game use; user reference photos must not be uploaded without rights.",
+      "downloadPath": "assets-kit/ai-generated/ (not used)",
+      "status": "not-accessed-terms-and-credentials-needed",
+      "access": "No service credentials configured. Candidate environment names are HUNYUAN_API_KEY, MESHY_API_KEY, TRIPO_API_KEY, and HI3D_API_KEY. Paid use is not authorized."
+    },
+    {
+      "id": "bbbike-extract",
+      "category": "map-data",
+      "name": "BBBike OSM Extract Service",
+      "sourceUrl": "https://extract.bbbike.org/",
+      "author": "OpenStreetMap contributors; BBBike service operators",
+      "license": "ODbL-1.0 for the OSM-derived extract; service terms apply separately.",
+      "intendedUse": "Candidate bounded raw OSM download if Chengdu coverage is offered and Overpass remains unavailable.",
+      "downloadPath": "data/raw/bbbike/ (not downloaded)",
+      "status": "service-reachable-extract-generation-needs-email",
+      "access": "The custom extract form is publicly reachable and supports PBF. Submitting it requires an email address and triggers an external extraction job with email notification. No request was submitted."
+    },
+    {
+      "id": "national-geospatial-catalog",
+      "category": "map-data",
+      "name": "National geospatial information resource catalog",
+      "sourceUrl": "https://www.webmap.cn/",
+      "author": "Portal operator and individual dataset providers",
+      "license": "Dataset-specific license and redistribution terms must be checked from each catalog entry.",
+      "intendedUse": "Search for approved terrain or city-outline datasets; no data imported.",
+      "downloadPath": "data/raw/national-geospatial/ (not downloaded)",
+      "status": "catalog-and-dataset-review-needed",
+      "access": "Account or application requirements depend on the selected dataset."
+    },
+    {
+      "id": "github-city-s3m-datasets",
+      "category": "3d-city-data",
+      "name": "GitHub-hosted city S3M data repositories",
+      "sourceUrl": "https://github.com/search?type=repositories&q=chengdu%20S3M",
+      "author": "Per-repository contributor",
+      "license": "Per-repository and per-data license unknown until a specific repository is identified.",
+      "intendedUse": "Search candidate only. GitHub API searches for Chengdu S3M, Chengdu 3D city tiles, and Chengdu building footprint height returned no repositories in this check.",
+      "downloadPath": "data/raw/s3m/ (not downloaded)",
+      "status": "no-matching-repository-found-license-review-required",
+      "access": "Public repository search required no key. A public repository does not by itself grant asset reuse."
+    },
+    {
+      "id": "cg99",
+      "category": "3d-model-library",
+      "name": "CG99 model library",
+      "sourceUrl": "https://www.cg99.com/",
+      "author": "Per-model creator or marketplace publisher",
+      "license": "Per-model commercial redistribution rights are unknown. Do not use paid or restricted models.",
+      "intendedUse": "Reference only until an exact free model and suitable license are verified.",
+      "downloadPath": "assets-kit/cg99/ (not downloaded)",
+      "status": "candidate-license-review-required"
+    },
+    {
+      "id": "qgis-tool",
+      "category": "tool",
+      "name": "QGIS",
+      "sourceUrl": "https://qgis.org/",
+      "author": "QGIS contributors",
+      "license": "GPL-2.0-or-later for the application. Imported datasets retain their own licenses.",
+      "intendedUse": "Optional local GIS inspection and reprojection tool.",
+      "downloadPath": null,
+      "status": "not-used-in-this-checkpoint"
+    },
+    {
+      "id": "blendergis-tool",
+      "category": "tool",
+      "name": "BlenderGIS add-on",
+      "sourceUrl": "https://github.com/domlysz/BlenderGIS",
+      "author": "BlenderGIS contributors",
+      "license": "GPL applies to the add-on. Confirm the exact repository license before redistribution.",
+      "intendedUse": "Optional Blender GIS import helper. Current city models use project bpy scripts and do not depend on this add-on.",
+      "downloadPath": null,
+      "status": "not-installed-or-used"
+    },
+    {
+      "id": "shuijing-weitu",
+      "category": "map-service-or-tool",
+      "name": "水经微图",
+      "sourceUrl": null,
+      "author": "Publisher not independently identified",
+      "license": "Unknown. Commercial game use and redistribution rights not established.",
+      "intendedUse": "None until the exact official product URL, data terms, and price are verified.",
+      "downloadPath": null,
+      "status": "not-accessed-source-and-license-needed"
+    },
+    {
+      "id": "dl-gis-exchange",
+      "category": "tool-or-data-service",
+      "name": "DL GIS Exchange",
+      "sourceUrl": null,
+      "author": "Publisher not independently identified",
+      "license": "Unknown. No data or software imported.",
+      "intendedUse": "None until the exact project URL and license are verified.",
+      "downloadPath": null,
+      "status": "not-accessed-source-url-needed"
+    },
+    {
+      "id": "hunyuan3d",
+      "category": "ai-model-generation",
+      "name": "Tencent Hunyuan3D",
+      "sourceUrl": "https://3d.hunyuan.tencent.com/",
+      "author": "Tencent and generated-output creators",
+      "license": "Service plan and generated-output terms not verified.",
+      "intendedUse": "Optional asset generation only if commercial game rights and user-input privacy terms are acceptable.",
+      "downloadPath": "assets-kit/ai-generated/hunyuan3d/ (not used)",
+      "status": "requires-credentials-and-terms-review",
+      "access": "HUNYUAN_API_KEY missing. No paid usage authorized."
+    },
+    {
+      "id": "meshy",
+      "category": "ai-model-generation",
+      "name": "Meshy",
+      "sourceUrl": "https://www.meshy.ai/",
+      "author": "Meshy and generated-output creators",
+      "license": "Service plan and generated-output terms not verified.",
+      "intendedUse": "Optional asset generation only if commercial game rights and user-input privacy terms are acceptable.",
+      "downloadPath": "assets-kit/ai-generated/meshy/ (not used)",
+      "status": "requires-credentials-and-terms-review",
+      "access": "MESHY_API_KEY missing. No paid usage authorized."
+    },
+    {
+      "id": "tripo-ai",
+      "category": "ai-model-generation",
+      "name": "Tripo AI",
+      "sourceUrl": "https://www.tripo3d.ai/",
+      "author": "Tripo and generated-output creators",
+      "license": "Service plan and generated-output terms not verified.",
+      "intendedUse": "Optional asset generation only if commercial game rights and user-input privacy terms are acceptable.",
+      "downloadPath": "assets-kit/ai-generated/tripo/ (not used)",
+      "status": "requires-credentials-and-terms-review",
+      "access": "TRIPO_API_KEY missing. No paid usage authorized."
+    },
+    {
+      "id": "hi3d",
+      "category": "ai-model-generation",
+      "name": "Hi3D",
+      "sourceUrl": null,
+      "author": "Provider not independently identified from the supplied name",
+      "license": "Service and generated-output terms unknown.",
+      "intendedUse": "None until the official URL, commercial rights, and privacy terms are verified.",
+      "downloadPath": "assets-kit/ai-generated/hi3d/ (not used)",
+      "status": "requires-exact-service-url-and-credentials",
+      "access": "HI3D_API_KEY missing. No paid usage authorized."
+    }
+  ],
+  "credentialChecklist": [
+    {
+      "name": "MAPILLARY_ACCESS_TOKEN",
+      "service": "Mapillary API",
+      "neededFor": "Street image metadata/API access",
+      "status": "missing",
+      "note": "Create a Meta developer app and accept the applicable API terms."
+    },
+    {
+      "name": "TENCENT_MAP_KEY",
+      "service": "Tencent Maps",
+      "neededFor": "Enabled map/street-view product",
+      "status": "missing",
+      "note": "Tencent developer account and product permission also required."
+    },
+    {
+      "name": "BAIDU_MAP_AK",
+      "service": "Baidu Maps",
+      "neededFor": "Enabled panorama/open-platform product",
+      "status": "missing",
+      "note": "Baidu developer account and product permission also required."
+    },
+    {
+      "name": "AMAP_WEB_KEY",
+      "service": "Amap Open Platform",
+      "neededFor": "Selected approved API product",
+      "status": "missing",
+      "note": "Developer account and product-specific terms review also required."
+    },
+    {
+      "name": "TIANDITU_KEY",
+      "service": "Tianditu/Sichuan services",
+      "neededFor": "Registered service access",
+      "status": "missing",
+      "note": "Account, service registration, and permitted-use review also required."
+    },
+    {
+      "name": "CHENGDU_GIS_TOKEN",
+      "service": "Chengdu geographic information platform",
+      "neededFor": "Only if the selected portal uses API credentials",
+      "status": "missing",
+      "note": "Exact portal URL, account, dataset permission, and commercial redistribution rights are currently unknown."
+    },
+    {
+      "name": "GLOBALBUILDINGATLAS_ACCESS",
+      "service": "GlobalBuildingAtlas",
+      "neededFor": "Only if its official dataset download requires login",
+      "status": "unknown",
+      "note": "First provide or identify a reachable official dataset record and license."
+    },
+    {
+      "name": "NASA_EARTHDATA_LOGIN",
+      "service": "NASA Earthdata SRTM portals",
+      "neededFor": "Some NASA download workflows",
+      "status": "missing",
+      "note": "Not needed when a no-auth public mirror with compatible terms is selected."
+    },
+    {
+      "name": "COPERNICUS_DATA_SPACE_ACCOUNT",
+      "service": "Copernicus DEM",
+      "neededFor": "Registered download workflow if required by the selected endpoint",
+      "status": "missing",
+      "note": "Verify current product terms before download."
+    },
+    {
+      "name": "HUNYUAN_API_KEY",
+      "service": "Tencent Hunyuan3D",
+      "neededFor": "Optional AI 3D generation",
+      "status": "missing",
+      "note": "No paid usage authorized; output terms need review."
+    },
+    {
+      "name": "MESHY_API_KEY",
+      "service": "Meshy",
+      "neededFor": "Optional AI 3D generation",
+      "status": "missing",
+      "note": "No paid usage authorized; output terms need review."
+    },
+    {
+      "name": "TRIPO_API_KEY",
+      "service": "Tripo AI",
+      "neededFor": "Optional AI 3D generation",
+      "status": "missing",
+      "note": "No paid usage authorized; output terms need review."
+    },
+    {
+      "name": "HI3D_API_KEY",
+      "service": "Hi3D",
+      "neededFor": "Optional AI 3D generation",
+      "status": "missing",
+      "note": "No paid usage authorized; output terms need review."
+    },
+    {
+      "name": "CHENGDU_GIS_ACCOUNT_AND_DATASET_RIGHTS",
+      "service": "Chengdu geographic information platform",
+      "neededFor": "Any download of height, terrain, or city models",
+      "status": "missing",
+      "note": "The exact official portal URL and dataset license are not established. Account access alone is not permission for commercial game redistribution."
+    },
+    {
+      "name": "GEODATA_CN_ACCOUNT_AND_DATASET_ID",
+      "service": "National Earth System Science Data Center / building-height dataset",
+      "neededFor": "Find and request the specific Chengdu building-height dataset",
+      "status": "missing",
+      "note": "Need the precise dataset record, publisher citation, access approval, and reuse license."
+    },
+    {
+      "name": "TIANDITU_ACCOUNT",
+      "service": "Tianditu / Sichuan map services",
+      "neededFor": "Register and enable the specific approved service",
+      "status": "missing",
+      "note": "A service token may also be required."
+    },
+    {
+      "name": "COPERNICUS_DATA_SPACE_ACCOUNT",
+      "service": "Copernicus DEM GLO-30",
+      "neededFor": "Download workflow when registration is required",
+      "status": "missing",
+      "note": "Verify current product terms and attribution before using the raster."
+    },
+    {
+      "name": "NASA_EARTHDATA_ACCOUNT",
+      "service": "NASA Earthdata SRTM portals",
+      "neededFor": "Authenticated NASA download workflows only",
+      "status": "missing",
+      "note": "Not needed if a public mirror with compatible terms is selected."
+    },
+    {
+      "name": "SKETCHFAB_ACCOUNT",
+      "service": "Sketchfab",
+      "neededFor": "Optional model download if a specific model is explicitly downloadable",
+      "status": "missing",
+      "note": "No asset selected. Verify its individual license and commercial redistribution rights first."
+    },
+    {
+      "name": "GOOGLE_ACCOUNT_FOR_3D_WAREHOUSE",
+      "service": "Google 3D Warehouse",
+      "neededFor": "Optional model access if its current service requires sign-in",
+      "status": "not-configured",
+      "note": "No model selected; account access does not grant redistribution rights for a commercial game."
+    },
+    {
+      "name": "BBBIKE_NOTIFICATION_EMAIL",
+      "service": "BBBike custom OSM extract",
+      "neededFor": "Submit a Chengdu-area PBF extract job and receive its download link",
+      "status": "not-provided",
+      "note": "The page is reachable, but submitting would send an external request and email notification. No address was supplied, so the job was not started."
+    }
+  ]
+}

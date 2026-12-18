@@ -33,3 +33,12 @@
 - 用锁定 v8 与用户 GeoTIFF 确认 26 栋和步道的位置。按原占地生成米制单体，三轮复核后输出本地 Blender、Meshopt GLB、外观图、正交及街拍并排图。原来的压缩比例试作保留在游戏内。
 - 现有街拍未确认同一栋同一侧，屋顶、玻璃分格、开间和高度仍有估算。未通过视觉验收，尚未接入样件、扩展片区或改动玩法。详见 [26 栋写实复刻检查点](map-check/taikoo-exterior-study.md)。
 - 固定审阅修正了缺参朝向、屋顶裁切与孤立招牌筛选。审阅存档继续隔离，游戏使用支持的 Three.js 阴影模式。Node 24 下 116 项测试、客户端构建和本地 Edge 固定机位及单人回归通过，桌面太古里稳态 60 FPS。完整构建约 6.29 MB。
+
+## 2026-12-18 来源核查与PBR检查点
+
+- 用户确认上一检查点验收通过，并授权继续使用公开地图、建模工具及可核实许可的素材。本轮仍限定单人版城市建模和数据来源核查。
+- 新增根目录 `data-sources-manifest.json` 和 `docs/map-check/source-data-audit.md`，记录已用与候选来源、作者、许可、用途、下载位置、访问状态和 21 项缺失/待确认凭据与账号清单。`assets-kit/LICENSES.md` 已区分实际导入和待核候选。
+- 本地 v8 OSM 瓦片审计发现目标建筑只有 `render_height=5`、`render_min_height=0`，没有原始 `height` 或层数标签。不得把 5 米说成实测值。
+- 下载并接入 Poly Haven `grey_roof_01` 的 CC0 1K PBR 贴图，生成太古里 26 栋本地 Blender 审阅 GLB 和图片。新旧私有参考仍未进入 Git、`public/` 或构建。
+- Overpass 当前探测为服务端错误，OSM API 超时。BBBike 自定义 PBF 提取页要求提交邮箱并触发邮件通知，本轮没有代为提交。Mapillary API 超时。其它需账号或密钥的数据入口尚未接通，清单见 `data-sources-manifest.json` 的 `credentialChecklist`。
+- 下一检查点为核实原始 OSM 建筑标签和可用高度数据源，再根据同栋街拍证据继续校准外立面。当前 PBR 材质试验不是精确测高或整栋外观终验。

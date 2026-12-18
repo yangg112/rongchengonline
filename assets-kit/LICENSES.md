@@ -1,9 +1,30 @@
-# V3 资产出处
+# Asset source and license register
 
-| 内容 | 作者与出处 | 许可及用途 |
-| --- | --- | --- |
-| 比例参照、骑手、电摩和太古里样街模型与程序纹理 | 蓉城Online 项目原创，源码见 `scripts/blender/` | 作为本项目资产随代码管理。未引入第三方模型、纹理或照片 |
-| 蓉城通及场景中文招牌字体 Noto Sans SC 500 | Google Fonts / Noto 项目，经 [`@fontsource/noto-sans-sc`](https://www.npmjs.com/package/@fontsource/noto-sans-sc) `5.2.6` 发布 | SIL Open Font License 1.1。只分发 `apps/client/public/assets/fonts/noto-sans-sc-500.woff2` 子集，许可副本见同目录 `OFL.txt` |
-| 成都街区位置与道路骨架 | [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，源经 OpenFreeMap 提供，来源哈希见 v8 数据清单 | ODbL。保留地图页与公开几何数据署名 |
+Checked on 2026-12-18. This file records assets that are actually present and separates them from sources that are only candidates. Full URLs, intended use, access status, and credential needs are in [`../data-sources-manifest.json`](../data-sources-manifest.json).
 
-街拍和卫星图只用于内部空间与造型比对，素材和含素材的并排图存放于本机忽略目录。
+## Imported assets
+
+| Asset | Author / source | License | Local path and use |
+| --- | --- | --- | --- |
+| Chengdu road, water, park, block, footprint, and landmark data | © OpenStreetMap contributors, delivered by OpenFreeMap / OpenMapTiles | ODbL-1.0 for the OSM database; provider terms apply to tile service | Locked inputs in `work/osm-v8/` and transformed game-coordinate layers in `data/processed/chengdu-core-v8/`. Keep attribution in map UI and data exports. The tile property `render_height` is a rendering field, not verified building-height survey data. |
+| Noto Sans SC 500 subset | Noto CJK project contributors, distributed through `@fontsource/noto-sans-sc` 5.2.6 | SIL Open Font License 1.1 | `apps/client/public/assets/fonts/noto-sans-sc-500.woff2`; OFL copy is kept with the font package and `work/NotoSansSC-OFL.txt`. |
+| Grey Roof 01 1K material maps | Rob Tuytel, Poly Haven | CC0 | `assets-kit/materials/polyhaven/grey_roof_01/`. Used in the local-only Taikoo exterior study as a generic grey roof surface, never as evidence that a specific building uses this exact material. Source page `https://polyhaven.com/a/grey_roof_01`, license `https://polyhaven.com/license`. |
+| Project-authored Blender geometry, materials, scripts, and GLBs | RongchengOnline project | Original project work. No third-party asset license is claimed. | Builder scripts under `scripts/blender/`; generated public GLBs under `apps/client/public/assets/models/`; local study outputs remain under ignored `outputs/`. |
+
+The four imported Poly Haven files are 1K JPG maps. SHA-256 values are recorded in `data-sources-manifest.json` to make the imported files auditable.
+
+## Private reference material
+
+The user-provided GeoTIFF and street-photo packages remain under `references/private/` or their original external local paths. Their creators and redistribution licenses have not been independently established. They are for local geometric and visual analysis only. Do not commit, publish, upload to a third-party generator, bundle, or use as game textures.
+
+## Candidate sources not imported
+
+Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia Commons, Sketchfab, Mapillary, KartaView, Tencent Maps, Baidu Maps, Amap, Tianditu, Chengdu GIS, GlobalBuildingAtlas, building-height portals, and AI model services are listed in `data-sources-manifest.json`. Candidate status is not a license grant. Verify the exact dataset or asset, author, commercial-use rights, attribution, and redistribution terms before importing. No paid assets or paid service usage is authorized.
+
+## OSM attribution
+
+Public-facing map and derived database attribution must retain:
+
+> © OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL
+
+OSM copyright and license information is available at <https://www.openstreetmap.org/copyright>.

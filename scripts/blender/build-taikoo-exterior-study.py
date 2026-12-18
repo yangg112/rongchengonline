@@ -71,7 +71,6 @@ def surfaces(base, np):
     for index, (name, (shade, roughness, kind)) in enumerate(FINISHES.items()):
         material = bpy.data.materials.new(name)
         material.diffuse_color = base.color(shade)
-        material.use_nodes = True
         tree = material.node_tree
         shader = tree.nodes.get("Principled BSDF")
         shader.inputs["Base Color"].default_value = material.diffuse_color
@@ -109,6 +108,65 @@ def surfaces(base, np):
             shader.inputs["Emission Strength"].default_value = .9
         out[name] = material
     return out
+
+
+def apply_pbr_roof(material, directory):
+    """Use the licensed neutral-grey roof set in a review build."""
+    directory = Path(directory)
+    files = {
+        "diffuse": directory / "grey_roof_01_diff_1k.jpg",
+        "roughness": directory / "grey_roof_01_rough_1k.jpg",
+        "normal": directory / "grey_roof_01_nor_gl_1k.jpg",
+        "ao": directory / "grey_roof_01_ao_1k.jpg",
+    }
+    missing = [str(path) for path in files.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError("Missing Poly Haven roof maps: " + ", ".join(missing))
+
+    tree = material.node_tree
+    nodes, links = tree.nodes, tree.links
+    shader = nodes.get("Principled BSDF")
+    if shader is None:
+        raise RuntimeError("Roof material has no Principled BSDF")
+    for node in list(nodes):
+        if node.type == "TEX_IMAGE":
+            nodes.remove(node)
+
+    def image_node(name, path, *, non_color):
+        image = bpy.data.images.load(str(path.resolve()), check_existing=True)
+        image.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        image.pack()
+        node = nodes.new("ShaderNodeTexImage")
+        node.name = name
+        node.label = name
+        node.image = image
+        return node
+
+    diffuse = image_node("Poly Haven grey roof diffuse", files["diffuse"], non_color=False)
+    rough = image_node("Poly Haven grey roof roughness", files["roughness"], non_color=True)
+    normal = image_node("Poly Haven grey roof normal GL", files["normal"], non_color=True)
+    ao = image_node("Poly Haven grey roof ambient occlusion", files["ao"], non_color=True)
+    links.new(diffuse.outputs["Color"], shader.inputs["Base Color"])
+    links.new(rough.outputs["Color"], shader.inputs["Roughness"])
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    normal_map.inputs["Strength"].default_value = .35
+    links.new(normal.outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
+    gltf_name = "glTF Material Output"
+    settings_group = bpy.data.node_groups.get(gltf_name)
+    if settings_group is None:
+        settings_group = bpy.data.node_groups.new(gltf_name, "ShaderNodeTree")
+        settings_group.interface.new_socket("Occlusion", socket_type="NodeSocketFloat")
+        settings_group.interface.new_socket("Thickness", socket_type="NodeSocketFloat").default_value = 0.0
+        settings_group.interface.new_socket("Dispersion", socket_type="NodeSocketFloat").default_value = 0.0
+        settings_group.interface.new_socket("Iridescence Factor", socket_type="NodeSocketFloat").default_value = 0.0
+        settings_group.interface.new_socket("Iridescence Thickness Minimum", socket_type="NodeSocketFloat").default_value = 100.0
+        settings_group.nodes.new("NodeGroupInput")
+    gltf_output = nodes.new("ShaderNodeGroup")
+    gltf_output.node_tree = settings_group
+    gltf_output.label = "glTF material output"
+    links.new(ao.outputs["Color"], gltf_output.inputs["Occlusion"])
+    material["textureSource"] = "Poly Haven grey_roof_01, CC0, 1K maps"
 
 
 def apply_uv(root):
@@ -285,6 +343,7 @@ def main():
     parser.add_argument("--deps", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--photo", type=Path)
+    parser.add_argument("--pbr-roof-dir", type=Path)
     options = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     out = options.output.resolve()
     if not out.is_relative_to(ROOT / "outputs"):
@@ -303,6 +362,8 @@ def main():
     scene = bpy.context.scene
     root = base.parent_object("Taikoo exterior study")
     mats = surfaces(base, np)
+    if options.pbr_roof_dir:
+        apply_pbr_roof(mats["roof"], options.pbr_roof_dir)
     building = base.Batch()
     report = facade_model(building, base, Bay, shapes[FOCAL])
     building.emit(base.parent_object("No. 26 • exterior study", root), (0, 0), mats)
@@ -322,7 +383,6 @@ def main():
     ground.emit(base.parent_object("Street surface", root), (0, 0), mats)
     apply_uv(root)
     world = bpy.data.worlds.new("Neutral daylight")
-    world.use_nodes = True
     world.node_tree.nodes.get("Background").inputs[0].default_value = (.76, .86, .96, 1)
     world.node_tree.nodes.get("Background").inputs[1].default_value = .65
     scene.world = world
@@ -353,6 +413,7 @@ def main():
     minimum, maximum = shapes[FOCAL].bounds[:2], shapes[FOCAL].bounds[2:]
     report.update({"attribution": attribution, "buildingLayerId": FOCAL, "pathLayerId": PATH_ID,
                    "geometryBasis": "approved v8 footprint; photo-derived exterior ratios are provisional",
+                   "pbrRoof": "Poly Haven grey_roof_01 CC0 1K maps" if options.pbr_roof_dir else "generated procedural maps",
                    "groundMetresPerGameUnit": METRES_PER_UNIT,
                    "footprintBoundMetres": [round(b-a,2) for a,b in zip(minimum,maximum)],
                    "centrelineClearanceMetres": round(corridor.distance(shapes[FOCAL]),2),
