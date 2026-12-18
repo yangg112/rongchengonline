@@ -100,6 +100,23 @@
       "access": "No API key. The directory is ignored and has no tracked files."
     },
     {
+      "id": "user-shapezo-exported-city-glb",
+      "category": "3d-model-output",
+      "name": "User-provided GLB exported from 造形家",
+      "sourceUrl": "https://shapezo.gisbox.com.cn/",
+      "author": "杭州多算科技有限公司 operates the service; model content and underlying data providers are not individually identified in the file.",
+      "license": "The provider's Export Model Authorization Statement grants non-exclusive, worldwide, perpetual commercial-use rights for an exported model when it was lawfully generated and obtained with valid export permission. It permits modification and integration into a commercial game project. It prohibits distributing the original or independently extractable model as a standalone asset, open download, or asset pack. The statement does not expand third-party map, image, terrain, or vegetation-data rights.",
+      "licenseUrl": "https://shapezo.gisbox.com.cn/authorization-statement",
+      "serviceTermsUrl": "https://shapezo.gisbox.com.cn/terms-conditions",
+      "intendedUse": "Local-only footprint and massing comparison against locked v8. Not integrated into the runtime or public assets. Any later use depends on confirmation of valid export entitlement and the underlying imagery/data license, and must remain part of the game project rather than a standalone model download.",
+      "downloadPath": "E:/edge/ga_model_area-001_enu-<private-center>-0.glb (external local path; not tracked)",
+      "status": "conditional-rights-reviewed-local-audit-only",
+      "access": "Windows source metadata points to shapezo.gisbox.com.cn. The GLB itself contains no license record. The service tutorial documents optional 星图地球 2025/2026 imagery configured with the user's token, but the GLB does not identify which basemap was used. The user's account/export receipt and the model's source imagery/data license have not been independently verified. The file has not been copied into the repository, public/, or the build.",
+      "reviewedAt": "2026-12-18",
+      "fileSha256": "8588F0D872B0D226463783092ACCDDB4268F2FC4382A4B2684313CF0DB10B6AC",
+      "localAudit": "docs/map-check/shapezo-model-review.md"
+    },
+    {
       "id": "noto-sans-sc",
       "category": "font",
       "name": "Noto Sans SC 500 subset",

@@ -33,7 +33,9 @@
 - Overpass 备用端点返回 HTTP 200，但响应体是服务端数据库错误页。另一个 Overpass 端点返回 406 或 502。OpenStreetMap API 请求超时。BBBike 自定义提取任务已完成并取得 PBF，原始文件仍仅在本机保存。
 - KartaView 首页及公开照片 GET API 可访问，无需 token。对太古里周边做了 23 次查询，包含 21 组不同的粗略位置/zoomLevel 组合，范围为 9–18，均未返回照片；文档示例控制点返回 5 条，说明 API 本身正常。未下载图片，单图权利仍待核实。采样汇总见 [KartaView 覆盖检查](kartaview-coverage-check.json)。
 - Mapillary API 需要 `MAPILLARY_ACCESS_TOKEN`。当前本地未配置 token，本轮没有访问受限图像端点。
-- Mapillary API 探测超时。其余商业地图、成都 GIS、建筑高度数据及 AI 建模服务没有账号、密钥或已确认的可再分发许可，未请求或导入受限数据。
+- Mapillary API 探测超时。其余商业地图、成都 GIS、建筑高度数据及其它 AI 建模服务没有账号、密钥或已确认的可再分发许可，未请求或导入受限数据。
+- 已核实用户提供的造形家 GLB 来源为 GISBox 旗下造形家。官方[导出模型授权声明](https://shapezo.gisbox.com.cn/authorization-statement)允许满足有效生成/导出权限的模型用于商业游戏项目，同时限制原始或可独立提取模型作为单体资产、开放下载或资源包分发；底层地图影像等第三方权利仍需单独遵守。当前没有账户导出凭据或影像数据授权信息，模型只在本地做平面几何比对，没有接入场景。详见[模型审计](shapezo-model-review.md)。
+- Wikimedia Commons 与 Openverse 的公开查询在当前环境超时，未下载图片。之前的街拍包没有 GPS，KartaView 采样也未找到太古里目标照片；同栋多角度立面证据仍缺。
 - 所有用户提供的卫星图、GeoTIFF 和街拍留在本地私有目录或原始外置路径，没有复制到 Git 跟踪目录、`public/` 或构建包。
 
 ## 下一个有效数据检查点

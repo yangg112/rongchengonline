@@ -83,3 +83,14 @@
 - Local evidence is in `outputs/chengdu-review-current/`. The screenshots and report remain ignored from Git.
 - Blender CLI was later located from the desktop shortcut at `E:\blender.exe` and verified as 5.2.2 LTS. An isolated rerun generated exact byte-identical GLBs, so the browser validation remains valid but no new visual upgrade was produced.
 - The local runtime-review commit is `ccc7ff7`, followed by local push-diagnostic commit `e385174`. Push attempts, including a retry on 2026-12-18, were reset by the GitHub connection. Verify `origin/feat/map-reconstruction` before the next push attempt.
+
+## 2026-12-18 造形家 GLB 授权条件与覆盖复核
+
+- 用户提供的外部 GLB 下载标记指向造形家。已查阅杭州多算科技有限公司发布的导出模型授权声明，确认其对合法生成且具备有效导出权限的模型允许商业游戏项目使用与修改，但禁止原始/可独立提取模型作为单体资产、开放下载或资源包传播。授权声明不覆盖底层第三方地图影像。
+- 官方文档说明造形家可配置星图地球 2025/2026 影像底图；该 GLB 没有标注实际使用来源，也没有账户导出凭据，因此只做外部本地模型检查，不接入客户端或正式 GLB。
+- Blender 5.2.2 导入盘点为 40 个建筑对象、1,045 个球状植被对象，约 744,002 tris，完整场景包围盒约 664.31 × 879.11 × 202.11 个本地场景单位。顶视检查为灰色地形和通用体块，不能作为太古里立面精修资产。
+- 以 GLB 的 ENU 根位置配准到 v8 统一游戏坐标后，平面包络为 X `[-30.49, 34.17]`、Z `[-66.30, 19.27]`，落在天府广场北侧核心区，不覆盖太古里目标占地。包络与 224 个 v8 建筑轮廓相交，40 个 GLB 建筑对象与 v8 建筑中心一对一近邻匹配的中位距离为 1.23、P90 为 4.46 游戏单位。此为质心诊断，不是轮廓 IoU 或测绘精度。
+- 进一步检查显示，40 个模型建筑对象中有 26 个水平包围盒与多个 v8 单体轮廓相交，说明中心近邻不能视为同栋配对，模型无法直接替换 v8 单体轮廓。
+- 证据、许可条件、空间统计与限制见 [`shapezo-model-review.md`](map-check/shapezo-model-review.md)。完整模型、截图和逐对象审计只在被忽略的 `outputs/private-ga-model-audit/`，未进入 Git、`public/` 或构建。
+- Wikimedia Commons 与 Openverse 查询在当前网络环境超时，未下载图像。街拍包无可用 GPS，KartaView 周边抽样无目标照片，Mapillary token 缺失；太古里同栋多角度立面证据仍待取得。
+- 下一检查点为确认用户导出的有效权限与实际底图来源，继续寻找有授权且能确认同栋的立面证据。收到证据前不声称 L2 太古里外观通过，也不扩春熙路/天府广场精修。

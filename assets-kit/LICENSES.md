@@ -18,6 +18,10 @@ The four imported Poly Haven files are 1K JPG maps. SHA-256 values are recorded 
 
 The user-provided GeoTIFF and street-photo packages remain under `references/private/` or their original external local paths. Their creators and redistribution licenses have not been independently established. They are for local geometric and visual analysis only. Do not commit, publish, upload to a third-party generator, bundle, or use as game textures.
 
+## Conditional model reviewed but not imported
+
+The user-provided GLB from 造形家 (GISBox / 杭州多算科技有限公司) is held at an external local path and is not tracked, copied into `public/`, or included in builds. The provider's [Export Model Authorization Statement](https://shapezo.gisbox.com.cn/authorization-statement), effective 2026-08-01, grants commercial project use only when the model was lawfully generated and obtained with valid export permission. It allows project integration and modification, while prohibiting distribution of the original or independently extractable model as a standalone asset or resource pack. It does not expand rights to underlying third-party imagery or map data. The account export record and the imagery/data license are not verified, so the GLB remains local-only and is used only for spatial comparison. Details are in [`shapezo-model-review.md`](../docs/map-check/shapezo-model-review.md).
+
 ## Candidate sources not imported
 
 Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia Commons, Sketchfab, Mapillary, KartaView, Tencent Maps, Baidu Maps, Amap, Tianditu, Chengdu GIS, GlobalBuildingAtlas, building-height portals, and AI model services are listed in `data-sources-manifest.json`. Candidate status is not a license grant. Verify the exact dataset or asset, author, commercial-use rights, attribution, and redistribution terms before importing. No paid assets or paid service usage is authorized.
