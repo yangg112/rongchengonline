@@ -341,11 +341,22 @@ def main() -> None:
         center = line_centroid(road.get("centerline", []))
         if not in_box(center) or not any(keyword in name for keyword in route_keywords):
             continue
-        candidates = [line for pbf_name, line in pbf_named_highways if any(keyword in pbf_name for keyword in route_keywords) and any(keyword in pbf_name and keyword in name for keyword in route_keywords)]
+        exact_candidates = [(pbf_name, line) for pbf_name, line in pbf_named_highways if pbf_name == name]
+        contains_candidates = [(pbf_name, line) for pbf_name, line in pbf_named_highways if pbf_name in name or name in pbf_name]
+        keyword_candidates = [(pbf_name, line) for pbf_name, line in pbf_named_highways if any(keyword in pbf_name and keyword in name for keyword in route_keywords)]
+        if exact_candidates:
+            candidates = exact_candidates
+            match_mode = "exact"
+        elif contains_candidates:
+            candidates = contains_candidates
+            match_mode = "contains"
+        else:
+            candidates = keyword_candidates
+            match_mode = "keyword-overlap"
         if not candidates:
             continue
         scored = []
-        for candidate in candidates:
+        for _candidate_name, candidate in candidates:
             forward = line_to_line_distance(road["centerline"], [candidate])
             reverse = line_to_line_distance(candidate, [road["centerline"]])
             if forward is not None and reverse is not None:
@@ -361,6 +372,8 @@ def main() -> None:
             "id": road.get("id"),
             "name": name,
             "candidateCount": len(candidates),
+            "matchMode": match_mode,
+            "candidateNames": sorted({candidate_name for candidate_name, _candidate in candidates})[:8],
             "symmetricLineDistanceGameUnits": quantize(distance),
             "orientationDifferenceDegrees": quantize(angle_difference) if angle_difference is not None else None,
         })
