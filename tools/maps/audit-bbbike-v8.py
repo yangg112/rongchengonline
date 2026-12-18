@@ -201,6 +201,7 @@ def main() -> None:
             self.ways = {}
             self.buildings = []
             self.highways = []
+            self.highway_points = []
             self.waterways = []
             self.named_ways = []
             self.relations = []
@@ -218,6 +219,7 @@ def main() -> None:
                 self.buildings.append((int(obj.id), tags, points))
             if "highway" in tags:
                 self.highways.append((int(obj.id), tags, points))
+                self.highway_points.extend(points)
             if "waterway" in tags:
                 self.waterways.append((int(obj.id), tags, points))
             if tags.get("name:zh") or tags.get("name"):
@@ -242,6 +244,7 @@ def main() -> None:
     project, game_scale = game_transform(origin[0], origin[1])
 
     pbf_building_centroids = [project(*polygon_centroid(points)) for _id, _tags, points in handler.buildings]
+    pbf_highway_points = [project(*point) for point in handler.highway_points]
     pbf_highway_centroids = []
     pbf_highway_names = defaultdict(list)
     for _id, tags, points in handler.highways:
@@ -278,16 +281,41 @@ def main() -> None:
     core_box = (-190, -210, 245, 245)
     in_box = lambda point: core_box[0] <= point[0] <= core_box[2] and core_box[1] <= point[1] <= core_box[3]
 
+    highway_grid = defaultdict(list)
+    highway_cell_size = 5.0
+    for point in pbf_highway_points:
+        highway_grid[(math.floor(point[0] / highway_cell_size), math.floor(point[1] / highway_cell_size))].append(point)
+
+    def nearest_highway_point(point):
+        cx, cy = math.floor(point[0] / highway_cell_size), math.floor(point[1] / highway_cell_size)
+        best = None
+        for radius in range(0, 20):
+            for gx in range(cx - radius, cx + radius + 1):
+                for gy in range(cy - radius, cy + radius + 1):
+                    for candidate in highway_grid.get((gx, gy), []):
+                        distance = math.hypot(point[0] - candidate[0], point[1] - candidate[1])
+                        if best is None or distance < best:
+                            best = distance
+            if best is not None and best <= radius * highway_cell_size:
+                return best
+        return best
+
     named_road_distances = []
     named_road_orientation_differences = []
     named_road_core_distances = []
     named_road_core_orientation_differences = []
     named_road_rows = []
+    core_road_endpoint_distances = []
     for road in roads:
         name = road.get("name")
         if not name or name not in pbf_highway_names:
             continue
         v8_centroid = line_centroid(road["centerline"])
+        if in_box(v8_centroid) and len(road["centerline"]) >= 2:
+            for endpoint in (road["centerline"][0], road["centerline"][-1]):
+                distance = nearest_highway_point(endpoint)
+                if distance is not None:
+                    core_road_endpoint_distances.append(distance)
         candidate = min(pbf_highway_names[name], key=lambda item: math.hypot(v8_centroid[0] - item[0][0], v8_centroid[1] - item[0][1]))
         distance = math.hypot(v8_centroid[0] - candidate[0][0], v8_centroid[1] - candidate[0][1])
         named_road_distances.append(distance)
@@ -421,6 +449,7 @@ def main() -> None:
             "coreOrientationDifferenceDegrees": summarize(named_road_core_orientation_differences, thresholds=(5, 15, 30, 45)),
             "rows": named_road_rows,
         },
+        "coreRoadEndpointMatch": summarize(core_road_endpoint_distances, thresholds=(1, 2, 5, 10)),
         "riverCenterlineMatch": summarize(water_distances),
         "landmarkAnchorMatch": {"summary": summarize(landmark_distances), "rows": landmark_rows},
         "landmarkGeometryMatch": landmark_geometry,
