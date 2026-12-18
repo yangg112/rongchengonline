@@ -4,6 +4,18 @@
 
 ## 本轮已落地
 
+### BBBike 原始 OSM 核心区 PBF
+
+- 已取得 BBBike 自定义 OSM PBF，约 22 km²，源数据 replication 时间为 `2026-12-18T00:00:00Z`。本地文件 `data/raw/bbbike/chengdu-core.osm.pbf` 为 785,545 字节。MD5 `8a03d53cd524fc7a178ae273b4e046ac` 与用户提供值一致，SHA-256 为 `261972CD94C629F62B347A25B0CB72064D9150E4179F89F05E374A61CA9E24CC`。
+- PBF 被 `.gitignore` 忽略，`git check-ignore` 已确认且 `git ls-files` 未跟踪。直接下载地址含原始地理边界，因此未写入跟踪文档。输入仅保留本机，许可为 © OpenStreetMap contributors，ODbL 1.0；BBBike 提取服务另有服务条款。
+- 使用 `osmium 4.4.0` 对 PBF 做的本地初步审计计得 72,877 个节点、12,486 条 way、265 条 relation。含 `building` 或 `building:part` 标签的原始 OSM 对象为 8,541 条 way 与 51 条 relation。这个对象数尚未按 relation 成员及同一物理建筑做几何去重，不能直接解释为唯一建筑数量。
+- 复核建筑关系外环后，发现 4 条带建筑标签的 way 同时作为带建筑标签 relation 的外环成员。按「relation 为一个逻辑面、重复外环 way 不另计」去重后为 8,588 个逻辑要素。该规则是 OSM 对象级去重，不是完整的面合并或真实物理建筑识别。
+- 去重后 513 个逻辑要素有 `height`、1,087 个有 `building:levels`、274 个两者都有、1,326 个至少有一项。覆盖率为 6.0%、12.7%、3.2% 和 15.4%。其中 512 个 `height` 值符合纯数字/米单位格式，另有一个需人工校验；`building:levels` 有 1,087 个数值格式。数值格式检查不等于现场实测，仍不能把 OSM 标签称为实测楼高。
+- 初步可识别天府广场、四川科技馆、成都市体育中心、人民公园、宽窄巷子、春熙路、太古里、合江亭与九眼桥等名称对象，也包含道路等级、水系及绿地标签。该检查只证明源文件可读及相关要素存在，不证明地标轮廓已与 v8 或影像配准。
+- 几何对象名检查显示「成都太古里」对应商业用地名称对象，不是单栋建筑轮廓；相邻若干酒店建筑带有 `building:levels`，但这些不能代表太古里街巷的实际高度或立面。体育中心 relation 带有 `building:levels=10`，无 `height`，仍需独立证据核验。
+- 对 v8 的 27,387 个建筑要素做了直接数字 ID 交集检查，匹配数为 0。v8 输出 ID 是矢量瓦片要素键经分组后的本地 ID，目前不能作为原始 OSM 对象 ID 使用。下一步必须用同一配准下的几何位置和命名地标做空间匹配，不能据 ID 交集推断缺失或变化。
+- 当前 v8 数据仍锁定为 2D 终审基准。新 PBF 还没有导入 `data/processed/`，也没有用于覆盖 v8、Blender 建模或客户端构建。
+
 - 沿用已锁定的 `data/processed/chengdu-core-v8/` 和 `work/osm-v8/`。地图来源标为 OpenFreeMap / OpenMapTiles 提供的 OpenStreetMap 数据，保留 ODbL 署名。没有替换或重写 v8 位置数据。
 - 审计本地 36 个 z14 PBF 瓦片中的目标要素，文件合计 3,019,800 字节。`building` 图层 871 个要素。目标建筑瓦片属性只有 `render_height=5` 与 `render_min_height=0`，没有 `height`、`building:levels` 或 `levels`。这些字段不是已核实的建筑实测高度，当前不能用来宣称真实高度。
 - `road-1002873020-0-24` 在 `transportation` 图层显示为 `class=path`、`subclass=pedestrian`、`surface=paved`。这是瓦片中的道路属性，不代表已获得最新原始 OSM 标签或完整步道关系。
@@ -13,11 +25,11 @@
 ## 网络访问结果
 
 - Poly Haven API 和许可页可访问，材质文件下载成功，未使用凭据。
-- Overpass 备用端点返回 HTTP 200，但响应体是服务端数据库错误页。另一个 Overpass 端点返回 406 或 502。OpenStreetMap API 请求超时。BBBike 的自定义 PBF 提取页可访问，但提交需要邮箱并会启动第三方任务和邮件通知。本轮未提交外部任务，也未用失效响应覆盖锁定数据。
+- Overpass 备用端点返回 HTTP 200，但响应体是服务端数据库错误页。另一个 Overpass 端点返回 406 或 502。OpenStreetMap API 请求超时。BBBike 自定义提取任务已完成并取得 PBF，原始文件仍仅在本机保存。
 - KartaView 网站首页可访问。API、图像许可和图片再分发权没有核实，未下载街景。
 - Mapillary API 探测超时。其余商业地图、成都 GIS、建筑高度数据及 AI 建模服务没有账号、密钥或已确认的可再分发许可，未请求或导入受限数据。
 - 所有用户提供的卫星图、GeoTIFF 和街拍留在本地私有目录或原始外置路径，没有复制到 Git 跟踪目录、`public/` 或构建包。
 
 ## 下一个有效数据检查点
 
-先取得可用的原始 OSM 导出或可复核服务，并补充有来源与精度说明的建筑高度记录。无法取得实测高度时，模型报告将继续标记估值。只有在街景图片许可允许相应用途时才做自动下载或 AI 上传。明确缺少的服务凭据和数据授权列于 manifest 的 `credentialChecklist`。
+下一步在现有 relation 外环去重基础上补充多边形几何复核与剩余高度值/单位校验，再与 v8 的太古里样件及核心地标做同一对象/空间位置匹配。确认配准与许可后，另行生成游戏坐标派生层，不覆盖 v8 终审基线。无法取得实测高度时，模型报告继续标记估值。只有在街景图片许可允许相应用途时才做自动下载或 AI 上传。其他服务凭据和数据授权见 manifest 的 `credentialChecklist`。

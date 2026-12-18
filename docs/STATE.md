@@ -1,5 +1,13 @@
 # 当前状态
 
+## 2026-12-18 BBBike OSM 输入检查点
+
+- 已在 `feat/map-reconstruction` 获取 BBBike 核心区 OSM PBF。文件 `data/raw/bbbike/chengdu-core.osm.pbf` 为 785,545 字节，用户提供 MD5 校验一致，SHA-256 已记入 `data-sources-manifest.json`。约 22 km²，数据 replication 时间为 `2026-12-18T00:00:00Z`，许可为 ODbL 1.0。
+- `.gitignore` 忽略 `data/raw/*.osm.pbf` 与 `data/raw/bbbike/`。已确认 PBF 被忽略且未被 Git 跟踪。精确原始坐标及带坐标的下载 URL 不写入仓库文件。
+- 本地审计读取到 72,877 节点、12,486 ways、265 relations。按关系外环成员去重后有 8,588 个逻辑建筑要素，1,326 个有 `height` 或 `building:levels`。高度单位检查仍不完整，且未做地面实测核验。
+- v8 建筑要素的直接数字 ID 与原始 PBF 建筑 ID 交集为 0。v8 的导出 ID 不能直接当作 OSM 对象 ID，空间配准匹配仍待完成。太古里在 PBF 中有商业用地名称对象，但没有对应命名单栋建筑轮廓。
+- 新 PBF 仅作数据源审计，未改动已通过终审的 v8 JSON，未生成新 3D 资产。下一检查点是建立不泄露原始坐标的空间匹配复核，确认来源几何对齐与缺口后再决定是否产出独立候选派生层。
+
 - 工作分支 `feat/map-reconstruction`。`origin` 已连接到 [GitHub](https://github.com/yangg112/rongchengonline)，远端默认分支为 `feat/map-reconstruction`。v7 提交 `9e7427f` 的 [GitHub Actions](https://github.com/yangg112/rongchengonline/actions/runs/50035546302) 已通过。
 - 原型保留基础移动和驾驶、单人外卖、蓉城通四页与早期多人模块。
 - 检查点 0 为本地工程基线、原始数据交接说明和校验命令。历史本地截图及 3D 资产试验留在 `outputs/`。

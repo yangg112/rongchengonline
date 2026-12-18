@@ -28,4 +28,6 @@ assets/.cache/
 *.sat.png
 *.sat.jpg
 /data/raw/chengdu_core_osm.geojson
+/data/raw/*.osm.pbf
+/data/raw/bbbike/
 /docs/map-check/private/

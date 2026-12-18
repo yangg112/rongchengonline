@@ -18,7 +18,10 @@
       "author": "OpenStreetMap contributors; OpenMapTiles; OpenFreeMap service",
       "license": "ODbL-1.0 for the OSM database. OpenFreeMap/OpenMapTiles service and style terms are separate.",
       "intendedUse": "Existing locked v8 roads, water, parks, blocks, building footprints, and landmark context. Heights from render_height are not treated as surveyed heights.",
-      "downloadPath": ["work/osm-v8/*.pbf", "data/processed/chengdu-core-v8/*.json"],
+      "downloadPath": [
+        "work/osm-v8/*.pbf",
+        "data/processed/chengdu-core-v8/*.json"
+      ],
       "status": "used-and-locked",
       "access": "No API key was needed for the existing tiles.",
       "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL"
@@ -122,10 +125,26 @@
       "access": "Public download; no key. Each file SHA-256 is recorded in the source audit and Git commit.",
       "licenseUrl": "https://polyhaven.com/license",
       "files": [
-        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_diff_1k.jpg", "bytes": 419760, "sha256": "D988FC8E8DCF3D817D15D84E1CB1D9131095184C74C5F7B18B6491103489C2BD" },
-        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_rough_1k.jpg", "bytes": 404455, "sha256": "F01F3377DE6DA22BEECD69BC54B498B1BBF81184504B90589242F51A0488F041" },
-        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_nor_gl_1k.jpg", "bytes": 623013, "sha256": "2D37930361E93495706B43B9406744C43C9C86EB1B813562E787F9EAD2C429CD" },
-        { "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_ao_1k.jpg", "bytes": 226571, "sha256": "BC1BD6E4B3947F99D3D09C2043BB57DC9CA1BFC5AC43FDFF2DB44FC159B008ED" }
+        {
+          "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_diff_1k.jpg",
+          "bytes": 419760,
+          "sha256": "D988FC8E8DCF3D817D15D84E1CB1D9131095184C74C5F7B18B6491103489C2BD"
+        },
+        {
+          "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_rough_1k.jpg",
+          "bytes": 404455,
+          "sha256": "F01F3377DE6DA22BEECD69BC54B498B1BBF81184504B90589242F51A0488F041"
+        },
+        {
+          "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_nor_gl_1k.jpg",
+          "bytes": 623013,
+          "sha256": "2D37930361E93495706B43B9406744C43C9C86EB1B813562E787F9EAD2C429CD"
+        },
+        {
+          "path": "assets-kit/materials/polyhaven/grey_roof_01/grey_roof_01_ao_1k.jpg",
+          "bytes": 226571,
+          "sha256": "BC1BD6E4B3947F99D3D09C2043BB57DC9CA1BFC5AC43FDFF2DB44FC159B008ED"
+        }
       ]
     },
     {
@@ -401,10 +420,54 @@
       "sourceUrl": "https://extract.bbbike.org/",
       "author": "OpenStreetMap contributors; BBBike service operators",
       "license": "ODbL-1.0 for the OSM-derived extract; service terms apply separately.",
-      "intendedUse": "Candidate bounded raw OSM download if Chengdu coverage is offered and Overpass remains unavailable.",
-      "downloadPath": "data/raw/bbbike/ (not downloaded)",
-      "status": "service-reachable-extract-generation-needs-email",
-      "access": "The custom extract form is publicly reachable and supports PBF. Submitting it requires an email address and triggers an external extraction job with email notification. No request was submitted."
+      "intendedUse": "Local-only audit of raw OSM tags and geometry matching against the locked v8 baseline. Do not overwrite v8 or publish the raw extract.",
+      "downloadPath": "data/raw/bbbike/chengdu-core.osm.pbf (local-only; ignored by Git)",
+      "status": "downloaded-local-only-audited",
+      "access": "The custom extract job completed. The exact extract URL contains raw geographic bounds and is intentionally not stored in tracked files. No credentials are needed to read the local PBF.",
+      "upstreamUrl": "https://www.openstreetmap.org/copyright",
+      "attribution": "© OpenStreetMap contributors · ODbL-1.0",
+      "extract": {
+        "fileName": "chengdu-core.osm.pbf",
+        "approximateAreaKm2": 22,
+        "replicationTimestamp": "2026-12-18T00:00:00Z",
+        "bytes": 785545,
+        "md5": "8a03d53cd524fc7a178ae273b4e046ac",
+        "sha256": "261972CD94C629F62B347A25B0CB72064D9150E4179F89F05E374A61CA9E24CC",
+        "parser": "osmium 4.4.0",
+        "rawCounts": {
+          "nodes": 72877,
+          "ways": 12486,
+          "relations": 265
+        },
+        "buildingTaggedRawObjects": {
+          "ways": 8541,
+          "relations": 51,
+          "total": 8592
+        },
+        "coverageNote": "Object-level relation-member deduplication has been applied as described below. Full footprint-union identity, height value/unit validation, and survey accuracy checks remain pending. Do not interpret the counts as unique physical buildings or verified heights.",
+        "deduplicatedBuildingFeatures": {
+          "logicalFeatures": 8588,
+          "taggedOuterMemberWaysSuppressed": 4,
+          "heightPresent": 513,
+          "heightNumericOrMeters": 512,
+          "buildingLevelsPresent": 1087,
+          "bothPresent": 274,
+          "eitherPresent": 1326,
+          "syntacticallyValidEither": 1325,
+          "coveragePercent": {
+            "heightPresent": 5.97,
+            "buildingLevelsPresent": 12.66,
+            "bothPresent": 3.19,
+            "eitherPresent": 15.44
+          },
+          "method": "Building-tagged relations are counted as logical features; four tagged outer member ways are not counted twice. This does not perform full footprint union or identify unique physical buildings."
+        },
+        "v8DirectIdCheck": {
+          "v8BuildingFeaturesChecked": 27387,
+          "matchingRawOsmIds": 0,
+          "note": "v8 feature keys are derived from vector-tile feature keys and project grouping indices. They are not documented as raw OSM IDs, so geometric matching is required."
+        }
+      }
     },
     {
       "id": "national-geospatial-catalog",
@@ -679,8 +742,8 @@
       "name": "BBBIKE_NOTIFICATION_EMAIL",
       "service": "BBBike custom OSM extract",
       "neededFor": "Submit a Chengdu-area PBF extract job and receive its download link",
-      "status": "not-provided",
-      "note": "The page is reachable, but submitting would send an external request and email notification. No address was supplied, so the job was not started."
+      "status": "completed",
+      "note": "Extract request completed. Personal contact details are not stored in the repository."
     }
   ]
 }
