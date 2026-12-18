@@ -38,14 +38,37 @@ export function createAssetLoader() {
       }
       let meshCount = 0;
       let instances = 0;
+      const materialSlots = new Set<string>();
+      const textureSlots = new Set<THREE.Texture>();
+      const lodLevels = new Set<string>();
+      const lodNames = new Set<string>();
       scene.traverse((object) => {
+        // Blender appends suffixes such as `.001` when duplicating LOD roots.
+        // Match the stable LOD prefix while accepting those generated suffixes.
+        if (/lod/i.test(object.name)) lodNames.add(object.name);
+        // GLTFLoader normalizes Blender's `LOD0.001` to names such as
+        // `LOD0001`, so the generated numeric suffix may lose its separator.
+        const lod = object.name.match(/\bLOD([012])(?:\d+)?\b/i);
+        if (lod) lodLevels.add(`LOD${lod[1]}`);
         if (object instanceof THREE.Mesh) {
           meshCount++;
           instances += object instanceof THREE.InstancedMesh ? object.count : 1;
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => {
+            materialSlots.add(material.name || material.type);
+            for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'] as const) {
+              const texture = material[key];
+              if (texture) textureSlots.add(texture);
+            }
+          });
         }
       });
       scene.position.set(...position);
-      const report = { url, size, minimum: bounds.min.toArray(), maximum: bounds.max.toArray(), position, meshCount, instances };
+      const report = {
+        url, size, minimum: bounds.min.toArray(), maximum: bounds.max.toArray(), position,
+        meshCount, instances, materialSlots: materialSlots.size, textureSlots: textureSlots.size,
+        lodLevels: [...lodLevels].sort(), lodNames: [...lodNames].sort(),
+      };
       console.info('[蓉城Online GLB]', report);
       return { scene, report };
     } catch (cause) {

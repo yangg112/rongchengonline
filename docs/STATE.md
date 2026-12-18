@@ -15,3 +15,15 @@
 - 单路线视觉 v2 的工程和外卖流程回归通过。用户退回视觉验收，指出角色、楼体、道具和镜头的比例失衡。[v2 实测](map-check/v8-slice-v2-review.md)
 - V3 比例检查点已在本机 Edge 生产预览验证。骑手 1.40 m、电摩 1.80 × 1.00 m，2.80 m 门、10.00 m 太古里参照、25.00 m 商业楼参照与 14.00 m 道路均加载真实 Blender GLB。正式镜头后距 11.2 m、高 5 m、FOV 49°，无阻挡时实测骑手投影占屏高 12.1%。拦截骑手 GLB 请求后错误在界面显示。下一检查点为 V3 街拍分析及太古里样街。
 - V3 太古里样街已接入单人实机，白天、傍晚、同机位前后对照和 Blender 屋顶图均可审阅。沿用 v8 一段主巷中心线，局部重排贴街模块和入口净空。样街通过场景加载、既有路线碰撞和单人外卖浏览器回归。太古里固定机位本机 60 FPS、50 calls，移动视口模拟 30 FPS、49 calls。当前检查点等待样街视觉审阅，天府广场与春熙路机位作为 V3 改造前的基线。见 [样街报告](map-check/v3-taikoo-review.md)。
+- 最新全方位扩展街拍包已重新扫描。17 类共 112 张分类图、2 张 contact sheet，文件清单与 SHA-256 见 [参考 manifest](moodboard-manifest.json)，逐张映射见 [参考 mapping](moodboard-mapping.md)。私有目录仍未被 Git 跟踪。
+- L1 城市体块沙盘已生成。核心范围为 `[-190,-210,245,245]` 游戏坐标，使用 6,934 个建筑体块、549 段主/次/三级道路、92 个公园面和水系，建筑按低层/中层/高层/地标分级。俯瞰和斜视审阅图在本地 `outputs/chengdu-v8-slice-v3/l1-city-massing-overview.png` 与 `l1-city-massing-street.png`，可加载 GLB 为 `models/massing/l1-city-massing.glb`。这一步只作为 L1 体块参照，尚未替换正式路线的 L2 精修模块。
+- 上一提交 `372d23a` 的 GitHub Actions 已通过：[run 50119778055](https://github.com/yangg112/rongchengonline/actions/runs/50119778055)。本次 manifest、L1 资源和运行时 Asset Contract 在本地校验通过，提交后等待新 CI。
+
+## Checkpoint V3-0 review (2026-12-18)
+
+- Expanded street-photo package scanned into 17 categories and 112 classified images. The private reference directory remains ignored by Git.
+- L1 city massing generated for `[-190,-210,245,245]`, with 6,934 building masses, 549 road segments, and 92 park faces. It remains a density and height reference and does not replace L2 street modules.
+- Runtime asset audit now accepts Blender/GLTFLoader normalization of `LOD0.001` into names such as `LOD0001`. `tianfu`, `shudu`, `chunxi`, `taikoo`, and `taikoo-street` each report `LOD0/LOD1/LOD2`.
+- Fixed-camera review output is in `outputs/chengdu-v8-slice-v3/final6/`. Scale sandbox uses 49 FOV, 11.2 m follow distance, and 5 m height. Rider screen ratio is 12.15%. Desktop views measured 44–56 FPS with up to 50 draw calls. Mobile viewport simulation measured about 30 FPS.
+- Client build, route tests, asset checks, bundle checks, and `git diff --check` passed locally. The build bundle is 5,433,890 bytes, below the 15 MB limit.
+- Current gate is visual review. Continue refining the Taikoo Li sample street against the expanded references before extending the slice to Chunxi Road and Tianfu Square.

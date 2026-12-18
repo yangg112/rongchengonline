@@ -1,0 +1,731 @@
+{
+  "source": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版",
+  "generatedAt": "2026-12-17T23:54:40.130Z",
+  "fileCount": 117,
+  "imageCount": 114,
+  "imageBytes": 22513994,
+  "folders": {
+    "01_天府广场本体": 9,
+    "02_四川科技馆": 5,
+    "03_成都博物馆": 5,
+    "04_四川美术馆": 5,
+    "05_四川省图书馆": 5,
+    "06_成都体育中心": 4,
+    "07_太古里水景与大慈寺": 8,
+    "08_春熙路IFS与熊猫": 5,
+    "09_宽窄巷子院落与俯瞰": 6,
+    "10_人民公园湖景与门楼": 6,
+    "11_街道设施与铺装": 6,
+    "12_地铁站与出入口": 5,
+    "13_外卖骑手与电摩": 9,
+    "14_街区半俯拍与屋顶": 8,
+    "15_锦江沿线_安顺廊桥望江楼339": 9,
+    "16_古建人文_锦里文殊院青羊宫杜甫草堂": 8,
+    "17_网上南宁全方位参考": 9,
+    "成都核心区3D建模参考街拍_全方位扩展版": 2
+  },
+  "files": [
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_01.jpg",
+      "size": 219052,
+      "mtime": "2026-12-17T16:32:30.000Z",
+      "sha256": "cc149dbe7cb2e6394a193581f94452b54aeab60b597471bafa4c71af965ef677"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_02.jpg",
+      "size": 172180,
+      "mtime": "2026-12-17T16:32:30.000Z",
+      "sha256": "8bd8db665fc2a3d8742e0440dacd9828526865102676ade44b3ec6953c48d9e5"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_03.jpg",
+      "size": 138199,
+      "mtime": "2026-12-17T16:32:30.000Z",
+      "sha256": "dea1e0e8e814d78742884fb5c17ecab6efcf83fd2c9376b96dd1603c0f10ae4d"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_04.jpg",
+      "size": 103111,
+      "mtime": "2026-12-17T16:32:32.000Z",
+      "sha256": "2abf3ac79d2b7b6b95dff9f3da3c9cac40eca3cf9d1300d3d2cbcbce3b7bc78b"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_05.jpg",
+      "size": 80352,
+      "mtime": "2026-12-17T16:32:32.000Z",
+      "sha256": "999dd8e7b88b083e041f10afd3e14dcc1914acd9cd11bcf57427ba20ba36e0c0"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_06.jpg",
+      "size": 58215,
+      "mtime": "2026-12-17T16:32:32.000Z",
+      "sha256": "97e6c6834df610de20c92c085fd5a8f67461c9fa545f592e580e15f895df27a5"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_07.jpg",
+      "size": 73187,
+      "mtime": "2026-12-17T16:32:32.000Z",
+      "sha256": "c30840c790311d741c95191aa0c60389d477004acd670a57cd111436393a4659"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_08.jpg",
+      "size": 227433,
+      "mtime": "2026-12-17T16:32:32.000Z",
+      "sha256": "59cc44748f6249798d7eb684637c6ef3d6aba9b5ce99909988c8264c07d325f0"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/01_天府广场本体/tianfu_plaza_09.jpg",
+      "size": 65491,
+      "mtime": "2026-12-17T16:32:32.000Z",
+      "sha256": "499a61efa518720a540e0219010075abbae56f8e8e9fc9d2ac643b89a1e311bd"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/02_四川科技馆/scitech_01.jpg",
+      "size": 138854,
+      "mtime": "2026-12-17T16:32:34.000Z",
+      "sha256": "21beb26e06ecb368e9ba2e34d6253002ad268d615a14f6c8788e0cc594c4770c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/02_四川科技馆/scitech_02.jpg",
+      "size": 231047,
+      "mtime": "2026-12-17T16:32:34.000Z",
+      "sha256": "511f16c7f82ef52433779c310402322911a8c2a6a15146a8649d7ef70e5f7af0"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/02_四川科技馆/scitech_03.jpg",
+      "size": 69119,
+      "mtime": "2026-12-17T16:32:34.000Z",
+      "sha256": "ae19088f8f2c88b4f702f19cb258a776b2b84c88719d0067e9afe573caf3f6aa"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/02_四川科技馆/scitech_04.jpg",
+      "size": 16259,
+      "mtime": "2026-12-17T16:32:34.000Z",
+      "sha256": "fb4da1f1fe20d5d20c2cfc2511690911003d8632dc36265fb3e7f0dd612ae898"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/02_四川科技馆/scitech_05.jpg",
+      "size": 156321,
+      "mtime": "2026-12-17T16:32:34.000Z",
+      "sha256": "b95a690753ccf2b7263a37e4503c984779dc8265bfb8575642aa26fd4bb83c35"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/03_成都博物馆/museum_01.jpg",
+      "size": 456770,
+      "mtime": "2026-12-17T16:32:34.000Z",
+      "sha256": "c3115597fe5a0044fcb1b5603dff3f47f0be9981fcb06b47ac3ff5ee235ca631"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/03_成都博物馆/museum_02.jpg",
+      "size": 376444,
+      "mtime": "2026-12-17T16:32:36.000Z",
+      "sha256": "9747458a8a291b48be7e50b874151cbd5d013a2401524d29361fd0f20fc319fa"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/03_成都博物馆/museum_03.jpg",
+      "size": 846963,
+      "mtime": "2026-12-17T16:32:36.000Z",
+      "sha256": "af6924edf98ecd0b6db8404119a99b19c02a3d4afbebd8a3aebea949ae301461"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/03_成都博物馆/museum_04.jpg",
+      "size": 144258,
+      "mtime": "2026-12-17T16:32:36.000Z",
+      "sha256": "f256d820adb21dab5a0a360906e09513998e7c0af61bf9ffe2ac69d532e7c84b"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/03_成都博物馆/museum_05.jpg",
+      "size": 33955,
+      "mtime": "2026-12-17T16:32:36.000Z",
+      "sha256": "4948fb148a768c3374aa75de7d23dc2049a1470df042510459ec3d44b877e4a2"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/04_四川美术馆/artmuseum_01.jpg",
+      "size": 56479,
+      "mtime": "2026-12-17T16:32:38.000Z",
+      "sha256": "9aef43b43c460eec4b5b7788b5042f1509dc594cdd2c8a118fa89c02f77d3b0a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/04_四川美术馆/artmuseum_02.jpg",
+      "size": 83066,
+      "mtime": "2026-12-17T16:32:38.000Z",
+      "sha256": "64b43896fefb70a2fb701bf07887709af40e7c7c570d0ed5a1b9cbfd64cac68e"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/04_四川美术馆/artmuseum_03.jpg",
+      "size": 72257,
+      "mtime": "2026-12-17T16:32:38.000Z",
+      "sha256": "7d0097f03920ab8b9a19e2625918d45c85ca6bfbda1bb10092355709c907a90a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/04_四川美术馆/artmuseum_04.jpg",
+      "size": 65477,
+      "mtime": "2026-12-17T16:32:38.000Z",
+      "sha256": "7558a65fd7d660ba35262f81e4df93620ea8bcaa6ebdbac303c7c691fe676e85"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/04_四川美术馆/artmuseum_05.jpg",
+      "size": 120509,
+      "mtime": "2026-12-17T16:32:38.000Z",
+      "sha256": "6f9d417669207780731f9fd148fb520ffd54d584ec522b48b4a00c2819938a33"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/05_四川省图书馆/library_01.jpg",
+      "size": 80433,
+      "mtime": "2026-12-17T16:32:40.000Z",
+      "sha256": "d16736b88fe24963e861bf122ac2647cd471469cf62551b8f46a4c37dee3d7e6"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/05_四川省图书馆/library_02.jpg",
+      "size": 45924,
+      "mtime": "2026-12-17T16:32:40.000Z",
+      "sha256": "7be7279ce8474e0597ec7f0879c0c2e70429f0e8406161bbda2c9bb30a6598f3"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/05_四川省图书馆/library_03.jpg",
+      "size": 62602,
+      "mtime": "2026-12-17T16:32:40.000Z",
+      "sha256": "08d5b93680b586f5820d560459aada97d8734b4f22331233a8417ade57fc892f"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/05_四川省图书馆/library_04.jpg",
+      "size": 63998,
+      "mtime": "2026-12-17T16:32:40.000Z",
+      "sha256": "cd3916aaf01a1ecf1e9a8beda93739ca6b8bf5be775d7f54b6b0729eb0b655bb"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/05_四川省图书馆/library_05.jpg",
+      "size": 62628,
+      "mtime": "2026-12-17T16:32:40.000Z",
+      "sha256": "3571de70bb52d7414a0fa1eb3654962f84def2e30ee1bd07fe6fdd857642a074"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/06_成都体育中心/sports_01.jpg",
+      "size": 70776,
+      "mtime": "2026-12-17T16:32:42.000Z",
+      "sha256": "88b2a83b6e63080eadb7408248e22bd58f6d5231e5a1d93409ccf4e63b26fd83"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/06_成都体育中心/sports_02.jpg",
+      "size": 95397,
+      "mtime": "2026-12-17T16:32:42.000Z",
+      "sha256": "788ab74d54714172ceb2ac89b0eedde85bca95a4419f213044e0969634571e82"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/06_成都体育中心/sports_03.jpg",
+      "size": 148314,
+      "mtime": "2026-12-17T16:32:42.000Z",
+      "sha256": "06cb1bb06186fa0eec827e2ee065b6149bf44136c06848e81a48311e62bbf933"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/06_成都体育中心/sports_04.jpg",
+      "size": 326636,
+      "mtime": "2026-12-17T16:32:42.000Z",
+      "sha256": "770715a9a706c3929d57101c3dabb896c748f9a89340f2d7cb7fbd5745f2a230"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_01.jpg",
+      "size": 383621,
+      "mtime": "2026-12-17T16:32:44.000Z",
+      "sha256": "25c17d6e54f96e4356635292ee5039917181511f32080f2f7d695956a76cb63f"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_02.jpg",
+      "size": 98430,
+      "mtime": "2026-12-17T16:32:44.000Z",
+      "sha256": "af48ce47149f347c354c2e29f04e2656368393c1279c74ac2b35f5e4c8f228e1"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_03.jpg",
+      "size": 195186,
+      "mtime": "2026-12-17T16:32:44.000Z",
+      "sha256": "8958910be0d8f790ee2ab7c2c4f7af917449e26c7c68064ecb4496580ff3fe1f"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_04.jpg",
+      "size": 73595,
+      "mtime": "2026-12-17T16:32:44.000Z",
+      "sha256": "6c13a7f7e063375e284e41ab6879998ad1e6483090d1339df6005cacb61797e3"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_05.jpg",
+      "size": 305883,
+      "mtime": "2026-12-17T16:32:44.000Z",
+      "sha256": "0e0af84c470ed775fcaae43de6f1dc27d634f8a9f242fd13f9dae196f32f9cf7"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_06.jpg",
+      "size": 197028,
+      "mtime": "2026-12-17T16:32:46.000Z",
+      "sha256": "1a05c2a35fd56eb19f93ad8377dd5649a2c7eee3cd701832629fdb7983151f55"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_07.jpg",
+      "size": 107469,
+      "mtime": "2026-12-17T16:32:46.000Z",
+      "sha256": "eec6612332ef7e104023c9511ae3b5da3c8ae39f3fe887480ff804f5c83dc44a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/07_太古里水景与大慈寺/taikoo_detail_08.jpg",
+      "size": 133270,
+      "mtime": "2026-12-17T16:32:46.000Z",
+      "sha256": "238d2270025c8c008cd27bd45226fc75b50ad44cc83799b552bf9677b9431a15"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/08_春熙路IFS与熊猫/ifs_01.jpg",
+      "size": 257763,
+      "mtime": "2026-12-17T16:32:46.000Z",
+      "sha256": "c8db902690fef1dbb493a36c7ba7463faad3fbad29b9ccbf0fea1415a390fa38"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/08_春熙路IFS与熊猫/ifs_02.jpg",
+      "size": 245384,
+      "mtime": "2026-12-17T16:32:46.000Z",
+      "sha256": "61f214e2baf2b13e11a203ec924e2a411db919e9f343f6b8cc4b91d28affa314"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/08_春熙路IFS与熊猫/ifs_03.jpg",
+      "size": 205619,
+      "mtime": "2026-12-17T16:32:46.000Z",
+      "sha256": "465d3402f8fa84e6efb8c14ecf830ff62e837f0fc7bfe6f217dc042885e80e69"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/08_春熙路IFS与熊猫/ifs_04.jpg",
+      "size": 153928,
+      "mtime": "2026-12-17T16:32:48.000Z",
+      "sha256": "4b2c71f7928804f752aba66f875659fced8f3fa060620e2aaaa2045d61c763ee"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/08_春熙路IFS与熊猫/ifs_05.jpg",
+      "size": 60647,
+      "mtime": "2026-12-17T16:32:48.000Z",
+      "sha256": "c864f3a7fd90f11a8ee94df3263fd42e7ab2189a32dc57152a3b537f261e5106"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/09_宽窄巷子院落与俯瞰/kuanzhai_detail_01.jpg",
+      "size": 84296,
+      "mtime": "2026-12-17T16:32:48.000Z",
+      "sha256": "df5119b73e745191b241f7fc031a8f6fb44be48826a75669fceb6c8a1ebae92b"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/09_宽窄巷子院落与俯瞰/kuanzhai_detail_02.jpg",
+      "size": 273447,
+      "mtime": "2026-12-17T16:32:50.000Z",
+      "sha256": "7bf558b584dd4512f9ae653410fc670eb47f0ae643baffde2894bc452805a7c6"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/09_宽窄巷子院落与俯瞰/kuanzhai_detail_03.jpg",
+      "size": 94045,
+      "mtime": "2026-12-17T16:32:50.000Z",
+      "sha256": "548dc01903b7e8b378ed4a2dd88036360cc032e6e3b3c3de6976a51a915a9c9f"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/09_宽窄巷子院落与俯瞰/kuanzhai_detail_04.jpg",
+      "size": 300111,
+      "mtime": "2026-12-17T16:32:50.000Z",
+      "sha256": "752eb3af8de77cd58e9e36d1a70962b4a613231dff21e693942a738e36fc2de8"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/09_宽窄巷子院落与俯瞰/kuanzhai_detail_05.jpg",
+      "size": 112065,
+      "mtime": "2026-12-17T16:32:50.000Z",
+      "sha256": "7c2b9dc637c4ed006a43b5e6e6efdb2f482b7892cda8d7f260861cab84a088e1"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/09_宽窄巷子院落与俯瞰/kuanzhai_detail_06.jpg",
+      "size": 549045,
+      "mtime": "2026-12-17T16:32:52.000Z",
+      "sha256": "caf1fa6fbf7a36efc58c968ae192c2a829915d5c9f5a9e903d4289788409f11c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/10_人民公园湖景与门楼/peoples_detail_01.jpg",
+      "size": 113962,
+      "mtime": "2026-12-17T16:32:52.000Z",
+      "sha256": "a4b9cb25cc3474c1402fe8ae967014e51e497ef259e6694d24f6058c76340946"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/10_人民公园湖景与门楼/peoples_detail_02.jpg",
+      "size": 394119,
+      "mtime": "2026-12-17T16:32:52.000Z",
+      "sha256": "95e63e2b299fd6077c9827708632cced4dab366e7e34028ba08d3a8562887788"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/10_人民公园湖景与门楼/peoples_detail_03.jpg",
+      "size": 2089160,
+      "mtime": "2026-12-17T16:32:52.000Z",
+      "sha256": "fade8c144400453d891292dc3045a4e8cd6c638d1d5e6e2cccd6bb8f353133ee"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/10_人民公园湖景与门楼/peoples_detail_04.jpg",
+      "size": 241020,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "f63b6b456484cd042f87752d44798d5d356c2ca2acf5102cffaa3f82bf8ca72f"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/10_人民公园湖景与门楼/peoples_detail_05.jpg",
+      "size": 108739,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "fc04ebce777d3b71bc322d948f62094483344d47041ae0dabb4cead0880dfb14"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/10_人民公园湖景与门楼/peoples_detail_06.jpg",
+      "size": 296122,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "2aac8a29349a0403c573ec1859869da7131489238516c17c635952da2a9279a9"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/11_街道设施与铺装/street_detail_01.jpg",
+      "size": 47789,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "9dac59fd5987ea784f6b94d5248e9c541051c02d83910ee5ae8ae61c7f883f84"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/11_街道设施与铺装/street_detail_02.jpg",
+      "size": 732461,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "39fc22e753a9fa1a8076e499462b77f2e6d557a978eb9a90eb94334836513609"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/11_街道设施与铺装/street_detail_03.jpg",
+      "size": 446325,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "aa6d7d119d6e68e2c8fbf748f6415dd576776bf0e97f403ae8e8f44601e97ba6"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/11_街道设施与铺装/street_detail_04.jpg",
+      "size": 121531,
+      "mtime": "2026-12-17T16:32:54.000Z",
+      "sha256": "dab96dbe6cc44bdf8eb5cf572e38f8d916322a8d78bfbcbb7a3683fb2803e8bd"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/11_街道设施与铺装/street_detail_05.jpg",
+      "size": 84228,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "0e9f1e76e75aa2c984146b75e4ca39418537b9ea1f56a9eed34be0ece56ee983"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/11_街道设施与铺装/street_detail_06.jpg",
+      "size": 45230,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "8981c7ee58197c5cc9905a2220136642776f4c44b7a617bfbfe3696d29a3dae1"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/12_地铁站与出入口/metro_01.jpg",
+      "size": 474113,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "22b24e81e8d1392bca68c9fee5e218effc91b0c287c85a4ff5a065a9e588b50a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/12_地铁站与出入口/metro_02.jpg",
+      "size": 170336,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "038b913e62eee5c0dff53e503d5058270edf837a4ddf48cd647b3ccc1cd9b53a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/12_地铁站与出入口/metro_03.jpg",
+      "size": 100586,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "de3141e14c30b076191038c5d3821be2f3686b1e15e4254072254fba07b1576c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/12_地铁站与出入口/metro_04.jpg",
+      "size": 72159,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "556b23fdc27bf56e27edb742f25aa61ba185ea9ad9f455194592e3c86c0e001c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/12_地铁站与出入口/metro_05.jpg",
+      "size": 82671,
+      "mtime": "2026-12-17T16:32:56.000Z",
+      "sha256": "a93e263b6a47524af80a8cc78f914077b405fe8de81f9e39d824119d6ee19ee6"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_01.jpg",
+      "size": 137115,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "ead891228b9b100bd0bfbe075865782af0e3bbc8641d75ea38884ad636265330"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_02.jpg",
+      "size": 137115,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "ead891228b9b100bd0bfbe075865782af0e3bbc8641d75ea38884ad636265330"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_03.jpg",
+      "size": 37840,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "e0bdb9f32270b3d11e817e640cac2ad849dbf360a4e78944e6120635fb0a8240"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_04.jpg",
+      "size": 41256,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "2449f530ee4e3e771e581504a2195d00aaad3fbf2d0fc05056f9d7bf3af47433"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_05.jpg",
+      "size": 161960,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "55d3e0ce41a14c311dc767cfd9712b310bf01db3aa68fdaf17ab7cdd3539cf3c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_06.jpg",
+      "size": 100911,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "485e68669c1c419403064edaee4decfec318f9641a0f79751d9d126e9b5b6b17"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_07.jpg",
+      "size": 40924,
+      "mtime": "2026-12-17T16:32:58.000Z",
+      "sha256": "caa3dcfd1979d83c50599b29622fb8f13e7be1affbee0528f11d57663b3644a5"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_08.jpg",
+      "size": 248459,
+      "mtime": "2026-12-17T16:33:00.000Z",
+      "sha256": "2624718e9f19e32252edb2296bfddb90a5692a62d3c1cfaaa3ecd8ea53ab7043"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/13_外卖骑手与电摩/rider_09.jpg",
+      "size": 109488,
+      "mtime": "2026-12-17T16:33:00.000Z",
+      "sha256": "d048948f2579b9d6da888560425e8be84daef1d3d7708daec70e3d43a492f78a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_01.jpg",
+      "size": 183411,
+      "mtime": "2026-12-17T16:33:00.000Z",
+      "sha256": "dd4bafeed968ace15edfd8301a03116b4dd143da44fc3d8625625fe5bdb1e153"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_02.jpg",
+      "size": 358090,
+      "mtime": "2026-12-17T16:33:00.000Z",
+      "sha256": "3a0c4dc206b66c6176923f38384cede0b14ee29f8ba640138149635995e7f8d5"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_03.jpg",
+      "size": 324779,
+      "mtime": "2026-12-17T16:33:00.000Z",
+      "sha256": "08312a62c1ae077e6b65a707a6b67ffbc2dbd580f29a5ec819a061f224d448b2"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_04.jpg",
+      "size": 387341,
+      "mtime": "2026-12-17T16:33:02.000Z",
+      "sha256": "e3da238005ac5782a210ac6f1b148345264f3f73b85531637a3017d99058e46d"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_05.jpg",
+      "size": 194172,
+      "mtime": "2026-12-17T16:33:02.000Z",
+      "sha256": "d1b19f3f24b6750935b0a814faead31254484cd7c79d632db7e9ea17f1271f1f"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_06.jpg",
+      "size": 355207,
+      "mtime": "2026-12-17T16:33:02.000Z",
+      "sha256": "b4c03c74824be261e54a2aa343d884470f44da647cf9ef9d8d764d55e13ede8c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_07.jpg",
+      "size": 223849,
+      "mtime": "2026-12-17T16:33:02.000Z",
+      "sha256": "60f4d0c940bb806ef70f757d86415319965590a3629d15c83afb00260e7fad83"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/14_街区半俯拍与屋顶/roof_08.jpg",
+      "size": 237186,
+      "mtime": "2026-12-17T16:33:04.000Z",
+      "sha256": "49cc969c41e29fe31c366d63a0e50fac924eeaa82da0bd71fdd4fa42f996669b"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_01.jpg",
+      "size": 178537,
+      "mtime": "2026-12-17T16:33:04.000Z",
+      "sha256": "e191e893c5facea6e670561849ad22df49469b630d1b91621a16ab89edaedb03"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_02.jpg",
+      "size": 79183,
+      "mtime": "2026-12-17T16:33:04.000Z",
+      "sha256": "98adcbf28a97c51d8de4c47036a771d24a2ac48a201ec5b3163c5ef7df100404"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_03.jpg",
+      "size": 355991,
+      "mtime": "2026-12-17T16:33:04.000Z",
+      "sha256": "0eac0fc44e0b9e1e4167cc62e81866f2453485311366c8f59dbac7c3acc0604b"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_04.jpg",
+      "size": 208400,
+      "mtime": "2026-12-17T16:33:04.000Z",
+      "sha256": "cc8febb29871e5d8ea29414f7b1f303145d2c95108115656951eaec6da8a3459"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_05.jpg",
+      "size": 229453,
+      "mtime": "2026-12-17T16:33:04.000Z",
+      "sha256": "8cb92549aaece25f2748cbe4eba08257c889d0c1b70b90aef974f3d14d4c1423"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_06.jpg",
+      "size": 40461,
+      "mtime": "2026-12-17T16:33:06.000Z",
+      "sha256": "010db8358158f1d70709ff461d2ed5652e1d9bedfdd262ba272f7c7ee26e4fc6"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_07.jpg",
+      "size": 130853,
+      "mtime": "2026-12-17T16:33:06.000Z",
+      "sha256": "e8d252d11dea80e8e84abba469dfdc711a6e4c1881670d668f08f0e01a6b69fe"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_08.jpg",
+      "size": 199409,
+      "mtime": "2026-12-17T16:33:06.000Z",
+      "sha256": "1ce27c2ce1e79218c1ebc8cfbedb6d7ad3cdd06f7cb0d457beac1827fb5d5be2"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/15_锦江沿线_安顺廊桥望江楼339/jinjiang_09.jpg",
+      "size": 350113,
+      "mtime": "2026-12-17T16:33:06.000Z",
+      "sha256": "d5794886e019046ed50562cba5c9c3301f383c8ebc5fb62c82a4558ad62faf59"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_01.jpg",
+      "size": 211860,
+      "mtime": "2026-12-17T16:33:06.000Z",
+      "sha256": "885b65d4a26a22cbc2de9b3f0270f5fdc45e5eaa71e237cb2fe3382dac0224de"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_02.jpg",
+      "size": 122322,
+      "mtime": "2026-12-17T16:33:08.000Z",
+      "sha256": "40a58d44e79fe38d6e853cf15a507a6bebff7e6feeb604fc649cdeda9e53d1a5"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_03.jpg",
+      "size": 126990,
+      "mtime": "2026-12-17T16:33:08.000Z",
+      "sha256": "95996fe2352e9e7b8a5ad211048e561a39be0e6b17eef769084a35869e097af1"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_04.jpg",
+      "size": 73412,
+      "mtime": "2026-12-17T16:33:08.000Z",
+      "sha256": "8fb3718742ff5538d650a25d249119b202c510e00a8155695549f02878b7adb5"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_05.jpg",
+      "size": 247804,
+      "mtime": "2026-12-17T16:33:08.000Z",
+      "sha256": "1f8a448baf8da28fb4e6acc923a73ab4e2139b3b413127a805db7e54078bbe11"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_06.jpg",
+      "size": 431196,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "9e68d1f13a7b3d335b32f5cf294edb76e4720bd77a61d936f729534d6bb6f6a9"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_07.jpg",
+      "size": 139478,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "7bb800fbafcfbe9c3e52c65e1d752bd0e0b21f847ff912d48eb49eda6094f7c7"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/16_古建人文_锦里文殊院青羊宫杜甫草堂/heritage_08.jpg",
+      "size": 630446,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "b1be0d8969dff1d01d2d533c51a5b79bd723662adc8c7d51ed7f711ec048a27d"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_01.jpg",
+      "size": 34550,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "a904a896a04b0f82f38e3d1313b9a57186c9ecfe097c7ab7a57ceada7aa25f57"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_02.jpg",
+      "size": 74314,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "2fd4518ef77a7a605ffd81350dde211eda74d0e4ecce35ca69d145e82eedef09"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_03.jpg",
+      "size": 39654,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "3feafb4a89f196e326e026d2085629be363ed9c2ac86831b60a7dc5070bafd9a"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_04.jpg",
+      "size": 30983,
+      "mtime": "2026-12-17T16:33:10.000Z",
+      "sha256": "1fc2c0bb07a43ab031dc3502701f76b468db164b1c3d998ba48ae52d53b0192d"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_05.jpg",
+      "size": 45899,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "b4557ec07a1ed080e5e728c2b73bb838dae98ef28715e14cb15308c542cf56f7"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_06.jpg",
+      "size": 19072,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "cb411778325df399161403e0998a0800fee416ed5eb9b10805b10fa097356a50"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_07.jpg",
+      "size": 22752,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "9baebb88e32b6d252bd559328ae1904ed2430b514d9edc5a0e250d616e12f9fc"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_08.jpg",
+      "size": 35547,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "336c265983b064a19f6ab33bdda59b3b3f9f1d512791f053075393c85d344a14"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/17_网上南宁全方位参考/nanning_09.jpg",
+      "size": 33321,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "5100ca3547c99e1e8ab857ef1d87ccddb36a8c2d9a1ab2cf51c233239b60e604"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/参考图清单.csv",
+      "size": 24791,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "e85f0f7f6575d9bdc5731185a217263bd25be94de2285739d204f57d8a9ab799"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/contact_sheet_01.jpg",
+      "size": 340176,
+      "mtime": "2026-12-17T16:33:22.000Z",
+      "sha256": "11be46cb72fdafd1435a8b3122e8d39f593f8eb248ac48793877cb565cf5c9d6"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/contact_sheet_02.jpg",
+      "size": 389626,
+      "mtime": "2026-12-17T16:33:22.000Z",
+      "sha256": "c429cfdbd50948db7a8279b514a38687c81caf825a57acf58f8bc8b28c1efa0c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/index.html",
+      "size": 49918,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "500e0fcd258ec51ba5cedb053018621e54aca0048aadedd69ce3fee11062ce5c"
+    },
+    {
+      "path": "references/private/moodboard/成都核心区3D建模参考街拍_全方位扩展版/README.txt",
+      "size": 1932,
+      "mtime": "2026-12-17T16:33:12.000Z",
+      "sha256": "06811f6d4bb71f61a70a0b893d486c7caa17a6cd4cb28d4b1f4d8d46bed2f358"
+    }
+  ]
+}

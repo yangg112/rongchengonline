@@ -7,6 +7,7 @@ import { createSliceCollision, SLICE_ORIGIN, SLICE_STOPS } from '../apps/client/
 const assets = new URL('../apps/client/public/assets/models/v8/', import.meta.url);
 const source = new URL('../data/processed/chengdu-core-v8/', import.meta.url);
 const slice = JSON.parse(readFileSync(new URL('slice.json', assets), 'utf8'));
+const contract = JSON.parse(readFileSync(new URL('asset-contract.json', assets), 'utf8'));
 
 test('the route models use the approved v8 source and remain scoped to four slices', () => {
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', source), 'utf8'));
@@ -17,6 +18,9 @@ test('the route models use the approved v8 source and remain scoped to four slic
   }
   assert.deepEqual(slice.zones.map((zone) => zone.id), ['tianfu', 'shudu', 'chunxi', 'taikoo']);
   assert.equal(slice.visualVersion, 3);
+  assert.deepEqual(contract.actors['rider.glb'].size, [0.46, 1.4, 0.471]);
+  assert.deepEqual(contract.actors['scooter.glb'].size, [0.507, 1, 1.8]);
+  assert.deepEqual(contract['taikoo-street.glb'].lod, ['LOD0', 'LOD1', 'LOD2']);
   assert.ok(slice.triangles.rider <= 2_000);
   assert.ok(slice.triangles.scooter <= 3_000);
   for (const name of [...slice.zones.map((zone) => zone.id), 'rider', 'scooter', 'tower339',

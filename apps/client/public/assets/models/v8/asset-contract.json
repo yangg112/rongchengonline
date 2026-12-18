@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "units": "meters",
+  "origin": "bottom-center",
+  "compression": "EXT_meshopt_compression",
+  "chunks": {
+    "taikoo": {
+      "base": "taikoo.glb",
+      "street": "taikoo-street.glb",
+      "lod": ["LOD0", "LOD1", "LOD2"],
+      "materialSlots": "reported at runtime",
+      "textureSlots": "reported at runtime"
+    },
+    "tianfu": { "base": "tianfu.glb", "lod": ["LOD0", "LOD1", "LOD2"] },
+    "shudu": { "base": "shudu.glb", "lod": ["LOD0", "LOD1", "LOD2"] },
+    "chunxi": { "base": "chunxi.glb", "lod": ["LOD0", "LOD1", "LOD2"] }
+  },
+  "actors": {
+    "rider.glb": { "size": [0.46, 1.4, 0.471], "triangles": 1414, "chunk": "shared" },
+    "scooter.glb": { "size": [0.507, 1.0, 1.8], "triangles": 1154, "chunk": "shared" }
+  },
+  "taikoo-street.glb": {
+    "size": [21.273, 11.813, 22.336],
+    "bytes": 504960,
+    "lod": ["LOD0", "LOD1", "LOD2"],
+    "chunk": "taikoo"
+  }
+}

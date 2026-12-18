@@ -1,0 +1,32 @@
+{
+  "sourceCommit": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+  "coreBounds": [
+    -190,
+    -210,
+    245,
+    245
+  ],
+  "buildings": 6876,
+  "buildingTiers": {
+    "low": 6153,
+    "mid": 721,
+    "landmark": 2
+  },
+  "roads": 549,
+  "parks": 92,
+  "materials": [
+    "park",
+    "water",
+    "road",
+    "plaza",
+    "low",
+    "mid",
+    "landmark"
+  ],
+  "glbBytes": 1515372,
+  "camera": {
+    "overview": "orthographic 470m",
+    "street": "perspective 52mm"
+  },
+  "next": "Replace L1 masses by L2 Taikoo, Chunxi and Tianfu modules after visual review."
+}
