@@ -19,6 +19,14 @@ PBF 中解析到 51 个带建筑标签的 relation，51 个均成功从 outer me
 
 本轮结论是该目标的 OSM 高度仍未知。近邻 43 条带标签 way 均不与目标占地重叠。瓦片中的渲染高度字段也没有被当作实测高度。立面照片目前没有证据能确认与该单体为同栋、同一侧，屋顶坡度、立面开间和楼层仍属于待估项。
 
+## 街景与本地参考核查
+
+扩展参考包中 8 张太古里/大慈寺照片和 8 张屋顶俯拍图完成了 EXIF 检查。16 张均无 GPS 标签，只有一张保留了相机类元数据，无法据此定位同一栋建筑。该包说明图像来自公开网页检索，并按建筑类型归类，不能据目录分类认定是同一对象的多角度组照。
+
+另查询 KartaView 公开照片接口 23 次，包含 21 组不同的粗略位置/zoomLevel 组合，覆盖 zoomLevel 9–18，均未返回太古里周边照片。使用 KartaView 文档列出的示例控制位置检查接口，返回 5 条记录。没有下载这些照片。Mapillary API token 当前未配置，因此未调用它。细节见 [`kartaview-coverage-check.json`](kartaview-coverage-check.json)。
+
+目前可用街拍只能支持太古里低层灰瓦、木格栅、玻璃和水景等类型特征，不能支持 26 号占地的单体立面精确复刻。
+
 机器结果见 [`taikoo-footprint-tags.json`](taikoo-footprint-tags.json)，生成脚本为 [`audit-taikoo-footprint-tags.py`](../../tools/maps/audit-taikoo-footprint-tags.py)。
 
 ## Blender CLI 复现检查

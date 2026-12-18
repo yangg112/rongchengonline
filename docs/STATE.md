@@ -6,6 +6,7 @@
 - 在隔离目录 `outputs/taikoo-l2/round-6-repro/` 使用 `scripts/blender/build-chengdu-slice.py --taikoo-only` 重跑。导出的 `taikoo.glb` 和 `taikoo-street.glb` 分别与正式资产 SHA-256 完全一致，因此本次复现没有带来视觉改进，也没有覆盖正式资产。Blender 正交图留在被忽略的本地 outputs 中。
 - 补全 26 栋目标占地与 BBBike 原始 PBF 建筑 way/relation 的 IoU 统计。20 游戏单位范围内共 106 条 way 候选（43 条带高度/层数标签），并解析出 51 个建筑 relation（均不在目标范围内）。way 中有正面积重叠的仅 2 条，IoU≥0.25 的仅 1 条，IoU≥0.5 的为 0 条；两条重叠候选均无高度/层数标签。附近有层数标注的建筑不能用于推断目标楼高度。无原始坐标写入结果，保留 © OpenStreetMap contributors · ODbL-1.0 署名。
 - 复核数据见 [`taikoo-footprint-tag-review.md`](map-check/taikoo-footprint-tag-review.md) 和机器可读 [`taikoo-footprint-tags.json`](map-check/taikoo-footprint-tags.json)。目标建筑高度及立面细节仍缺少可证明为同一栋、同一侧的多角度证据。本检查点不代表写实外观通过，也不扩展街区。
+- 对扩展 moodboard 的 16 张太古里/屋顶图检查 EXIF，GPS 标签为 0；KartaView 公开接口 23 次本地查询（21 组位置/zoom 组合）无结果，文档示例控制查询返回 5 条。没有下载图片。`MAPILLARY_ACCESS_TOKEN` 与 `MAPILLARY_CLIENT_TOKEN` 均未配置，因此尚未取得可定位到目标单体的立面组照。
 - Blender 5.2 渲染/导出警告来自已弃用的 `Material.use_nodes` 赋值。本轮已移除两处冗余赋值，复跑成功，GLB 哈希保持不变。
 - Node 24.24.0 下 116 项测试、工作区构建、资产检查和包体检查通过。资产索引 206 个文件，无禁用文件或超大文件；完整构建为 6,290,261 字节，低于 15 MB。由于正式 GLB 未变化，本轮没有重新测量 FPS 或 draw calls，沿用已记录的浏览器实测。
 - 审计检查点已提交在 `feat/map-reconstruction`，远端 `origin/feat/map-reconstruction` 仍停在 `a543f0f`。本轮两次 HTTPS 推送分别遇到连接重置与连接超时，未触及 main，未 force push。私有参考目录和 outputs 仍不进入 Git、`public/` 或构建。

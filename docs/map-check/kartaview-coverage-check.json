@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-18",
+  "source": "https://api.kartaview.org/2.0/photo/",
+  "requestMethod": "Public GET with documented lat, lng, zoomLevel, and join=sequence parameters",
+  "accessTokenRequired": false,
+  "targetArea": "Taikoo Li local sample points; exact coordinates intentionally omitted",
+  "targetAreaQueries": 23,
+  "uniquePointZoomCombinations": 21,
+  "targetAreaZoomLevels": [9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+  "targetAreaReturnedPhotos": 0,
+  "control": {
+    "description": "KartaView documentation example location",
+    "zoomLevel": 15,
+    "returnedPhotos": 5
+  },
+  "mediaDownloaded": false,
+  "imageLicenseReview": "Not reached because the target-area query returned no photos. Individual image rights require verification before any use.",
+  "limitation": "Thirteen point/zoom queries are a coarse sample and do not prove the absence of every KartaView image across the entire district."
+}

@@ -239,12 +239,13 @@
       "category": "street-imagery",
       "name": "KartaView",
       "sourceUrl": "https://kartaview.org/",
+      "apiUrl": "https://api.kartaview.org/2.0/photo/",
       "author": "Per-image contributor",
       "license": "Service and image rights need per-image verification before use or redistribution.",
       "intendedUse": "Optional street-level facade reference, not a runtime texture source.",
-      "downloadPath": "references/private/kartaview/ (not accessed)",
-      "status": "site-reachable-license-and-api-review-needed",
-      "access": "Landing page reachable without a key; API/data terms not verified."
+      "downloadPath": null,
+      "status": "public-api-tested-no-records-in-local-samples",
+      "access": "Public GET endpoint required no key. Twenty-three local queries, representing twenty-one unique point/zoom combinations across zoom levels 9–18, returned no photos. A documented control location returned five, confirming the endpoint responds. No images were downloaded. Individual image rights remain unverified."
     },
     {
       "id": "tencent-streetview",

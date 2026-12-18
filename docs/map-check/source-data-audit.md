@@ -31,7 +31,8 @@
 
 - Poly Haven API 和许可页可访问，材质文件下载成功，未使用凭据。
 - Overpass 备用端点返回 HTTP 200，但响应体是服务端数据库错误页。另一个 Overpass 端点返回 406 或 502。OpenStreetMap API 请求超时。BBBike 自定义提取任务已完成并取得 PBF，原始文件仍仅在本机保存。
-- KartaView 网站首页可访问。API、图像许可和图片再分发权没有核实，未下载街景。
+- KartaView 首页及公开照片 GET API 可访问，无需 token。对太古里周边做了 23 次查询，包含 21 组不同的粗略位置/zoomLevel 组合，范围为 9–18，均未返回照片；文档示例控制点返回 5 条，说明 API 本身正常。未下载图片，单图权利仍待核实。采样汇总见 [KartaView 覆盖检查](kartaview-coverage-check.json)。
+- Mapillary API 需要 `MAPILLARY_ACCESS_TOKEN`。当前本地未配置 token，本轮没有访问受限图像端点。
 - Mapillary API 探测超时。其余商业地图、成都 GIS、建筑高度数据及 AI 建模服务没有账号、密钥或已确认的可再分发许可，未请求或导入受限数据。
 - 所有用户提供的卫星图、GeoTIFF 和街拍留在本地私有目录或原始外置路径，没有复制到 Git 跟踪目录、`public/` 或构建包。
 
