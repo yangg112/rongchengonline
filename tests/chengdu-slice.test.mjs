@@ -17,7 +17,7 @@ test('the route models use the approved v8 source and remain scoped to four slic
     assert.equal(slice.sourceSha256[file], hash, file);
   }
   assert.deepEqual(slice.zones.map((zone) => zone.id), ['tianfu', 'shudu', 'chunxi', 'taikoo']);
-  assert.equal(slice.visualVersion, 3);
+  assert.equal(slice.visualVersion, 5);
   assert.deepEqual(contract.actors['rider.glb'].size, [0.46, 1.4, 0.471]);
   assert.deepEqual(contract.actors['scooter.glb'].size, [0.507, 1, 1.8]);
   assert.deepEqual(contract['taikoo-street.glb'].lod, ['LOD0', 'LOD1', 'LOD2']);
@@ -52,6 +52,14 @@ test('the route models use the approved v8 source and remain scoped to four slic
 test('the Taikoo sample stays on the v8 corridor and leaves its center clear', () => {
   const zone = slice.zones.find(({ id }) => id === 'taikoo');
   assert.equal(zone.street.file, 'taikoo-street.glb');
+  assert.deepEqual(zone.streetPrototype.footprintMeters, [4.07, 10.26]);
+  assert.equal(zone.streetPrototype.heightMeters, 10.8);
+  assert.equal(zone.streetPrototype.clearLaneMeters, 6.32);
+  assert.ok(zone.streetPrototype.referenceFeatures.length >= 8);
+  assert.ok(zone.street.signs.length > 0);
+  for (const sign of zone.street.signs) {
+    assert.ok(zone.signs.some((candidate) => JSON.stringify(candidate) === JSON.stringify(sign)));
+  }
   assert.ok(zone.roads.some(([first, last]) =>
     JSON.stringify([last, first]) === JSON.stringify(zone.street.centerline)));
   const collision = createSliceCollision(slice.zones);

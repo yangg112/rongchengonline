@@ -12,7 +12,7 @@ import { chengduCamera, createFollowCameraState, updateFollowCamera } from '../r
 import { clampRenderPixelRatio, createFramePacer } from '../renderer/performance.js';
 import { createPerformanceSampler } from '../renderer/performance-stats.js';
 import { createMovementSync } from '../simulation/movement-sync.js';
-import { createLocalDelivery } from '../simulation/local-delivery.js';
+import { createLocalDelivery, LOCAL_SAVE_KEY } from '../simulation/local-delivery.js';
 import { createPlayerState, updatePlayer } from '../simulation/player.js';
 import {
   moveWithinTianfu, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
@@ -23,10 +23,11 @@ import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
 
 const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
+const taikooReviewCamera = { ...chengduCamera, distance: 13.6, lookHeight: 4.6, lookAhead: 3.2 };
 const reviewPositions = {
   plaza: { x: 0, z: 4, facing: Math.PI },
   chunxi: { x: 144, z: 51, facing: -3 },
-  taikoo: { x: 177.24, z: 36.19, facing: -.4711 },
+  taikoo: { x: 176, z: 39, facing: .45 },
 };
 
 function deliveryErrorText(code: string): string {
@@ -55,18 +56,30 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   const query = new URLSearchParams(location.search);
   const classic = query.get('map') === 'classic';
   const requestedReview = query.get('review');
-  const reviewPosition = requestedReview && Object.hasOwn(reviewPositions, requestedReview)
+  const reviewPositionBase = requestedReview && Object.hasOwn(reviewPositions, requestedReview)
     ? reviewPositions[requestedReview as keyof typeof reviewPositions] : undefined;
+  const facingQuery = requestedReview === 'taikoo' ? query.get('facing')?.trim() : undefined;
+  const requestedReviewFacing = facingQuery ? Number(facingQuery) : Number.NaN;
+  const reviewPosition = reviewPositionBase ? {
+    ...reviewPositionBase,
+    ...(Number.isFinite(requestedReviewFacing) ? { facing: requestedReviewFacing } : {}),
+  } : undefined;
   let sliceData: SliceData | undefined;
   let slice: SliceScene | undefined;
   if (!endpoint && !classic) {
     const { createSliceScene, loadSliceData } = await import('../renderer/chengdu-slice-scene.js');
     sliceData = await loadSliceData();
+    if (requestedReview === 'taikoo') {
+      for (const zone of sliceData.zones) {
+        zone.previewOnly = true;
+        if (zone.id === 'taikoo') zone.signs = zone.street?.signs ?? [];
+      }
+    }
     slice = await createSliceScene(sliceData, mobile, (error) => showAssetFailure(container, error), query.get('light') === 'dusk');
     container.dataset.cityLayout = 'chengdu-v8';
   }
   const sliceCollision = sliceData && createSliceCollision(sliceData.zones);
-  const cameraProfile = sliceCollision ? {
+  const cameraProfile = requestedReview === 'taikoo' ? taikooReviewCamera : sliceCollision ? {
     ...chengduCamera, clearance: sliceCollision.cameraClearance,
   } : tianfuCamera;
   const groundHeight = slice ? () => .061 : tianfuGroundHeight;
@@ -92,8 +105,13 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     player.facing = reviewPosition.facing;
   }
   let browserStorage: Storage | undefined;
-  if (!endpoint && !reviewPosition) {
-    try { browserStorage = window.localStorage; } catch { /* Play in memory when storage is blocked. */ }
+  if (!endpoint) {
+    try {
+      // Fixed-camera reviews use an isolated tab-session save so they never
+      // overwrite the player's persistent local save while still exercising persistence.
+      browserStorage = reviewPosition ? window.sessionStorage : window.localStorage;
+      if (reviewPosition) browserStorage.removeItem(LOCAL_SAVE_KEY);
+    } catch { /* Play in memory when browser storage is blocked. */ }
   }
   const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, soloLayout, sliceCollision?.canStand) : undefined;
   if (slice) {

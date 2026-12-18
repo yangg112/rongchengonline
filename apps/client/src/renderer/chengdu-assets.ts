@@ -63,6 +63,15 @@ export function createAssetLoader() {
           });
         }
       });
+      if (file === 'taikoo-street.glb') {
+        const boundsValid = size[0]! >= 18 && size[0]! <= 24
+          && size[1]! >= 9 && size[1]! <= 13
+          && size[2]! >= 18 && size[2]! <= 25;
+        if (!boundsValid || meshCount < 25 || materialSlots.size < 16 || textureSlots.size < 10
+          || JSON.stringify([...lodLevels].sort()) !== JSON.stringify(['LOD0', 'LOD1', 'LOD2'])) {
+          throw new Error(`Taikoo L2 GLB audit failed. Size ${size.join(' × ')}, ${meshCount} meshes, ${materialSlots} materials, ${textureSlots} textures, LODs ${[...lodLevels].join(',')}`);
+        }
+      }
       scene.position.set(...position);
       const report = {
         url, size, minimum: bounds.min.toArray(), maximum: bounds.max.toArray(), position,
@@ -70,9 +79,13 @@ export function createAssetLoader() {
         lodLevels: [...lodLevels].sort(), lodNames: [...lodNames].sort(),
       };
       console.info('[蓉城Online GLB]', report);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('chengdu-glb-audited', { detail: report }));
+      }
       return { scene, report };
     } catch (cause) {
-      throw new Error(`无法加载或校验模型 ${url}`, { cause });
+      const detail = cause instanceof Error ? `：${cause.message}` : '';
+      throw new Error(`无法加载或校验模型 ${url}${detail}`, { cause });
     }
   };
 }

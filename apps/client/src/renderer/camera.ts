@@ -8,7 +8,7 @@ const FOLLOW_RESPONSE = 18;
 const CAMERA_TURN_RESPONSE = 8;
 const FULL_TURN = Math.PI * 2;
 
-export const chengduCamera = { distance: 11.2, height: 5, lookHeight: 1.65, lookAhead: 2.5, fov: 49 };
+export const chengduCamera = { distance: 12, height: 5.4, lookHeight: 1.65, lookAhead: 3.2, fov: 49 };
 
 interface FollowCameraProfile {
   distance: number;

@@ -2,16 +2,18 @@ import type { CityMovementInput } from '@rongcheng/shared';
 
 type Point = readonly [number, number];
 type Rectangle = readonly [number, number, number, number];
+type SliceSign = [x: number, z: number, y: number, yaw: number, width: number, label: number, height?: number];
 export type SlicePolygon = { outline: Point[]; holes: Point[][] };
 export type SliceZone = {
   id: string;
+  previewOnly?: boolean;
   bounds: Rectangle;
   origin: Point;
   buildings: SlicePolygon[];
   water: SlicePolygon[];
   roads: Point[][];
-  signs: [x: number, z: number, y: number, yaw: number, width: number, label: number, height?: number][];
-  street?: { file: string; origin: Point; bounds: Rectangle; centerline: Point[] };
+  signs: SliceSign[];
+  street?: { file: string; origin: Point; bounds: Rectangle; centerline: Point[]; signs: SliceSign[] };
 };
 export type SliceData = {
   attribution: string;

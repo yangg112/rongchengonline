@@ -1,4 +1,4 @@
-"""One meter-scale Taikoo alley commissioned for the V3 street review."""
+"""Photo-referenced single-building Taikoo Li module and narrow-lane context."""
 import math
 
 import bpy
@@ -7,7 +7,7 @@ from shapely.affinity import affine_transform
 from shapely.geometry import box
 from shapely.ops import unary_union
 
-from chengdu_visual_modules import Bay, tile_roof
+from chengdu_visual_modules import Bay
 
 START = (172.25, 45.99)
 END = (178.77, 33.19)
@@ -16,18 +16,23 @@ FORWARD = tuple((end-start)/LENGTH for start, end in zip(START, END))
 RIGHT = (-FORWARD[1], FORWARD[0])
 ORIGIN = (176, 39)
 
-# Each repeatable kit bay has its own setback and a passage between the rows.
+# One standard shop-house module, sized from the frontal and oblique Taikoo
+# references. The glass volume is attached behind this bay in emit(), not repeated.
 BAYS = (
-    (-7.15, -.8, -3.15, 4.85, "tile", 9.7, 10),
-    (-7.30, 5.12, -3.06, 10.02, "tile", 10.1, 13),
-    (-7.45, 10.33, -3.50, 14.15, "gallery", 10.8, 15),
-    (3.42, -.1, 7.15, 4.75, "gallery", 9.5, 14),
-    (3.16, 5.28, 7.45, 10.40, "gallery", 11.6, 15),
-    (3.64, 10.78, 7.56, 14.22, "tile", 9.3, 13),
+    (3.28, 1.1, 7.35, 8.5, "tile", 10.8, 5),
 )
+PROTOTYPE = {
+    "name": "Taikoo Li reference shop-house with attached glazed connector",
+    "footprintMeters": [4.07, 10.26],
+    "heightMeters": 10.8,
+    "clearLaneMeters": 6.32,
+    "referenceFeatures": ["double-pitched grey tile roof", "ridge and deep eaves", "warm-grey plaster and brick plinth",
+        "dark timber grille", "grey-blue glazing", "continuous shopfront", "warm display windows", "small restrained street furniture"],
+}
 LABELS = ["山岚冰粉", "竹影咖啡", "拾光艺廊"]
 TEXT = {
-    10: "Gaiwan Tea", 13: "Shanlan Desserts", 14: "Bamboo Coffee", 15: "Shiguang Gallery",
+    5: "Chunxi Kitchen", 6: "South Lane Pickup", 10: "Gaiwan Tea",
+    13: "Shanlan Desserts", 14: "Bamboo Coffee", 15: "Shiguang Gallery",
 }
 
 def world(u, v):
@@ -43,22 +48,22 @@ PAVING = plan(-7.75, -1.5, 7.8, 14.85).union(plan(-4.5, 14.75, 4.5, 17.3))
 REPLACEMENT = unary_union(FOOTPRINTS + [plan(-3.2, -.9, 3.2, 14.35), plan(-5.65, 13.85, 5.65, 22.9)])
 
 FINISHES = {
-    "shi-stone": ("aba699", .84, "pavers"),
-    "shi-rim": ("c3b7a6", .81, "grain"),
-    "shi-tile": ("515c65", .78, "roof"),
-    "shi-plaster": ("ded5c7", .87, "grain"),
-    "shi-brick": ("777774", .84, "brick"),
-    "shi-wood": ("765444", .61, "wood"),
-    "shi-dark": ("353c42", .4, None),
-    "shi-glass": ("88a8a9", .2, None),
-    "shi-glass-back": ("4c6873", .33, None),
-    "shi-reflection": ("d4e5e8", .27, None),
-    "shi-copper": ("c1976c", .5, None),
-    "shi-warm": ("e1ab71", .5, None),
-    "shi-green": ("65784c", .92, "grain"),
-    "shi-gold": ("b1a260", .88, "grain"),
-    "shi-soil": ("534a3b", .96, "grain"),
-    "shi-shadow": ("878175", 1, "pavers"),
+    "shi-stone": ("8b8982", .91, "pavers"),
+    "shi-rim": ("aaa59a", .81, "grain"),
+    "shi-tile": ("51575a", .88, "roof"),
+    "shi-ridge": ("727779", .80, "roof"),
+    "shi-plaster": ("c2bdb1", .90, "grain"),
+    "shi-brick": ("777771", .91, "brick"),
+    "shi-wood": ("4b443e", .76, "wood"),
+    "shi-dark": ("292e31", .4, None),
+    "shi-glass": ("87918f", .34, None),
+    "shi-glass-back": ("667174", .38, "glass"),
+    "shi-copper": ("7e7061", .5, None),
+    "shi-warm": ("9c8263", .71, "interior"),
+    "shi-green": ("5e6357", .92, "grain"),
+    "shi-gold": ("96896b", .88, "grain"),
+    "shi-soil": ("514c43", .96, "grain"),
+    "shi-shadow": ("77746c", 1, "pavers"),
     "visitor-linen": ("bc9e79", .95, None),
     "visitor-indigo": ("546579", .93, None),
     "visitor-sage": ("75877b", .95, None),
@@ -67,8 +72,8 @@ FINISHES = {
 }
 
 
-def surface_texture(name, pattern, seed):
-    """Generate tileable color variation at one repeat per meter."""
+def surface_texture(name, pattern, shade, seed):
+    """Bake a repeatable surface pattern into an sRGB image for the GLB."""
     size = 128
     yy, xx = np.indices((size,size))
     random = np.random.default_rng(seed)
@@ -79,14 +84,21 @@ def surface_texture(name, pattern, seed):
         length = 32 if pattern == "brick" else 128
         seam = (yy % course < 2) | ((xx + (yy//course % 2)*(length//2)) % length < 2)
         grain += (((xx + yy//course * 11) // (length//2)) % 3 - 1) * .024
-        grain[seam] *= .68
+        grain[seam] *= .76
     if pattern == "wood":
         grain += .046*np.sin((xx+2*np.sin(yy*np.pi/64))*np.pi/8)
     if pattern == "roof":
-        grain += .05*np.cos(xx*np.pi/8) - .12*(yy % 32 == 0)
+        grain += .066*np.cos(xx*np.pi/8) - .12*(yy % 32 == 0)
+    if pattern == "glass":
+        # UVs for the whole window run from sill to head rather than repeating per meter.
+        grain = .55 + .39*(yy/(size-1)) + .13*np.exp(-((yy-91+.18*xx)/17)**2)
+        grain += .04*np.cos(xx*np.pi/size)
+    if pattern == "interior":
+        grain = .59 + .38*np.exp(-((yy-109)/41)**2) + .04*np.cos(xx*np.pi/28)
     image = bpy.data.images.new(name, width=size, height=size, alpha=False)
     pixels = np.ones((size,size,4), dtype=np.float32)
-    pixels[:,:,:3] = np.clip(grain[:,:,None], .25, 1)
+    tint = np.array([int(shade[i:i+2],16)/255 for i in (0,2,4)])
+    pixels[:,:,:3] = np.clip(grain[:,:,None] * tint, .04, 1)
     image.pixels.foreach_set(pixels.ravel())
     image.pack()
     # Use the same packed image for all batches with this finish.
@@ -106,23 +118,15 @@ def materials(color):
         bsdf.inputs["Roughness"].default_value = roughness
         if pattern:
             node = nodes.new("ShaderNodeTexImage")
-            # Tints are baked into the packed image so glTF can export the texture directly.
-            node.image = surface_texture(name, pattern, index)
-            values = np.empty(128*128*4, dtype=np.float32)
-            node.image.pixels.foreach_get(values)
-            values = values.reshape(-1,4)
-            values[:,:3] *= np.array([int(shade[i:i+2],16)/255 for i in (0,2,4)])
-            node.image.pixels.foreach_set(values.ravel())
-            node.image.pack()
+            node.image = surface_texture(name, pattern, shade, index)
             links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
-        if name in ("shi-glass", "shi-reflection"):
-            bsdf.inputs["Alpha"].default_value = .35 if name == "shi-glass" else .20
-            bsdf.inputs["Metallic"].default_value = .13
-            bsdf.inputs["Coat Weight"].default_value = .45
+        if name == "shi-glass":
+            bsdf.inputs["Alpha"].default_value = .28
+            bsdf.inputs["Metallic"].default_value = .04
             mat.surface_render_method = "BLENDED"
         if name == "shi-warm":
-            bsdf.inputs["Emission Color"].default_value = color("df934e")
-            bsdf.inputs["Emission Strength"].default_value = .38
+            links.new(node.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = .20
         out[name] = mat
     return out
 
@@ -135,6 +139,11 @@ def uv_project(root):
         uv = mesh.uv_layers.new(name="UVMap")
         for face in mesh.polygons:
             normal = face.normal
+            if obj.data.materials[0].name in ("shi-glass-back", "shi-warm"):
+                # Each pane is one quad facing the street, with a single gradated image.
+                for index, uv_coord in zip(face.loop_indices, ((0,0),(1,0),(1,1),(0,1))):
+                    uv.uv[index].vector = uv_coord
+                continue
             for index in face.loop_indices:
                 x, y, h = mesh.vertices[mesh.loops[index].vertex_index].co
                 z = -y
@@ -154,40 +163,48 @@ def warm_shop(bay, material, label, signage):
     for index in range(3):
         step = width/3
         at = (index+.5)*step
-        bay.beam(at, step*.87, .41, 2.56, -.038, .043, material)
-        bay.panel(at, step*.73, .51, 2.46, "shi-warm", .055)
-        bay.panel(at, step*.73, .51, 2.46, "shi-glass", .09)
-        bay.beam(at, step*.77, 1.17, 1.235, .03, .126, "shi-dark")
-        bay.beam(at, step*.65, 2.26, 2.29, .062, .12, "shi-copper")
-        bay.panel(at-step*.13, step*.14, .54, 1.06, "shi-rim", .082)
-        bay.panel(at+step*.15, step*.17, .55, .95, "shi-wood", .084)
-        bay.beam(at, .04, .50, 2.49, .06, .123, material)
-    bay.beam(width/2, width*.98, 2.78, 2.93, -.095, .58, material)
-    bay.beam(width/2, width*.86, 2.75, 2.776, .38, .48, "shi-warm")
-    bay.beam(width/2, width*.7, 2.97, 3.45, -.025, .085, "shi-dark")
-    bay.sign(signage, label, width/2, 3.206, min(2.7,width*.67), .097, .45)
+        low = .18 if index == 1 else .51
+        bay.panel(at, step*.86, low, 2.48, "shi-warm", .026)
+        bay.panel(at, step*.86, low, 2.48, "shi-glass", .152)
+        for x in (at-step*.45, at+step*.45):
+            bay.beam(x, .078, .18, 2.61, .008, .19, material)
+        bay.beam(at, step*.91, 2.50, 2.61, .018, .19, material)
+        bay.beam(at, step*.88, 1.93, 1.97, .076, .178, "shi-dark")
+        if index != 1:
+            bay.beam(at, step*.82, 1.03, 1.10, .038, .132, "shi-wood")
+            for offset, height, finish in ((-.27,.35,"shi-rim"),(-.03,.21,"shi-green"),(.19,.27,"shi-copper")):
+                bay.beam(at+step*offset, step*.13, 1.10, 1.10+height, .072, .123, finish)
+        else:
+            bay.beam(at, .052, .18, 2.50, .076, .18, material)
+            bay.beam(at-.083, .034, .98, 1.19, .15, .187, "shi-copper")
+    reach = .39 if material == "shi-dark" else .52
+    bay.beam(width/2, width*.98, 2.78, 2.93, -.095, reach, material)
+    bay.beam(width/2, width*.74, 2.75, 2.775, reach-.11, reach-.05, "shi-warm")
+    bay.beam(width/2, width*.65, 3.03, 3.44, -.025, .116, "shi-dark")
+    bay.sign(signage, label, width/2, 3.235, min(2.8,width*.63), .127, .39)
 
 
 def upstairs(bay, floors, style):
     width = bay.length
     for height in floors:
-        bay.beam(width/2, width*.99, height-.175, height+.035, -.085, .32, "shi-rim")
-        bay.panel(width/2, width*.92, height+.42, height+2.22,
-                  "shi-dark" if style == "tile" else "shi-glass-back", .018)
-        bay.panel(width/2, width*.90, height+.44, height+2.17, "shi-glass", .107)
-        columns = max(4, round(width / (.31 if style == "tile" else .96)))
+        bay.beam(width/2, width*.99, height-.091, height+.054, -.085, .17, "shi-rim")
+        ratio = .75 if style == "tile" else .96
+        low = height+(.38 if style == "tile" else .08)
+        high = height+(2.10 if style == "tile" else 2.91)
+        columns = max(4, round(width / (.34 if style == "tile" else .91)))
+        step = width*ratio/columns
+        for index in range(columns):
+            at = width*(1-ratio)/2+(index+.5)*step
+            bay.panel(at, step-.018, low, high, "shi-glass-back", .025)
         for index in range(columns+1):
-            at = width*(.05+.90*index/columns)
-            bay.beam(at, .07 if style == "tile" else .047, height+.36, height+2.25, .048, .145,
+            at = width*(1-ratio)/2+index*step
+            bay.beam(at, .058 if style == "tile" else .046, low-.04, high+.04, .045, .142,
                      "shi-wood" if style == "tile" else "shi-dark")
-        if style == "gallery":
-            for index in range(columns):
-                offset = width*(.075+.90*(index+.10)/columns)
-                bay.panel(offset, width*.38/columns, height+1.35, height+2.17, "shi-reflection", .115)
-        bay.beam(width/2, width*.96, height+1.28, height+1.33, .042, .145, "shi-dark")
+        for y in (low, high, low+(high-low)*.79):
+            bay.beam(width/2, width*ratio+.03, y-.022, y+.022, .04, .152,
+                     "shi-wood" if style == "tile" else "shi-dark")
         if style == "tile":
-            bay.panel(width/2, width*.94, height+.08, height+.85, "shi-glass", .44)
-            bay.beam(width/2, width*.96, height+.85, height+.90, .37, .483, "shi-wood")
+            bay.beam(width/2, width*.88, low-.06, low+.025, .02, .295, "shi-brick")
 
 
 def clay_eave(bay, vertex):
@@ -212,16 +229,40 @@ def clay_eave(bay, vertex):
         bay.beam(at, .095, outer-.20, outer-.08, .24, reach-.05, "shi-wood")
 
 
-def roof(batch, outline, wall_height, vertex):
-    # Use the common curved clay-roof profile, then remap it to the V3 tile material.
-    roof_batch = type(batch)()
-    tile_roof(roof_batch, outline, wall_height, vertex)
-    names = {"roof": "shi-tile", "tile-light": "shi-tile", "wood": "shi-wood", "charcoal": "shi-dark"}
-    for material, (points, faces) in roof_batch.data.items():
-        vertices, destination = batch.data[names.get(material, "shi-tile")]
-        base_index = len(vertices)
-        vertices.extend(points)
-        destination.extend(tuple(index+base_index for index in polygon) for polygon in faces)
+def roof(batch, dims, eaves, vertex, *, detailed=True, across=False):
+    left, front, right, back = dims[:4]
+    length, span = (back-front, right-left) if across else (right-left, back-front)
+    pitch = dims[5] - eaves
+    def point(a, b, offset=0):
+        x, z = (left+(span+.47)*b-.235, back-(length+.30)*a+.15) if across else (
+            left+(length+.30)*a-.15, front+(span+.47)*b-.235)
+        height = pitch*(min(b, 1-b)*2)**1.28
+        lifted_eave = .15*(abs(a-.5)*2)**4*(1-.38*abs(b-.5)*2)
+        return vertex(*world(x, z), eaves+height+lifted_eave+offset)
+    bands = (0,.17,.50,.83,1)
+    for a,b in zip(bands,bands[1:]):
+        batch.face("shi-tile",[point(0,a),point(1,a),point(1,b),point(0,b)])
+        if detailed:
+            repeats = round((length+.30)/.18)
+            for index in range(repeats):
+                u = (index+.5)/repeats
+                rib = .026/(length+.30)
+                batch.face("shi-ridge",[point(u-rib,a,.014),point(u,a,.046),
+                    point(u,b,.046),point(u-rib,b,.014)])
+                batch.face("shi-tile",[point(u,a,.046),point(u+rib,a,.014),
+                    point(u+rib,b,.014),point(u,b,.046)])
+    batch.face("shi-dark",[point(0,.49,.072),point(1,.49,.072),
+        point(1,.51,.072),point(0,.51,.072)])
+    for b in (0,1):
+        top = [point(0,b),point(1,b)]
+        down = [point(1,b,-.145),point(0,b,-.145)]
+        batch.face("shi-wood", [*top,*down] if b == 0 else [*down,*top])
+    for u in (0,1):
+        gable = [point(u,b,-.018) for b in bands]
+        batch.face("shi-wood", gable if u == 0 else gable[::-1])
+        for a,b in zip(bands,bands[1:]):
+            edge = [point(u,a),point(u,b),point(u,b,-.105),point(u,a,-.105)]
+            batch.face("shi-ridge", edge if u == 0 else edge[::-1])
 
 
 def visitor(batch, oval_mesh, u, v, height, jacket, skin, carrying=False):
@@ -242,27 +283,30 @@ def visitor(batch, oval_mesh, u, v, height, jacket, skin, carrying=False):
 
 
 def emit(Batch, parent_object, color, vertex, oval_mesh, write_glb, destination):
-    root = parent_object("Taikoo V3")
+    root = parent_object("Taikoo L2")
     detail, medium, distant, ground = (Batch() for _ in range(4))
     signs = []
     ground.polygon(PAVING, .079, "shi-stone")
     for left, right in ((-3.04,-2.97),(2.97,3.04)):
-        ground.polygon(plan(left,-1.43,right,14.78), .082, "shi-dark")
+        ground.polygon(plan(left,-1.43,right,14.78), .082, "shi-brick")
     paved_edge = plan(-3.4, -.95, 3.4, 14.25).difference(plan(-3.16, -.93, 3.16, 14.23))
     ground.polygon(paved_edge, .083, "shi-rim")
-    for dimensions, outline in zip(BAYS, FOOTPRINTS):
+    for index, (dimensions, outline) in enumerate(zip(BAYS, FOOTPRINTS)):
         left, front, right, back, style, top, label = dimensions
         if style == "tile":
-            wall_height = top-1.58
-            detail.extrude(outline, .08, wall_height, "shi-plaster", "shi-tile")
-            detail.extrude(outline.buffer(.028), .081, .46, "shi-brick", "shi-rim")
-            roof(detail, outline, wall_height, vertex)
-            roof(medium, outline.simplify(.1), wall_height, vertex)
+            wall_height = top-2.03
+            detail.extrude(outline, .08, 3.46, "shi-brick", "shi-rim")
+            detail.extrude(outline, 3.46, wall_height, "shi-plaster", "shi-tile")
+            detail.extrude(outline.buffer(.064, join_style="mitre"), wall_height-.21, wall_height-.06, "shi-wood", "shi-tile")
+            roof(detail, dimensions, wall_height, vertex, across=index in (1,5))
+            roof(medium, dimensions, wall_height, vertex, detailed=False, across=index in (1,5))
+            roof(distant, dimensions, wall_height, vertex, detailed=False, across=index in (1,5))
         else:
             wall_height = top-.24
-            detail.extrude(outline, .08, wall_height, "shi-plaster", "shi-rim")
-            detail.extrude(outline.buffer(.16), wall_height-.04, top, "shi-dark", "shi-rim")
-            detail.extrude(outline.buffer(-.39), top-.18, top+.29, "shi-rim", "shi-green")
+            detail.extrude(outline, .08, 3.75, "shi-brick", "shi-rim")
+            detail.extrude(outline.buffer(-.24), 3.75, wall_height, "shi-brick", "shi-rim")
+            detail.extrude(outline.buffer(.09, join_style="mitre"), wall_height-.12, top, "shi-dark", "shi-rim")
+            detail.extrude(outline.buffer(-.42), top-.18, top+.29, "shi-rim", "shi-green")
         medium.extrude(outline, .08, wall_height, "shi-plaster", "shi-rim")
         distant.extrude(outline, .08, wall_height, "shi-plaster", "shi-tile" if style == "tile" else "shi-rim")
         frontage = (world(right, front), world(right, back)) if right < 0 else (world(left,back), world(left,front))
@@ -271,22 +315,42 @@ def emit(Batch, parent_object, color, vertex, oval_mesh, write_glb, destination)
         if (bay.nx*RIGHT[0]+bay.nz*RIGHT[1]) * (-1 if right < 0 else 1) > 0:
             bay = Bay(detail, *reversed(frontage))
         warm_shop(bay, "shi-wood" if style == "tile" else "shi-dark", label, signs)
-        upstairs(bay, (3.84, 6.4) if style == "gallery" else (4.36,), style)
+        upstairs(bay, (3.77, 7.02) if style == "gallery" else (4.56,), style)
         side = Bay(detail, world(right,back), world(left,back))
+        entry = Bay(detail, world(left,front), world(right,front))
         if style == "tile":
-            clay_eave(bay, vertex)
-            clay_eave(side, vertex)
-            upstairs(side, (4.36,), style)
+            if index in (1,5):
+                clay_eave(bay, vertex)
+            for face in (side, entry):
+                upstairs(face, (4.56,), style)
+                clay_eave(face, vertex)
+                face.beam(face.length/2, face.length*.85, .55, 2.34, .018, .14, "shi-wood")
+                face.panel(face.length/2, face.length*.77, .64, 2.25, "shi-glass-back", .155)
         else:
-            upstairs(side, (3.84, 6.40), style)
+            for face in (side, entry):
+                upstairs(face, (3.77, 7.02), style)
+                face.beam(face.length/2, face.length*.85, .55, 2.34, .018, .14, "shi-dark")
+                face.panel(face.length/2, face.length*.77, .64, 2.25, "shi-glass-back", .155)
         apron = outline.buffer(.26, quad_segs=2).difference(outline)
         ground.polygon(apron.intersection(PAVING), .085, "shi-shadow")
+    # The glazed volume is attached to the rear of the single traced shop-house.
+    connector = plan(3.88, 8.46, 7.20, 11.36)
+    detail.extrude(connector, .08, 3.18, "shi-brick", "shi-stone")
+    detail.extrude(connector.buffer(.055, join_style="mitre"), 3.18, 6.92, "shi-dark", "shi-glass-back")
+    detail.extrude(connector.buffer(.10, join_style="mitre"), 6.92, 7.08, "shi-rim", "shi-ridge")
+    connector_front = Bay(detail, world(3.88, 11.36), world(3.88, 8.46))
+    upstairs(connector_front, (3.75, 5.77), "gallery")
+    for facade in (Bay(detail, world(7.20, 8.46), world(7.20, 11.36)),
+                   Bay(detail, world(3.88, 8.46), world(7.20, 8.46))):
+        upstairs(facade, (3.75, 5.77), "gallery")
     for u, v, color_key in ((-3.06,4.99,"shi-gold"), (3.26,10.6,"shi-green"), (-3.25,12.9,"shi-green")):
         detail.extrude(plan(u-.57,v-.44,u+.57,v+.44), .085, .46, "shi-rim", "shi-soil")
         x, z = world(u, v)
         detail.block(x,z,.46,.14,.13,1.75,"shi-wood")
-        for dx,dz,rise,scale in ((-.21,-.19,0,1),(.22,.14,.28,.86),(.09,-.27,.35,.75),(-.22,.29,.43,.66)):
-            oval_mesh(detail,x+dx,z+dz,2.27+rise,.52*scale,.42*scale,.69*scale,color_key,9,5)
+        for idx,(dx,dz,rise,scale) in enumerate(((-.35,-.19,0,.9),(.38,.14,.28,.82),(.09,-.39,.45,.71),
+            (-.28,.36,.43,.66),(.15,.02,.74,.67),(.33,-.34,.70,.52),(-.18,.23,.98,.58))):
+            oval_mesh(detail,x+dx,z+dz,1.34+rise*.6,.34*scale,.31*scale,.38*scale,
+                      "shi-gold" if idx in (3,5) and color_key == "shi-gold" else "shi-green",9,5)
     for u,v,scheme in ((-2.49,2.86,"tea"),(2.54,7.53,"coffee")):
         x,z = world(u,v)
         detail.block(x,z,.09,.09,.09,.67,"shi-dark")
@@ -302,17 +366,11 @@ def emit(Batch, parent_object, color, vertex, oval_mesh, write_glb, destination)
                     detail.block(*dot,.093,.038,.039,.35,"shi-dark")
         if scheme == "coffee":
             detail.block(x,z,.77,.045,.045,1.29,"shi-dark")
-            oval_mesh(detail,x,z,2.13,.76,.76,.19,"shi-plaster",10,4)
+            oval_mesh(detail,x,z,2.06,.58,.58,.11,"shi-rim",10,4)
     for u,v in ((-2.83,7.2),(2.85,.85)):
         detail.extrude(plan(u-.05,v-.05,u+.05,v+.05), .08, 5.32, "shi-dark","shi-dark")
         detail.extrude(plan(u-.23,v-.12,u+.23,v+.12),5.21,5.38,"shi-dark","shi-dark")
         detail.extrude(plan(u-.17,v-.09,u+.17,v+.09),5.18,5.21,"shi-warm","shi-warm")
-    for u, v, height, jacket, skin, bag in (
-        (-2.33, 7.9, 1.62, "visitor-linen", "visitor-deep-skin", True),
-        (-2.12, 6.9, 1.02, "visitor-sage", "visitor-deep-skin", False),
-        (2.22, 1.75, 1.48, "visitor-sage", "visitor-light-skin", False),
-    ):
-        visitor(detail, oval_mesh, u, v, height, jacket, skin, bag)
     mats = materials(color)
     ground.emit(parent_object("Paving",root),ORIGIN,mats)
     levels = (detail, medium, distant)
@@ -323,6 +381,6 @@ def emit(Batch, parent_object, color, vertex, oval_mesh, write_glb, destination)
             for obj in section.children_recursive:
                 obj.hide_render = True
     uv_project(root)
-    write_glb(root,destination / "taikoo-street.glb")
+    write_glb(root,destination / "taikoo-street.glb", webp=True)
     root.location = vertex(*ORIGIN, 0)
     return signs

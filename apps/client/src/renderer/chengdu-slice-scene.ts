@@ -4,6 +4,30 @@ import type { SliceData, SliceZone } from '../simulation/chengdu-slice.js';
 import { SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { CityScene } from './city-scene.js';
 import { createAssetLoader, riderDimensions, routeAssetRoot, scooterDimensions } from './chengdu-assets.js';
+import { selectLruEvictions } from './chunk-lru.js';
+
+const signageFontFamily = 'Rongcheng Noto Sans SC';
+let signageFontReady: Promise<void> | undefined;
+
+function ensureSignageFont(): Promise<void> {
+  if (!signageFontReady) {
+    signageFontReady = (async () => {
+      const fontUrl = new URL(`${import.meta.env.BASE_URL}assets/fonts/noto-sans-sc-500.woff2`, document.baseURI).href;
+      const font = new FontFace(signageFontFamily, `url("${fontUrl}")`, { weight: '500', style: 'normal' });
+      await font.load();
+      document.fonts.add(font);
+      const sample = '春熙小食铺南街签收点老成都火锅串串香冰粉盖碗茶馆采耳熊猫周边山岚竹影咖啡拾光艺廊';
+      await document.fonts.load(`500 27px "${signageFontFamily}"`, sample);
+      if (!document.fonts.check(`500 27px "${signageFontFamily}"`, sample)) {
+        throw new Error('Noto Sans SC signage font did not become ready');
+      }
+    })().catch((error: unknown) => {
+      signageFontReady = undefined;
+      throw error;
+    });
+  }
+  return signageFontReady;
+}
 
 const horizontalSignHeight = 64;
 const verticalSignWidth = 64;
@@ -24,7 +48,7 @@ function distanceToZone(x: number, z: number, zone: SliceZone): number {
   return Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - z, z - bottom, 0));
 }
 
-function createAtlas(labels: string[], subtitles: Record<number, string>): THREE.CanvasTexture {
+function createAtlas(labels: string[], subtitles: Record<number, string>, fontFamily: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = labels.length * horizontalSignHeight + Math.ceil(labels.length / 8) * verticalSignHeight;
@@ -39,9 +63,9 @@ function createAtlas(labels: string[], subtitles: Record<number, string>): THREE
         context.textBaseline = 'middle';
         context.textAlign = 'center';
         context.fillStyle = '#f1e2c5';
-        context.font = '500 27px "Microsoft YaHei", sans-serif';
+        context.font = `500 27px "${fontFamily}", sans-serif`;
         context.fillText(label, x+w/2, y+22, w-40);
-        context.font = '500 13px "DM Sans", sans-serif';
+        context.font = `500 13px "${fontFamily}", sans-serif`;
         context.fillText(subtitle.toUpperCase(), x+w/2, y+48, w-40);
         continue;
       }
@@ -52,7 +76,7 @@ function createAtlas(labels: string[], subtitles: Record<number, string>): THREE
       context.lineWidth = vertical ? 2 : 3;
       context.strokeRect(x + 5, y + 5, w - 10, h - 10);
       context.fillStyle = '#fff0c7';
-      context.font = `${vertical ? 32 : 43}px "Microsoft YaHei", sans-serif`;
+      context.font = `500 ${vertical ? 32 : 43}px "${fontFamily}", sans-serif`;
       context.textBaseline = 'middle';
       context.textAlign = 'center';
       if (vertical) {
@@ -154,6 +178,7 @@ export async function createSliceScene(
   scene.add(sun, sun.target);
   sun.shadow.autoUpdate = false;
   sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 3;
   sun.shadow.bias = -.00045;
   sun.shadow.normalBias = .04;
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 75 });
@@ -177,23 +202,39 @@ export async function createSliceScene(
   ground.position.set(80, -.075, 0);
   scene.add(ground);
   const loadAsset = createAssetLoader();
-  const atlas = createAtlas(data.labels, data.signSubtitles ?? {});
+  await ensureSignageFont();
+  const atlas = createAtlas(data.labels, data.signSubtitles ?? {}, signageFontFamily);
   const signMaterial = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide });
   const surfaces = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const loaded = new Map<string, { group: THREE.Group; lod: THREE.Object3D[][]; signs: THREE.Mesh | undefined; level: number }>();
+  const maxResidentChunks = mobile ? 3 : 4;
+  const loaded = new Map<string, {
+    group: THREE.Group; lod: THREE.Object3D[][]; signs: THREE.Mesh | undefined; level: number; lastUsed: number;
+  }>();
   const pending = new Map<string, Promise<void>>();
   const failed = new Set<string>();
+  const desiredZoneIds = new Set<string>();
   let disposed = false;
+  let targetX = SLICE_ORIGIN.x, targetZ = SLICE_ORIGIN.z;
+  function selectDesiredZones(x: number, z: number): void {
+    const nearest = data.zones
+      .map((zone) => ({ zone, distance: distanceToZone(x, z, zone) }))
+      .filter(({ distance }) => distance < 68)
+      .sort((left, right) => left.distance - right.distance)
+      .slice(0, maxResidentChunks);
+    desiredZoneIds.clear();
+    nearest.forEach(({ zone }) => desiredZoneIds.add(zone.id));
+  }
+  selectDesiredZones(targetX, targetZ);
   const loadZone = (zone: SliceZone): Promise<void> => {
     const request = Promise.all([
-      loadAsset(zone.id + '.glb', [zone.origin[0], 0, zone.origin[1]]),
+      zone.previewOnly ? Promise.resolve(undefined) : loadAsset(zone.id + '.glb', [zone.origin[0], 0, zone.origin[1]]),
       zone.street && loadAsset(zone.street.file, [zone.street.origin[0], 0, zone.street.origin[1]]),
     ]).then(([base, street]) => {
       const group = new THREE.Group();
-      group.add(base.scene);
+      if (base) group.add(base.scene);
       if (street) group.add(street.scene);
-      if (disposed) { disposeMeshes(group); return; }
-      const roots = base.scene.children[0]?.children ?? [];
+      if (disposed || !desiredZoneIds.has(zone.id)) { disposeMeshes(group); return; }
+      const roots = base?.scene.children[0]?.children ?? [];
       roots.forEach((section) => batchSection(section, surfaces));
       const streetSections = street ? street.scene.children[0]?.children ?? [] : [];
       if (street && !mobile) {
@@ -210,9 +251,10 @@ export async function createSliceScene(
       const lod = Array.from({ length: 3 }, (_, level) =>
         [...roots, ...streetSections].filter((section) => section.name.startsWith('LOD' + level)));
       lod.forEach((models, index) => models.forEach((model) => { model.visible = index === 0; }));
-      const signs = signsForZone(zone, signMaterial, data.labels.length);
+      const signs = zone.previewOnly && zone.id !== 'taikoo'
+        ? undefined : signsForZone(zone, signMaterial, data.labels.length);
       if (signs) scene.add(signs);
-      loaded.set(zone.id, { group, lod, signs, level: 0 });
+      loaded.set(zone.id, { group, lod, signs, level: 0, lastUsed: performance.now() });
       scene.add(group);
     }).finally(() => pending.delete(zone.id));
     pending.set(zone.id, request);
@@ -235,21 +277,23 @@ export async function createSliceScene(
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
   shadow.position.y = .083;
-  void loadAsset('tower339.glb', [310.62, 0, -35.05]).then(({ scene: tower }) => {
-    if (disposed) { disposeMeshes(tower); return; }
-    tower.traverse((object) => {
-      if (object instanceof THREE.Mesh && !Array.isArray(object.material)) object.material.fog = false;
-    });
-    scene.add(tower);
-  }).catch(onAssetError);
+  if (!data.zones.every(({ previewOnly }) => previewOnly)) {
+    void loadAsset('tower339.glb', [310.62, 0, -35.05]).then(({ scene: tower }) => {
+      if (disposed) { disposeMeshes(tower); return; }
+      tower.traverse((object) => {
+        if (object instanceof THREE.Mesh && !Array.isArray(object.material)) object.material.fog = false;
+      });
+      scene.add(tower);
+    }).catch(onAssetError);
+  }
   let phase = 0, stride = 0, seat = 0, streamDelay = 0;
-  let targetX = SLICE_ORIGIN.x, targetZ = SLICE_ORIGIN.z;
   function updateZones() {
+    selectDesiredZones(targetX, targetZ);
     for (const zone of data.zones) {
       const distance = distanceToZone(targetX, targetZ, zone);
       const current = loaded.get(zone.id);
       if (!current) {
-        if (distance < 68 && !pending.has(zone.id) && !failed.has(zone.id)) {
+        if (desiredZoneIds.has(zone.id) && distance < 68 && !pending.has(zone.id) && !failed.has(zone.id)) {
           void loadZone(zone).catch((error: unknown) => {
             failed.add(zone.id);
             onAssetError(error);
@@ -257,7 +301,8 @@ export async function createSliceScene(
         }
         continue;
       }
-      current.group.visible = distance < (mobile ? 90 : 125);
+      if (desiredZoneIds.has(zone.id)) current.lastUsed = performance.now();
+      current.group.visible = desiredZoneIds.has(zone.id) && distance < (mobile ? 90 : 125);
       const near = mobile ? 27 : 38;
       const far = mobile ? 51 : 67;
       const level = distance < near + (current.level === 0 ? 4 : 0) ? 0
@@ -270,12 +315,30 @@ export async function createSliceScene(
       if (current.signs) current.signs.visible = level === 0;
       if (zone.street && !mobile) sun.castShadow = distance < 32;
     }
+    const evictions = selectLruEvictions(
+      [...loaded].map(([id, chunk]) => ({ id, lastUsed: chunk.lastUsed })),
+      desiredZoneIds,
+      maxResidentChunks,
+    );
+    for (const id of evictions) {
+      const chunk = loaded.get(id);
+      if (!chunk) continue;
+      chunk.group.removeFromParent();
+      chunk.signs?.removeFromParent();
+      chunk.signs?.geometry.dispose();
+      disposeMeshes(chunk.group);
+      loaded.delete(id);
+      sun.shadow.needsUpdate = true;
+    }
   }
   return {
     scene, player,
     async prepareAt(x, z) {
+      targetX = x;
+      targetZ = z;
+      selectDesiredZones(x, z);
       await Promise.all(data.zones
-        .filter((zone) => distanceToZone(x, z, zone) < 14)
+        .filter((zone) => desiredZoneIds.has(zone.id) && distanceToZone(x, z, zone) < 14)
         .map((zone) => loaded.has(zone.id) ? Promise.resolve() : pending.get(zone.id) ?? loadZone(zone)));
     },
     setPlayerTransform(position, facing, mounted = false) {
@@ -323,12 +386,16 @@ export async function createSliceScene(
 }
 
 function disposeMeshes(root: THREE.Object3D): void {
-  const geometry = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
+  const geometry = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     geometry.add(object.geometry);
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      materials.add(material);
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value);
+    }
   });
   geometry.forEach((item) => item.dispose());
   materials.forEach((item) => item.dispose());
+  textures.forEach((item) => item.dispose());
 }

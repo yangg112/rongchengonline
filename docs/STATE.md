@@ -27,3 +27,9 @@
 - Fixed-camera review output is in `outputs/chengdu-v8-slice-v3/final6/`. Scale sandbox uses 49 FOV, 11.2 m follow distance, and 5 m height. Rider screen ratio is 12.15%. Desktop views measured 44–56 FPS with up to 50 draw calls. Mobile viewport simulation measured about 30 FPS.
 - Client build, route tests, asset checks, bundle checks, and `git diff --check` passed locally. The build bundle is 5,433,890 bytes, below the 15 MB limit.
 - Current gate is visual review. Continue refining the Taikoo Li sample street against the expanded references before extending the slice to Chunxi Road and Tianfu Square.
+
+## 太古里 26 栋写实复刻检查点
+
+- 用锁定 v8 与用户 GeoTIFF 确认 26 栋和步道的位置。按原占地生成米制单体，三轮复核后输出本地 Blender、Meshopt GLB、外观图、正交及街拍并排图。原来的压缩比例试作保留在游戏内。
+- 现有街拍未确认同一栋同一侧，屋顶、玻璃分格、开间和高度仍有估算。未通过视觉验收，尚未接入样件、扩展片区或改动玩法。详见 [26 栋写实复刻检查点](map-check/taikoo-exterior-study.md)。
+- 固定审阅修正了缺参朝向、屋顶裁切与孤立招牌筛选。审阅存档继续隔离，游戏使用支持的 Three.js 阴影模式。Node 24 下 116 项测试、客户端构建和本地 Edge 固定机位及单人回归通过，桌面太古里稳态 60 FPS。完整构建约 6.29 MB。

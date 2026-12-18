@@ -283,14 +283,15 @@ def other_streets(batch, path, road_shape, built, trees):
             batch.block(x,z,3.1,.46,.28,.13,"gold")
 
 
-def write_glb(root, file):
+def write_glb(root, file, *, webp=False):
     bpy.ops.object.select_all(action="DESELECT")
     root.select_set(True)
     for obj in root.children_recursive:
         obj.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(file), export_format="GLB", use_selection=True,
                               export_meshopt_compression_enable=True, export_meshopt_extension="EXT_meshopt_compression",
-                              export_gpu_instances=True, export_animations=False, export_yup=True)
+                              export_gpu_instances=True, export_animations=False, export_yup=True,
+                              export_image_format="WEBP" if webp else "AUTO")
 
 
 def zone_geometry(zone, bounds, layers, mats, target, street=None):
@@ -528,13 +529,16 @@ def zone_geometry(zone, bounds, layers, mats, target, street=None):
         for index, shape in enumerate(street.FOOTPRINTS):
             buildings.append({"id": f"taikoo-v3-{index+1}", "outline": list(shape.exterior.coords), "holes": []})
         signs = [sign for sign in signs if not street.PAVING.covers(Point(sign[0],sign[1]))]
-        signs.extend(street.emit(Batch, parent_object, color, blender_point, oval_mesh, write_glb, target))
+        street_signs = street.emit(Batch, parent_object, color, blender_point, oval_mesh, write_glb, target)
+        signs.extend(street_signs)
     result = {"id": zone, "bounds": bounds, "origin": origin, "buildings": buildings,
             "water": [{"outline": list(w.exterior.coords), "holes": [list(r.coords) for r in w.interiors]}
                       for w in polygons(water)], "roads": roads, "signs": signs}, ortho
     if street:
         result[0]["street"] = {"file": "taikoo-street.glb", "origin": street.ORIGIN,
-                               "bounds": street.PAVING.bounds, "centerline": [street.START, street.END]}
+                               "bounds": street.PAVING.bounds, "centerline": [street.START, street.END],
+                               "signs": street_signs}
+        result[0]["streetPrototype"] = street.PROTOTYPE
     return result
 
 
@@ -867,7 +871,7 @@ def main():
         runtime["route"] = checked_route(runtime["zones"])
         runtime["labels"] = LABELS + taikoo_street.LABELS
         runtime["signSubtitles"] = taikoo_street.TEXT
-        runtime["visualVersion"] = 3
+        runtime["visualVersion"] = 5
         runtime_file.write_text(json.dumps(runtime, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
         render_taikoo_review(opts.review, taikoo_street)
         return
@@ -883,7 +887,7 @@ def main():
     module_dir.mkdir(exist_ok=True)
     art.export_modules(Batch, parent_object, mats, write_glb, module_dir, blender_point)
     walkable = checked_route(zones)
-    runtime = {"visualVersion": 3, "sourceCommit": LOCKED_COMMIT, "sourceSha256": hashes, "attribution": manifest["meta"]["attribution"],
+    runtime = {"visualVersion": 5, "sourceCommit": LOCKED_COMMIT, "sourceSha256": hashes, "attribution": manifest["meta"]["attribution"],
                "labels": LABELS + taikoo_street.LABELS, "signSubtitles": taikoo_street.TEXT,
                "zones": zones, "route": walkable, "triangles": triangles}
     (opts.assets/"slice.json").write_text(json.dumps(runtime,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
