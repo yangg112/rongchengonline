@@ -67,7 +67,8 @@ def load_v8(v8_dir: Path):
     for filename in ("buildings-01.json", "buildings-02.json", "buildings-03.json"):
         buildings.extend(read_json(v8_dir / filename))
     landmarks = read_json(v8_dir / "landmarks.json")
-    return roads, rivers, buildings, landmarks
+    districts = read_json(v8_dir / "districts.json")
+    return roads, rivers, buildings, landmarks, districts
 
 
 def game_transform(origin_lon, origin_lat):
@@ -131,6 +132,34 @@ def summarize(distances, thresholds=(2, 5, 10, 20)):
         "p90GameUnits": quantize(percentile(0.9)),
         "p95GameUnits": quantize(percentile(0.95)),
         "withinPercent": {str(t): round(sum(value <= t for value in values) * 100 / len(values), 1) for t in thresholds},
+    }
+
+
+def geometry_metrics(points):
+    if not points:
+        return None
+    closed = list(points)
+    if closed[0] != closed[-1]:
+        closed.append(closed[0])
+    area2 = cx = cy = 0.0
+    for first, second in zip(closed, closed[1:]):
+        cross = first[0] * second[1] - second[0] * first[1]
+        area2 += cross
+        cx += (first[0] + second[0]) * cross
+        cy += (first[1] + second[1]) * cross
+    if abs(area2) > 1e-12:
+        centroid = (cx / (3 * area2), cy / (3 * area2))
+    else:
+        centroid = polygon_centroid(points)
+    xs = [point[0] for point in points]
+    zs = [point[1] for point in points]
+    return {
+        "pointCount": len(points),
+        "centroid": [quantize(centroid[0]), quantize(centroid[1])],
+        "bbox": {"minX": quantize(min(xs)), "minZ": quantize(min(zs)), "maxX": quantize(max(xs)), "maxZ": quantize(max(zs))},
+        "width": quantize(max(xs) - min(xs)),
+        "depth": quantize(max(zs) - min(zs)),
+        "area": quantize(abs(area2) / 2),
     }
 
 
@@ -215,7 +244,7 @@ def main() -> None:
         if centroid:
             pbf_named_features[name].append(project(*centroid))
 
-    roads, rivers, buildings, landmarks = load_v8(args.v8)
+    roads, rivers, buildings, landmarks, districts = load_v8(args.v8)
     v8_building_centroids = [polygon_centroid(item["outline"]) for item in buildings if item.get("outline")]
     v8_building_centroids = [point for point in v8_building_centroids if point]
     v8_road_centroids = [line_centroid(item["centerline"]) for item in roads if item.get("centerline")]
@@ -252,6 +281,40 @@ def main() -> None:
             "candidateCount": len(candidates),
             "distanceGameUnits": quantize(distance),
         })
+
+    def transformed_polygon(points):
+        return [project(*point) for point in points]
+
+    sports_outer = None
+    for _id, tags, members in handler.relations:
+        name = tags.get("name:zh") or tags.get("name") or ""
+        if "体育中心" in name:
+            outer_ids = [member for member in members if member in handler.ways]
+            if outer_ids:
+                sports_outer = handler.ways[outer_ids[0]]
+                break
+    taikoo_candidates = [points for _id, tags, points in handler.named_ways if (tags.get("name:zh") or tags.get("name")) == "成都太古里"]
+    v8_sports = next((item["outline"] for item in buildings if item.get("id") == "sports-center"), None)
+    v8_taikoo = next((item["outline"] for item in districts if item.get("id") == "taikoo"), None)
+    landmark_geometry = {}
+    if sports_outer and v8_sports:
+        source = geometry_metrics(transformed_polygon(sports_outer))
+        baseline = geometry_metrics(v8_sports)
+        landmark_geometry["sportsCenter"] = {
+            "source": source,
+            "v8": baseline,
+            "centroidDistanceGameUnits": quantize(math.hypot(source["centroid"][0] - baseline["centroid"][0], source["centroid"][1] - baseline["centroid"][1])),
+            "areaRatioSourceToV8": quantize(source["area"] / baseline["area"]) if baseline["area"] else None,
+        }
+    if taikoo_candidates and v8_taikoo:
+        source = geometry_metrics(transformed_polygon(taikoo_candidates[0]))
+        baseline = geometry_metrics(v8_taikoo)
+        landmark_geometry["taikooCommercialArea"] = {
+            "source": source,
+            "v8": baseline,
+            "centroidDistanceGameUnits": quantize(math.hypot(source["centroid"][0] - baseline["centroid"][0], source["centroid"][1] - baseline["centroid"][1])),
+            "areaRatioSourceToV8": quantize(source["area"] / baseline["area"]) if baseline["area"] else None,
+        }
 
     core_box = (-190, -210, 245, 245)
     in_box = lambda point: core_box[0] <= point[0] <= core_box[2] and core_box[1] <= point[1] <= core_box[3]
@@ -301,6 +364,7 @@ def main() -> None:
         "namedRoadCenterlineMatch": {"summary": summarize(named_road_distances), "rows": named_road_rows},
         "riverCenterlineMatch": summarize(water_distances),
         "landmarkAnchorMatch": {"summary": summarize(landmark_distances), "rows": landmark_rows},
+        "landmarkGeometryMatch": landmark_geometry,
         "buildingCentroidMatch": {
             "coreBox": {"minX": core_box[0], "minZ": core_box[1], "maxX": core_box[2], "maxZ": core_box[3]},
             "core": summarize(building_core_distances, thresholds=(1, 2, 5, 10)),

@@ -7,6 +7,7 @@
 - 本地审计读取到 72,877 节点、12,486 ways、265 relations。按关系外环成员去重后有 8,588 个逻辑建筑要素，1,326 个有 `height` 或 `building:levels`。高度单位检查仍不完整，且未做地面实测核验。
 - v8 建筑要素的直接数字 ID 与原始 PBF 建筑 ID 交集为 0。v8 的导出 ID 不能直接当作 OSM 对象 ID，空间配准匹配仍待完成。太古里在 PBF 中有商业用地名称对象，但没有对应命名单栋建筑轮廓。
 - 已完成首次空间匹配复核，脚本为 `tools/maps/audit-bbbike-v8.py`，汇总见 `docs/map-check/bbbike-v8-spatial-audit.md`。核心框 6,961 个 v8 建筑质心的平均最近邻误差为 1.55 游戏单位，P90 为 2.55，98.2% 在 5 单位内。三段主水系平均线段误差为 0.81，P95 为 0.96。全图建筑长尾主要来自 BBBike 边界小于 v8 全图。
+- 对象级轮廓复核已补充。体育中心外环质心误差 1.23、面积比 0.92。太古里商业用地与 v8 街区轮廓质心误差 1.46、面积比 0.84。下一步是边界采样和核心路线道路段匹配，不自动覆盖已验收几何。
 - 新 PBF 仅作数据源审计，未改动已通过终审的 v8 JSON，未生成新 3D 资产。下一检查点是对体育中心椭圆、太古里商业用地和核心路线道路段做对象级轮廓匹配，再决定是否产出独立候选派生层。
 
 - 工作分支 `feat/map-reconstruction`。`origin` 已连接到 [GitHub](https://github.com/yangg112/rongchengonline)，远端默认分支为 `feat/map-reconstruction`。v7 提交 `9e7427f` 的 [GitHub Actions](https://github.com/yangg112/rongchengonline/actions/runs/50035546302) 已通过。
