@@ -63,3 +63,11 @@
 - Reviewed 40 outliers in `docs/map-check/bbbike-v8-route-outliers.md`. The largest named-way distance is 16.37, while the largest all-highway mean is 3.61 and largest P95 is 5.59. This separates same-name way segmentation, parallel one-way carriageways, and short connector labels from a real spatial gap.
 - No v8 geometry was overwritten. The locked `data/processed/chengdu-core-v8` layer remains the source for Blender placement.
 - Next checkpoint is to use the reviewed route IDs during Blender slice generation. Do not auto-replace v8 roads from the name-only heuristic.
+
+## 2026-12-18 browser runtime review
+
+- Ran `tools/capture-chengdu-review.mjs` against the local Vite client using the Edge channel. Tianfu, Chunxi, Taikoo Li day/dusk, and mobile Taikoo views all passed the runtime checks.
+- Desktop fixed views measured 60 FPS at 16.7 ms with 25, 27, and 40 draw calls. Mobile viewport measured 30 FPS at 33.3 ms with 39 draw calls.
+- `taikoo-street.glb` was genuinely requested and audited at runtime with 30 meshes, 16 material slots, 13 texture slots, and LOD0/LOD1/LOD2. No page errors, console errors, asset errors, or unavailable-save banner were observed.
+- Local evidence is in `outputs/chengdu-review-current/`. The screenshots and report remain ignored from Git.
+- New Blender generation is still blocked because no `blender.exe` or importable `bpy` is present in this environment.
