@@ -247,13 +247,16 @@ def main() -> None:
     pbf_highway_points = [project(*point) for point in handler.highway_points]
     pbf_highway_centroids = []
     pbf_highway_names = defaultdict(list)
+    pbf_named_highways = []
     for _id, tags, points in handler.highways:
         name = tags.get("name:zh") or tags.get("name")
         if not name:
             continue
-        centroid = project(*line_centroid(points))
+        projected_line = [project(*point) for point in points]
+        centroid = line_centroid(projected_line)
         pbf_highway_centroids.append(centroid)
-        pbf_highway_names[name].append((centroid, [project(*point) for point in points]))
+        pbf_highway_names[name].append((centroid, projected_line))
+        pbf_named_highways.append((name, projected_line))
     pbf_waterway_lines = []
     for _id, tags, points in handler.waterways:
         kind = tags.get("waterway")
@@ -328,6 +331,40 @@ def main() -> None:
                 named_road_core_orientation_differences.append(angle_difference)
         if len(named_road_rows) < 80:
             named_road_rows.append({"name": name, "distanceGameUnits": quantize(distance), "orientationDifferenceDegrees": quantize(angle_difference) if angle_difference is not None else None})
+
+    route_keywords = ("蜀都", "人民", "东大街", "红星", "大慈", "总府", "顺城", "春熙", "东门")
+    route_rows = []
+    route_line_distances = []
+    route_orientation_differences = []
+    for road in roads:
+        name = road.get("name") or ""
+        center = line_centroid(road.get("centerline", []))
+        if not in_box(center) or not any(keyword in name for keyword in route_keywords):
+            continue
+        candidates = [line for pbf_name, line in pbf_named_highways if any(keyword in pbf_name for keyword in route_keywords) and any(keyword in pbf_name and keyword in name for keyword in route_keywords)]
+        if not candidates:
+            continue
+        scored = []
+        for candidate in candidates:
+            forward = line_to_line_distance(road["centerline"], [candidate])
+            reverse = line_to_line_distance(candidate, [road["centerline"]])
+            if forward is not None and reverse is not None:
+                scored.append((0.5 * (forward + reverse), candidate))
+        if not scored:
+            continue
+        distance, candidate = min(scored, key=lambda item: item[0])
+        angle_difference = undirected_angle_difference(orientation_degrees(road["centerline"]), orientation_degrees(candidate))
+        route_line_distances.append(distance)
+        if angle_difference is not None:
+            route_orientation_differences.append(angle_difference)
+        route_rows.append({
+            "id": road.get("id"),
+            "name": name,
+            "candidateCount": len(candidates),
+            "symmetricLineDistanceGameUnits": quantize(distance),
+            "orientationDifferenceDegrees": quantize(angle_difference) if angle_difference is not None else None,
+        })
+    route_rows.sort(key=lambda row: row["symmetricLineDistanceGameUnits"], reverse=True)
 
     water_distances = []
     for river in rivers:
@@ -450,6 +487,12 @@ def main() -> None:
             "rows": named_road_rows,
         },
         "coreRoadEndpointMatch": summarize(core_road_endpoint_distances, thresholds=(1, 2, 5, 10)),
+        "coreRouteSemanticMatch": {
+            "keywords": list(route_keywords),
+            "summary": summarize(route_line_distances, thresholds=(1, 2, 5, 10)),
+            "orientationDifferenceDegrees": summarize(route_orientation_differences, thresholds=(5, 15, 30, 45)),
+            "outliers": route_rows[:40],
+        },
         "riverCenterlineMatch": summarize(water_distances),
         "landmarkAnchorMatch": {"summary": summarize(landmark_distances), "rows": landmark_rows},
         "landmarkGeometryMatch": landmark_geometry,
