@@ -96,6 +96,20 @@ def nearest_distance(point, candidates):
     return min(math.hypot(point[0] - other[0], point[1] - other[1]) for other in candidates)
 
 
+def orientation_degrees(line):
+    if len(line) < 2:
+        return None
+    angle = math.degrees(math.atan2(line[-1][1] - line[0][1], line[-1][0] - line[0][0]))
+    return angle % 180.0
+
+
+def undirected_angle_difference(first, second):
+    if first is None or second is None:
+        return None
+    difference = abs(first - second) % 180.0
+    return min(difference, 180.0 - difference)
+
+
 def point_to_segment(point, first, second):
     dx = second[0] - first[0]
     dy = second[1] - first[1]
@@ -118,6 +132,19 @@ def line_to_line_distance(line, candidates):
         if best is not None:
             distances.append(best)
     return sum(distances) / len(distances) if distances else None
+
+
+def point_to_polyline_distances(points, target):
+    distances = []
+    for point in points:
+        best = None
+        for first, second in zip(target, target[1:] + target[:1]):
+            distance = point_to_segment(point, first, second)
+            if best is None or distance < best:
+                best = distance
+        if best is not None:
+            distances.append(best)
+    return distances
 
 
 def summarize(distances, thresholds=(2, 5, 10, 20)):
@@ -223,7 +250,7 @@ def main() -> None:
             continue
         centroid = project(*line_centroid(points))
         pbf_highway_centroids.append(centroid)
-        pbf_highway_names[name].append(centroid)
+        pbf_highway_names[name].append((centroid, [project(*point) for point in points]))
     pbf_waterway_lines = []
     for _id, tags, points in handler.waterways:
         kind = tags.get("waterway")
@@ -248,17 +275,31 @@ def main() -> None:
     v8_building_centroids = [polygon_centroid(item["outline"]) for item in buildings if item.get("outline")]
     v8_building_centroids = [point for point in v8_building_centroids if point]
     v8_road_centroids = [line_centroid(item["centerline"]) for item in roads if item.get("centerline")]
+    core_box = (-190, -210, 245, 245)
+    in_box = lambda point: core_box[0] <= point[0] <= core_box[2] and core_box[1] <= point[1] <= core_box[3]
 
     named_road_distances = []
+    named_road_orientation_differences = []
+    named_road_core_distances = []
+    named_road_core_orientation_differences = []
     named_road_rows = []
     for road in roads:
         name = road.get("name")
         if not name or name not in pbf_highway_names:
             continue
-        distance = nearest_distance(line_centroid(road["centerline"]), pbf_highway_names[name])
+        v8_centroid = line_centroid(road["centerline"])
+        candidate = min(pbf_highway_names[name], key=lambda item: math.hypot(v8_centroid[0] - item[0][0], v8_centroid[1] - item[0][1]))
+        distance = math.hypot(v8_centroid[0] - candidate[0][0], v8_centroid[1] - candidate[0][1])
         named_road_distances.append(distance)
+        angle_difference = undirected_angle_difference(orientation_degrees(road["centerline"]), orientation_degrees(candidate[1]))
+        if angle_difference is not None:
+            named_road_orientation_differences.append(angle_difference)
+        if in_box(v8_centroid):
+            named_road_core_distances.append(distance)
+            if angle_difference is not None:
+                named_road_core_orientation_differences.append(angle_difference)
         if len(named_road_rows) < 80:
-            named_road_rows.append({"name": name, "distanceGameUnits": quantize(distance)})
+            named_road_rows.append({"name": name, "distanceGameUnits": quantize(distance), "orientationDifferenceDegrees": quantize(angle_difference) if angle_difference is not None else None})
 
     water_distances = []
     for river in rivers:
@@ -316,8 +357,20 @@ def main() -> None:
             "areaRatioSourceToV8": quantize(source["area"] / baseline["area"]) if baseline["area"] else None,
         }
 
-    core_box = (-190, -210, 245, 245)
-    in_box = lambda point: core_box[0] <= point[0] <= core_box[2] and core_box[1] <= point[1] <= core_box[3]
+    def symmetric_boundary_match(source_points, baseline_points):
+        forward = point_to_polyline_distances(source_points, baseline_points)
+        reverse = point_to_polyline_distances(baseline_points, source_points)
+        return {"sourceToV8": summarize(forward, thresholds=(1, 2, 5, 10)), "v8ToSource": summarize(reverse, thresholds=(1, 2, 5, 10))}
+
+    if sports_outer and v8_sports:
+        landmark_geometry["sportsCenter"]["boundaryMatch"] = symmetric_boundary_match(
+            transformed_polygon(sports_outer), v8_sports
+        )
+    if taikoo_candidates and v8_taikoo:
+        landmark_geometry["taikooCommercialArea"]["boundaryMatch"] = symmetric_boundary_match(
+            transformed_polygon(taikoo_candidates[0]), v8_taikoo
+        )
+
     v8_building_core = [point for point in v8_building_centroids if in_box(point)]
     v8_building_full = v8_building_centroids
     # A uniform grid keeps the nearest-centroid audit bounded without retaining raw coordinates.
@@ -361,7 +414,13 @@ def main() -> None:
             "v8RoadFeatures": len(roads),
         },
         "registration": {"gameUnitsPerMercatorMetre": game_scale},
-        "namedRoadCenterlineMatch": {"summary": summarize(named_road_distances), "rows": named_road_rows},
+        "namedRoadCenterlineMatch": {
+            "summary": summarize(named_road_distances),
+            "orientationDifferenceDegrees": summarize(named_road_orientation_differences, thresholds=(5, 15, 30, 45)),
+            "coreSummary": summarize(named_road_core_distances),
+            "coreOrientationDifferenceDegrees": summarize(named_road_core_orientation_differences, thresholds=(5, 15, 30, 45)),
+            "rows": named_road_rows,
+        },
         "riverCenterlineMatch": summarize(water_distances),
         "landmarkAnchorMatch": {"summary": summarize(landmark_distances), "rows": landmark_rows},
         "landmarkGeometryMatch": landmark_geometry,
