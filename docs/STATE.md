@@ -71,3 +71,4 @@
 - `taikoo-street.glb` was genuinely requested and audited at runtime with 30 meshes, 16 material slots, 13 texture slots, and LOD0/LOD1/LOD2. No page errors, console errors, asset errors, or unavailable-save banner were observed.
 - Local evidence is in `outputs/chengdu-review-current/`. The screenshots and report remain ignored from Git.
 - New Blender generation is still blocked because no `blender.exe` or importable `bpy` is present in this environment.
+- The local runtime-review commit is `ccc7ff7`. Three push attempts were reset by the GitHub connection, so `origin/feat/map-reconstruction` still needs this commit when network access recovers.
