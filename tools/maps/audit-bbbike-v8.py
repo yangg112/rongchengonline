@@ -60,6 +60,13 @@ def line_centroid(points):
     return (sx / total, sy / total) if total else points[0]
 
 
+def line_length(points):
+    return sum(
+        math.hypot(second[0] - first[0], second[1] - first[1])
+        for first, second in zip(points, points[1:])
+    )
+
+
 def load_v8(v8_dir: Path):
     roads = read_json(v8_dir / "roads.json")
     rivers = read_json(v8_dir / "rivers.json")
@@ -256,7 +263,7 @@ def main() -> None:
         centroid = line_centroid(projected_line)
         pbf_highway_centroids.append(centroid)
         pbf_highway_names[name].append((centroid, projected_line))
-        pbf_named_highways.append((name, projected_line))
+        pbf_named_highways.append((int(_id), name, projected_line, tags))
     pbf_waterway_lines = []
     for _id, tags, points in handler.waterways:
         kind = tags.get("waterway")
@@ -341,9 +348,10 @@ def main() -> None:
         center = line_centroid(road.get("centerline", []))
         if not in_box(center) or not any(keyword in name for keyword in route_keywords):
             continue
-        exact_candidates = [(pbf_name, line) for pbf_name, line in pbf_named_highways if pbf_name == name]
-        contains_candidates = [(pbf_name, line) for pbf_name, line in pbf_named_highways if pbf_name in name or name in pbf_name]
-        keyword_candidates = [(pbf_name, line) for pbf_name, line in pbf_named_highways if any(keyword in pbf_name and keyword in name for keyword in route_keywords)]
+        v8_centroid = center
+        exact_candidates = [(candidate_id, pbf_name, line, tags) for candidate_id, pbf_name, line, tags in pbf_named_highways if pbf_name == name]
+        contains_candidates = [(candidate_id, pbf_name, line, tags) for candidate_id, pbf_name, line, tags in pbf_named_highways if pbf_name in name or name in pbf_name]
+        keyword_candidates = [(candidate_id, pbf_name, line, tags) for candidate_id, pbf_name, line, tags in pbf_named_highways if any(keyword in pbf_name and keyword in name for keyword in route_keywords)]
         if exact_candidates:
             candidates = exact_candidates
             match_mode = "exact"
@@ -356,26 +364,45 @@ def main() -> None:
         if not candidates:
             continue
         scored = []
-        for _candidate_name, candidate in candidates:
+        for candidate_id, candidate_name, candidate, candidate_tags in candidates:
             forward = line_to_line_distance(road["centerline"], [candidate])
             reverse = line_to_line_distance(candidate, [road["centerline"]])
             if forward is not None and reverse is not None:
-                scored.append((0.5 * (forward + reverse), candidate))
+                angle_difference = undirected_angle_difference(orientation_degrees(road["centerline"]), orientation_degrees(candidate))
+                scored.append((0.5 * (forward + reverse), candidate_id, candidate_name, candidate, candidate_tags, angle_difference))
         if not scored:
             continue
-        distance, candidate = min(scored, key=lambda item: item[0])
-        angle_difference = undirected_angle_difference(orientation_degrees(road["centerline"]), orientation_degrees(candidate))
+        scored.sort(key=lambda item: item[0])
+        distance, candidate_id, candidate_name, candidate, candidate_tags, angle_difference = scored[0]
         route_line_distances.append(distance)
         if angle_difference is not None:
             route_orientation_differences.append(angle_difference)
+        all_highway_point_distances = [nearest_highway_point(point) for point in road["centerline"]]
         route_rows.append({
             "id": road.get("id"),
             "name": name,
             "candidateCount": len(candidates),
             "matchMode": match_mode,
-            "candidateNames": sorted({candidate_name for candidate_name, _candidate in candidates})[:8],
+            "candidateNames": sorted({candidate_name for _candidate_id, candidate_name, _candidate, _candidate_tags in candidates})[:8],
+            "v8Centroid": [quantize(value) for value in v8_centroid],
+            "v8LengthGameUnits": quantize(line_length(road["centerline"])),
+            "v8OrientationDegrees": quantize(orientation_degrees(road["centerline"])) if orientation_degrees(road["centerline"]) is not None else None,
+            "allHighwayPointMatch": summarize(all_highway_point_distances, thresholds=(1, 2, 5, 10)),
             "symmetricLineDistanceGameUnits": quantize(distance),
             "orientationDifferenceDegrees": quantize(angle_difference) if angle_difference is not None else None,
+            "candidateDiagnostics": [
+                {
+                    "candidateId": item[1],
+                    "candidateName": item[2],
+                    "candidateCentroid": [quantize(value) for value in line_centroid(item[3])],
+                    "candidateLengthGameUnits": quantize(line_length(item[3])),
+                    "candidateOrientationDegrees": quantize(orientation_degrees(item[3])) if orientation_degrees(item[3]) is not None else None,
+                    "tags": {key: item[4].get(key) for key in ("highway", "oneway", "lanes", "layer", "bridge", "junction", "ref") if item[4].get(key) is not None},
+                    "symmetricLineDistanceGameUnits": quantize(item[0]),
+                    "orientationDifferenceDegrees": quantize(item[5]) if item[5] is not None else None,
+                }
+                for item in scored[:5]
+            ],
         })
     route_rows.sort(key=lambda row: row["symmetricLineDistanceGameUnits"], reverse=True)
 

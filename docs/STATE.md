@@ -55,3 +55,11 @@
 - 下载并接入 Poly Haven `grey_roof_01` 的 CC0 1K PBR 贴图，生成太古里 26 栋本地 Blender 审阅 GLB 和图片。新旧私有参考仍未进入 Git、`public/` 或构建。
 - Overpass 当前探测为服务端错误，OSM API 超时。BBBike 自定义 PBF 提取页要求提交邮箱并触发邮件通知，本轮没有代为提交。Mapillary API 超时。其它需账号或密钥的数据入口尚未接通，清单见 `data-sources-manifest.json` 的 `credentialChecklist`。
 - 下一检查点为核实原始 OSM 建筑标签和可用高度数据源，再根据同栋街拍证据继续校准外立面。当前 PBR 材质试验不是精确测高或整栋外观终验。
+
+## 2026-12-18 route outlier review
+
+- Added candidate-level diagnostics to `tools/maps/audit-bbbike-v8.py`. Each core-route outlier now records OSM way ID, candidate centroid, length, orientation, tags, v8 segment metrics, and `allHighwayPointMatch`.
+- Re-ran the BBBike audit against the ignored local PBF. The core route remains 136 samples with mean 2.45, P90 6.55, P95 10.71 game units for named-way matching.
+- Reviewed 40 outliers in `docs/map-check/bbbike-v8-route-outliers.md`. The largest named-way distance is 16.37, while the largest all-highway mean is 3.61 and largest P95 is 5.59. This separates same-name way segmentation, parallel one-way carriageways, and short connector labels from a real spatial gap.
+- No v8 geometry was overwritten. The locked `data/processed/chengdu-core-v8` layer remains the source for Blender placement.
+- Next checkpoint is to use the reviewed route IDs during Blender slice generation. Do not auto-replace v8 roads from the name-only heuristic.

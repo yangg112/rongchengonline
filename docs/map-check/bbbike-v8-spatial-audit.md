@@ -36,6 +36,10 @@
 
 核心路线名称语义复核现在优先完全同名，其次名称包含，最后才使用关键词交集，共 136 个样本。对称线距离中位数 1.03，P90 为 6.55，P95 为 10.71，83.8% 在 5 单位内。方向差中位数 0.17°，P90 为 3.34°。少数人民中路、红星路、蜀都大道大慈寺路和东大街分段仍有 8—16 单位长尾，原因是同名双幅道路、立交分层或 v8 分段标签与 OSM 对象粒度不同。它们已列入 JSON 的 outliers，不使用这套启发式自动改写 v8。
 
+This pass adds candidate OSM way IDs, candidate centroids, lengths, orientations, and road tags to every core-route outlier. It also computes `allHighwayPointMatch`, which compares sampled v8 centerline points against all BBBike highway points without relying on names. Among the 40 outliers, the largest named-candidate distance is 16.37 game units, while the largest all-highway mean is 3.61 and the largest P95 is 5.59. The 16.37-unit Renmin Middle Road segment is a 1.57-unit short connector with a 79.98 degree orientation difference, yet all of its samples remain within a 1.15-unit P95 of the highway point cloud. This supports a name or way-segmentation mismatch and does not support moving or rebuilding v8 geometry. See [core-route outlier review](bbbike-v8-route-outliers.md) for row-level classifications.
+
+
+
 基于当前边界与方向结果，本轮不更新 v8 几何。体育中心双向边界 P95 均低于 2，保持现有椭圆。太古里商业用地双向边界 P95 为 7.54 和 6.17，但它是商业用地面，不等于已验收街区外轮廓，因此保留 v8 轮廓并记录为待人工边界复核项。
 
 ## 结论与限制
