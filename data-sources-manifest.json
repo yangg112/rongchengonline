@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-19",
   "project": "RongchengOnline",
   "policies": {
-    "privateReferences": "Keep in references/private/ and ignored by Git. Never ship, publish, or use as runtime textures.",
+    "privateReferences": "Keep originals outside tracked/public paths. User-authorized crops, vectorization, and tiles may be used for local review. Until publisher and redistribution rights are verified, neither original nor derivative imagery may enter production materials, builds, Git, public review, or a release.",
     "osm": "Preserve © OpenStreetMap contributors attribution and comply with ODbL-1.0.",
     "unverifiedSources": "Do not import assets until source identity, individual license, and commercial redistribution rights are confirmed.",
     "gameCoordinates": "Use Tianfu Square as local origin and keep original geodetic coordinates in local-only import sources."
@@ -82,8 +82,12 @@
       "sourceUrl": null,
       "author": "User-provided; original publisher and redistribution license not established",
       "license": "Unverified and treated as private reference material.",
-      "intendedUse": "Local-only plan-view alignment and visual checks. Not a game texture or a distributable map.",
+        "intendedUse": "Local-only plan-view alignment, building/roof-outline extraction, and 1x/2x/4x review tiles at 512px. The current raster contains embedded POI labels, building counts, icons, and colored road lines. It is not used as a game texture. Heights inferred from plan view remain estimates.",
       "downloadPath": "E:/BaiduNetdiskDownload/tb239831120524.tif (external local path; not tracked)",
+        "sha256": "fbe2e8d602d2fa11344ea656b33042e6c06ac18fabfd5f4a337df54b1077b1c4",
+        "rasterPixels": [19456, 18688],
+        "pixelSizeMetres": [0.5971642833947522, 0.5971643253871088],
+        "localDerivatives": "outputs/geo-2026/ (Git-ignored)",
       "status": "private-reference-only",
       "access": "No API key. Do not commit, publish, attach to GitHub, or include in builds."
     },

@@ -20,6 +20,25 @@ export function createAssetLoader() {
     const url = routeAssetRoot + file;
     try {
       const { scene } = await loader.loadAsync(url);
+      scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'] as const) {
+            const texture = material[key];
+            if (!texture) continue;
+            // WebGLRenderer clamps this to the device's supported maximum.
+            // GLTF's default minification filter uses mipmaps, which avoids
+            // shimmering on roofs and long oblique facades while traveling.
+            texture.anisotropy = Math.max(texture.anisotropy, 4);
+            if (!(texture instanceof THREE.CompressedTexture)) {
+              texture.generateMipmaps = true;
+              texture.minFilter = THREE.LinearMipmapLinearFilter;
+              texture.magFilter = THREE.LinearFilter;
+            }
+          }
+        }
+      });
       const bounds = new THREE.Box3().setFromObject(scene, true);
       const size = bounds.getSize(new THREE.Vector3()).toArray();
       if (bounds.isEmpty() || size.some((number) => !Number.isFinite(number))) {
@@ -40,6 +59,9 @@ export function createAssetLoader() {
       let instances = 0;
       const materialSlots = new Set<string>();
       const textureSlots = new Set<THREE.Texture>();
+      const textureSamplerAudit = new Map<THREE.Texture, {
+        name: string; anisotropy: number; minFilter: number; generateMipmaps: boolean; compressed: boolean;
+      }>();
       const lodLevels = new Set<string>();
       const lodNames = new Set<string>();
       scene.traverse((object) => {
@@ -59,6 +81,15 @@ export function createAssetLoader() {
             for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'] as const) {
               const texture = material[key];
               if (texture) textureSlots.add(texture);
+              if (texture && !textureSamplerAudit.has(texture)) {
+                textureSamplerAudit.set(texture, {
+                  name: texture.name || key,
+                  anisotropy: texture.anisotropy,
+                  minFilter: texture.minFilter,
+                  generateMipmaps: texture.generateMipmaps,
+                  compressed: texture instanceof THREE.CompressedTexture,
+                });
+              }
             }
           });
         }
@@ -76,6 +107,7 @@ export function createAssetLoader() {
       const report = {
         url, size, minimum: bounds.min.toArray(), maximum: bounds.max.toArray(), position,
         meshCount, instances, materialSlots: materialSlots.size, textureSlots: textureSlots.size,
+        textureSampling: [...textureSamplerAudit.values()],
         lodLevels: [...lodLevels].sort(), lodNames: [...lodNames].sort(),
       };
       console.info('[蓉城Online GLB]', report);

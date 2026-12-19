@@ -96,6 +96,7 @@ function createAtlas(labels: string[], subtitles: Record<number, string>, fontFa
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
