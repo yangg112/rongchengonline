@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>蓉城 Online · 成都核心区沙盘</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0; color:#1c3838; font:14px/1.5 "Microsoft YaHei",sans-serif;background:#f6f5ef;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+header,footer {display:flex;align-items:center;gap:18px;justify-content:space-between;padding:14px 22px}
+h1 {font-size:18px;line-height:1.35;letter-spacing:.06em;margin:0}
+small {color:#637976;letter-spacing:.09em;font-size:11px}
+nav {display:flex;flex-wrap:wrap;gap:4px}
+button {padding:7px 12px;border:0;color:inherit;background:transparent;font:inherit;border-radius:6px;cursor:pointer}
+button:hover {background:#e5e9df}
+button[aria-current=true] {background:#204945;color:white}
+main {min-height:0;position:relative;overflow:hidden}
+canvas {display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active {cursor:grabbing}
+aside,output {position:absolute;bottom:14px;left:18px;background:#fffff5f2;border-radius:7px;box-shadow:0 2px 9px #10262718;padding:9px 14px;max-width:calc(100% - 36px)}
+output {top:15px;bottom:auto}
+aside {pointer-events:none}
+footer {font-size:12px;flex-wrap:wrap;gap:8px;padding-block:10px}
+a {color:inherit;text-underline-offset:3px}
+footer a+a {margin-left:16px}
+@media(max-width:900px) {
+ header {align-items:flex-start;flex-direction:column;padding:10px 13px;gap:7px}
+ header div {display:flex;align-items:center;gap:14px}
+ button {font-size:13px;padding:6px 9px}
+ footer {padding:7px 12px;font-size:11px}
+ aside {font-size:12px}
+}
+</style>
+<header>
+  <div><h1>成都核心区沙盘</h1><small>蓉城 Online　V9 · L1</small></div>
+  <nav aria-label="审阅机位"></nav>
+</header>
+<main>
+  <canvas aria-label="可旋转的成都沙盘"></canvas>
+  <output>加载 Blender 模型中…</output>
+  <aside>拖动旋转 · 右键平移 · 滚轮缩放 · 点选建筑查高度</aside>
+</main>
+<footer>
+  <div><a href="/v9-first-districts.jpg" target="_blank">近景图集</a><a href="/v9-height-evidence.png" target="_blank">高度与来源</a><a href="/orthographic-overlay.jpg" target="_blank">正交叠图</a><a href="/l1-v9-city-overview.png" target="_blank">全域渲染</a></div>
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL</a>
+</footer>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module" src="/viewer.js"></script>
+</html>

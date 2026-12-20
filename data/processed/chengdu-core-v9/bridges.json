@@ -1,0 +1,5 @@
+[
+{"id":"renmin-south-bridge","name":"人民南路跨南河","riverId":"nan","position":[2.28,116.83],"roadIds":["road-1156259692-0-0","road-1313134122-0-0","road-8337739312-0-0","road-8342279312-0-0"],"source":"osm-tagged-bridge-crossing"},
+{"id":"dongmen","name":"东门大桥","riverId":"fu","position":[186.11,92.33],"roadIds":["road-1002879262-0-0","road-9254802272-0-0"],"source":"osm-tagged-bridge-crossing"},
+{"id":"jiuyan","name":"九眼桥","riverId":"downstream","position":[216.04,188.18],"roadIds":["road-1152272812-0-0","road-3379313882-0-0"],"source":"osm-tagged-bridge-crossing"}
+]

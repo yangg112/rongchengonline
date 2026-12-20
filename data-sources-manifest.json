@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19",
+  "updatedAt": "2026-12-20",
   "project": "RongchengOnline",
   "policies": {
     "privateReferences": "Keep originals outside tracked/public paths. User-authorized crops, vectorization, and tiles may be used for local review. Until publisher and redistribution rights are verified, neither original nor derivative imagery may enter production materials, builds, Git, public review, or a release.",
@@ -87,7 +87,7 @@
         "sha256": "fbe2e8d602d2fa11344ea656b33042e6c06ac18fabfd5f4a337df54b1077b1c4",
         "rasterPixels": [19456, 18688],
         "pixelSizeMetres": [0.5971642833947522, 0.5971643253871088],
-        "localDerivatives": "outputs/geo-2026/ (Git-ignored)",
+      "localDerivatives": "outputs/geo-2026/ and outputs/chengdu-v9-l1/*.sat.jpg (local review only, Git-ignored)",
       "status": "private-reference-only",
       "access": "No API key. Do not commit, publish, attach to GitHub, or include in builds."
     },
@@ -442,7 +442,8 @@
       "sourceUrl": "https://extract.bbbike.org/",
       "author": "OpenStreetMap contributors; BBBike service operators",
       "license": "ODbL-1.0 for the OSM-derived extract; service terms apply separately.",
-      "intendedUse": "Local-only audit of raw OSM tags and geometry matching against the locked v8 baseline. Do not overwrite v8 or publish the raw extract.",
+      "intendedUse": "Match registered footprints to locked v8 geometry for v9 height, building part and level attribution. No surveyed heights. Do not overwrite v8 or publish the raw extract.",
+      "derivedData": "data/processed/chengdu-core-v9/ (local game coordinates, ODbL-1.0)",
       "downloadPath": "data/raw/bbbike/chengdu-core.osm.pbf (local-only; ignored by Git)",
       "status": "downloaded-local-only-audited",
       "access": "The custom extract job completed. The exact extract URL contains raw geographic bounds and is intentionally not stored in tracked files. No credentials are needed to read the local PBF.",
