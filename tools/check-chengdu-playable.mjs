@@ -13,7 +13,11 @@ const browser=await chromium.launch({
 const errors=[];
 const evidence={};
 const saveKey='rongcheng.solo.v1';
-const viewport={width:1440,height:960};
+// The hosted runner rasterizes WebGL on the CPU. Keep the desktop controls
+// while limiting its pixels and allowing more wall time for real key travel.
+const softwareCI=process.env.CI==='true';
+const viewport=softwareCI?{width:960,height:720}:{width:1440,height:960};
+const driveTimeout=softwareCI?70_000:22_000;
 function monitor(page) {
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{if (message.type()==='error') errors.push(message.text());});
@@ -40,7 +44,11 @@ async function waitForPosition(page,from,distance,axis,direction) {
 async function driveToTarget(page,hint) {
   await page.keyboard.down('w');
   try {
-    await page.locator('.objective-destination').getByText(hint,{exact:false}).waitFor({timeout:22_000});
+    await page.locator('.objective-destination').getByText(hint,{exact:false}).waitFor({timeout:driveTimeout});
+  } catch (error) {
+    const runtime=await state(page);
+    const objective=await page.locator('.objective-destination').textContent();
+    throw new Error(`Did not reach "${hint}" from the keyboard. Objective: ${objective}; runtime: ${JSON.stringify(runtime)}`,{cause:error});
   } finally { await page.keyboard.up('w'); }
 }
 async function profile(page) {

@@ -62,3 +62,4 @@ node tools/check-chengdu-playable.mjs
 ```
 
 本机详细截图和测试数据在 `outputs/chengdu-playable/`。GitHub Actions 另保存浏览器回归结果作为工作流产物。
+托管 CI 用软件渲染跑实际按键操作，桌面截图设为 960×720，并给地图中的实际移动留出更长的等待时间。性能表仍使用实机 Edge 的 1440×960 结果。
