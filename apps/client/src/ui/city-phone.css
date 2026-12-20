@@ -1,11 +1,13 @@
 
 .phone-launch,
 .city-phone {
-  --phone-ink: #193831;
-  --phone-paper: #fff7e5;
-  --phone-green: #1c4d40;
-  --phone-orange: #ffbd67;
-  --phone-muted: #506a5e;
+  --phone-ink: #152f31;
+  --phone-paper: #f8f8f1;
+  --phone-green: #164641;
+  --phone-orange: #eec38c;
+  --phone-muted: #4d6463;
+  --phone-line: #dce5dc;
+  -webkit-tap-highlight-color: transparent;
   font-family: inherit;
 }
 
@@ -62,21 +64,21 @@
   position: fixed;
   inset: auto 24px 24px auto;
   width: min(352px, calc(100vw - 32px));
-  height: min(570px, calc(100dvh - 40px));
+  height: min(692px, calc(100dvh - 42px));
   max-width: none;
   max-height: none;
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border: 7px solid #193831;
-  border-radius: 28px;
+  border: 6px solid #162c2b;
+  border-radius: 30px;
   background: var(--phone-paper);
   color: var(--phone-ink);
   box-shadow: 0 16px 48px #132a2473;
 }
 
 .city-phone[open] { display: flex; flex-direction: column; }
-.city-phone::backdrop { background: #14241c38; }
+.city-phone::backdrop { background: #11252654; }
 .city-phone button { font-family: inherit; cursor: pointer; }
 .city-phone button:disabled { cursor: default; }
 .city-phone :focus-visible, .phone-launch:focus-visible { outline: 2px solid #ce7825; outline-offset: 3px; }
@@ -95,13 +97,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 17px 13px;
-  background: var(--phone-green);
+  padding: 23px 20px 15px;
+  background: radial-gradient(ellipse at 88% 115%,#32675e 2%,transparent 58%),linear-gradient(125deg,#142f32,#1b4b44);
   color: var(--phone-paper);
 }
 
-.phone-header h1 { margin: 0; font-size: 23px; letter-spacing: 0.07em; }
-.phone-header p { margin: 3px 0 0; font-size: 12px; color: #cfebd7; }
+.phone-header h1 { margin: 0; font-size: 27px; letter-spacing: -.035em; font-weight: 750; }
+.phone-header p { margin: 4px 0 0; font-size: 11px; color: #d3e6db; }
 .phone-close {
   width: 34px;
   height: 34px;
@@ -117,8 +119,8 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  padding: 11px 12px;
-  border-bottom: 1px solid #dacfb8;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--phone-line);
 }
 
 .phone-app {
@@ -128,27 +130,33 @@
   gap: 3px;
   padding: 5px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 12px;
   background: transparent;
   color: var(--phone-ink);
   font-size: 12px;
 }
 .phone-app:hover,
-.phone-app[aria-current="page"] { background: #e4ebd9; border-color: #c6d3b7; }
+.phone-app[aria-current="page"] { background: #ebf0e8; border-color: #dce5d8; font-weight: 700; }
 .phone-app-icon {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: #d4e1ca;
+  background: #e6ece3;
   font-weight: 800;
 }
-.phone-app[aria-current="page"] .phone-app-icon { background: var(--phone-orange); }
+.phone-app[aria-current="page"] .phone-app-icon { background: var(--phone-green); color: #f4fff2; }
+.phone-app-icon svg { width: 17px; height:17px; fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
 
-.phone-content { min-height: 0; padding: 13px 16px; flex: 1; overflow: auto; }
-.phone-content h2 { margin: 0 0 10px; font-size: 18px; }
-.phone-card { padding: 13px; margin: 0 0 8px; border: 1px solid #e4d5b8; border-radius: 12px; background: #fffdf4; }
+.phone-content { min-height: 0; padding: 15px 17px; flex: 1; overflow: auto; overscroll-behavior:contain; scrollbar-color:#a8beb2 transparent; scrollbar-width:thin; }
+.phone-page-heading { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
+.phone-page-heading span { color:var(--phone-muted); font-size:11px; }
+.phone-content h2 { margin: 0; font-size: 20px; }
+.phone-card { padding: 14px; margin: 0 0 9px; border: 1px solid var(--phone-line); border-radius: 14px; background: #fffef8; }
+.phone-route { background:linear-gradient(150deg,#f1f5eb,#fffef8 72%); }
+.phone-order-utilities { display:flex; flex-wrap:wrap; gap:8px; }
+.phone-order-utilities button[hidden] { display:none; }
 .phone-route strong { font-size: 15px; }
 .phone-route-line { line-height: 1.4; color: var(--phone-muted); }
 .phone-eyebrow, .phone-note, .phone-deadline {
@@ -173,11 +181,11 @@
 
 .phone-map {
   position: relative;
-  width: min(100%, 225px);
+  width: 100%;
   aspect-ratio: 1;
   margin: 0 auto 8px;
-  border: 1px solid #bdcaae;
-  border-radius: 12px;
+  border: 1px solid #cad9d4;
+  border-radius: 14px;
   overflow: hidden;
   background: #dee6d2;
 }
@@ -209,12 +217,30 @@
 }
 .phone-map-section + .phone-map-section { margin-top: 16px; }
 .phone-map-heading { margin: 0 0 5px; font-size: 14px; }
+.phone-local-header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px; }
+.phone-map-neighborhood { margin:0; color:var(--phone-muted); font-size:11px; }
+.phone-local-header .phone-read { margin:0; flex-shrink:0; }
+.phone-map-attribution { display:block; color:#4f6762; font-size:10px; line-height:1.4; margin-top:5px; }
+.phone-route-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.phone-route-overlay polyline { fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke; }
+.phone-route-overlay .route-casing { stroke:white;stroke-width:7px; }
+.phone-route-overlay .route-stroke { stroke:#176dce;stroke-width:3.4px; }
+.phone-nav-summary { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 11px; background:#eaf1ed; border:1px solid #d8e6df; border-radius:11px; }
+.phone-nav-summary[data-status="ready"] { background:#e8f2fa; border-color:#d7e8f7; }
+.phone-nav-text { display:grid; gap:4px; min-width:0; }
+.phone-nav-text strong { font-size:13px; }
+.phone-nav-text span { font-size:11px; line-height:1.35; color:#455d62; }
+.phone-nav-action { flex-shrink:0; margin:0!important; }
+.phone-nav-action[hidden] { display:none; }
+.phone-places { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0 6px; }
+.phone-place { color:#234b46; background:#f3f6ef; justify-content:center; border:1px solid #d8e5da; border-radius:22px; font-size:11px; padding:6px 10px; min-height:30px; }
 .phone-map-location {
   margin: 0 0 8px;
   color: #164f94;
   font-size: 12px;
   font-weight: 700;
 }
+.phone-local-header .phone-map-location { margin:0; color:#225d75; }
 .phone-atlas-axis {
   position: absolute;
   inset: 0;
@@ -302,7 +328,7 @@
 }
 .phone-district-detail { margin-top: 8px; }
 .phone-district-detail strong { display: block; margin-bottom: 5px; font-size: 15px; }
-.phone-north { position: absolute; top: 8px; left: 9px; font-size: 12px; font-weight: 700; }
+.phone-north { position:absolute; z-index:2; top:7px; right:8px; padding:4px 6px; background:#fffcf3eb; border:1px solid #dbe4d5; border-radius:6px; font-size:10px; font-weight:700; }
 .phone-pin {
   position: absolute;
   display: grid;
@@ -318,7 +344,10 @@
 .phone-pin.pickup { background: #f4af54; }
 .phone-pin.delivery { background: #a3deb6; }
 .phone-pin.wayfinding { width: 18px; height: 18px; border-radius: 4px; background: #405552; color: white; }
-.phone-pin.you { z-index: 1; width: 12px; height: 12px; background: #1858af; border: 2px solid white; }
+.phone-pin.active { box-shadow:0 0 0 3px #fffbefd9; z-index:1; }
+.phone-pin.manual-goal { background:#275fba;color:white; }
+.phone-pin.you { z-index: 2; width: 20px; height: 20px; background: #1858af; border: 2px solid white; box-shadow:0 1px 5px #11294760; pointer-events:none; }
+.phone-pin.you svg { width:13px;height:13px;fill:white;transform:rotate(var(--marker-angle,0deg)); }
 .phone-pin[hidden] { display: none; }
 
 .phone-wallet { background: var(--phone-green); color: var(--phone-paper); }
@@ -331,11 +360,14 @@
 .phone-feedback { margin: 0; padding: 0 16px; font-size: 12px; color: #85430e; }
 .phone-feedback:not(:empty) { padding-bottom: 7px; }
 .phone-footer { text-align: center; border-top: 1px solid #e6dbc2; padding: 8px; font-size: 11px; color: var(--phone-muted); }
+.phone-footer::after { content:''; display:block; width:54px; height:3px; margin:6px auto 0; background:#aabcaf; border-radius:12px; }
 
 @media (max-width: 600px) {
   .phone-launch, .city-phone { right: 14px; bottom: 14px; }
   .phone-launch kbd { display: none; }
   .phone-launch { gap: 5px; padding: 5px 7px; font-size: 12px; }
+  .city-phone { width: min(390px, calc(100vw - 22px)); right:max(11px,env(safe-area-inset-right)); bottom:max(11px,env(safe-area-inset-bottom)); height:min(716px, calc(100dvh - 24px)); }
+  .phone-place { min-height:34px; }
   .phone-city-map { min-height: 210px; }
 }
 

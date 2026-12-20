@@ -553,7 +553,7 @@ def export_actor(name, mats, out, review, body):
     root = parent_object(name)
     for key, pivot, batch in body:
         bone = parent_object(key, root)
-        bone.location = blender_point(*pivot)
+        bone.location = blender_point(pivot[0],pivot[1],0)
         batch.emit(bone, pivot[:2], mats)
         for child in bone.children:
             child.location.z = -pivot[2]
@@ -619,29 +619,45 @@ def rider(mats, out, review):
         ("leftArm",(-.24,0,1.24),left_arm),("rightArm",(.24,0,1.24),right_arm)])
 
 
-def scooter(mats, out, review):
+def scooter(mats, out, review, articulated=False):
     model = Batch()
+    wheels=[]
     for z in [-.49,.48]:
-        oval_mesh(model,0,z,.225,.087,.225,.225,"charcoal",12,6)
-        oval_mesh(model,0,z,.225,.092,.123,.123,"grey",10,5)
+        wheel=Batch() if articulated else model
+        wheels.append(wheel)
+        oval_mesh(wheel,0,z,.225,.087,.225,.225,"charcoal",12,6)
+        oval_mesh(wheel,0,z,.225,.092,.123,.123,"grey",10,5)
         for x in (-.105,.105):
-            oval_mesh(model,x,z,.225,.019,.055,.055,"charcoal",8,4)
+            oval_mesh(wheel,x,z,.225,.019,.055,.055,"charcoal",8,4)
     oval_mesh(model,0,-.24,.39,.218,.43,.15,"teal",10,6)
     oval_mesh(model,0,.38,.47,.166,.19,.283,"teal",10,6)
     model.block(0,.01,.27,.33,.59,.09,"charcoal")
     oval_mesh(model,0,-.24,.68,.194,.274,.067,"charcoal",10,5)
-    model.block(0,.37,.62,.063,.059,.42,"grey")
-    model.block(0,.40,1.05,.59,.067,.06,"charcoal")
+    cockpit=Batch() if articulated else model
+    column_z=.20 if articulated else .40
+    if articulated:
+        # Rear-swept steering column brings the grips within the rider's reach.
+        ring=lambda z,y:[blender_point(x,z+dz,y) for x,dz in [(-.036,-.035),(.036,-.035),(.036,.035),(-.036,.035)]]
+        low,high=ring(.37,.61),ring(column_z,1.075)
+        for i in range(4): model.face("grey",[low[i-1],low[i],high[i],high[i-1]])
+        model.face("grey",high)
+    else:
+        model.block(0,.37,.62,.063,.059,.42,"grey")
+    cockpit.block(0,column_z,1.05,.59,.067,.06,"charcoal")
     model.block(0,-.56,.61,.39,.35,.30,"rust")
     model.block(0,-.56,.895,.41,.365,.042,"charcoal")
     model.block(0,-.736,.78,.21,.024,.047,"white")
     for x in [-.262,.262]:
-        model.block(x,.395,1.09,.032,.038,.135,"grey")
-        oval_mesh(model,x,.395,1.25,.069,.035,.056,"glass",8,4)
+        cockpit.block(x,column_z-.005,1.09,.032,.038,.135,"grey")
+        oval_mesh(cockpit,x,column_z-.005,1.25,.069,.035,.056,"glass",8,4)
     oval_mesh(model,0,.545,.62,.124,.035,.072,"white",8,4)
     oval_mesh(model,0,-.65,.46,.087,.023,.044,"rust",8,4)
     model.block(0,-.681,.373,.114,.019,.034,"white")
-    return export_actor("scooter",mats,out,review,[("frame",(0,0,0),model)])
+    body=[("frame",(0,0,0),model)]
+    if articulated:
+        body += [("rearWheel",(0,-.49,.225),wheels[0]),("frontWheel",(0,.48,.225),wheels[1]),
+                 ("steering",(0,column_z,1.06),cockpit)]
+    return export_actor("scooter",mats,out,review,body)
 
 
 def scale_references(mats, out):

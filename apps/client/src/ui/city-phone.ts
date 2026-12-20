@@ -12,17 +12,27 @@ import {
 import { createSliceMap, createTianfuMap } from './tianfu-map.js';
 import { SLICE_BOUNDS, SLICE_ROUTES, type SliceData } from '../simulation/chengdu-slice.js';
 import type { PlayableMap } from '../renderer/chengdu-playable-scene.js';
+import type { Place, RouteView } from './route-guidance.js';
 
 type Page = 'orders' | 'map' | 'wallet' | 'inbox';
 type JobRoute = { pickup: CityMovementInput & { name: string }; delivery: CityMovementInput & { name: string }; reward: number };
 const apps: { id: Page; icon: string; title: string }[] = [
-  { id: 'orders', icon: '单', title: '订单' },
-  { id: 'map', icon: '图', title: '地图' },
-  { id: 'wallet', icon: '币', title: '钱包' },
-  { id: 'inbox', icon: '信', title: '消息' },
+  { id: 'orders', icon: 'M5 8h14l1 12H4L5 8Zm4 2V7a3 3 0 0 1 6 0v3', title: '订单' },
+  { id: 'map', icon: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15', title: '地图' },
+  { id: 'wallet', icon: 'M3 7a2 2 0 0 1 2-2h12v4m1 10H5a2 2 0 0 1-2-2V7m0 2h16a2 2 0 0 1 2 2v1m0 0h-5a2 2 0 1 0 0 4h5v-4Zm0 4v1a2 2 0 0 1-2 2h-1', title: '钱包' },
+  { id: 'inbox', icon: 'M4 4h16v13H9l-5 4V4Zm4 5h8m-8 4h5', title: '消息' },
 ];
 
 const number = new Intl.NumberFormat('zh-CN');
+const svgNS='http://www.w3.org/2000/svg';
+function glyph(d:string) {
+  const svg=document.createElementNS(svgNS,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svgNS,'path');
+  path.setAttribute('d',d);svg.append(path);
+  return svg;
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, label?: string) {
   const node = document.createElement(tag);
@@ -60,6 +70,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   canOpen?(): boolean;
   onToggle(open: boolean): void;
   onCommand(command: DeliveryCommand): void;
+  onNavigate?(goal:Place|undefined):void;
 }, layout?: 'tianfu', slice?: SliceData, playable?: PlayableMap) {
   const isTianfu = layout === 'tianfu';
   const districtName = playable ? '天府广场 · 城西' : slice ? '天府广场 · 春熙路' : isTianfu ? TIANFU_NAME : '春熙路';
@@ -80,11 +91,11 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   const currentDistrict = districts.find((district) => district.districtId === districtId)!;
   const defaultRoute = playable?.routes[0] ?? (slice ? SLICE_ROUTES[0]! : isTianfu ? TIANFU_ROUTES[0] : DELIVERY_ROUTE);
   const launch = button('phone-launch', '', () => setOpen(true));
-  launch.setAttribute('aria-label', '打开蓉城通');
+  launch.setAttribute('aria-label', '打开 RPhone');
   launch.setAttribute('aria-haspopup', 'dialog');
   const badge = element('span', 'phone-badge');
   badge.hidden = true;
-  launch.append(element('span', 'phone-icon', '蓉'), element('span', 'phone-launch-label', '蓉城通'), element('kbd', '', 'M'), badge);
+  launch.append(element('span', 'phone-icon', 'R'), element('span', 'phone-launch-label', 'RPhone'), element('kbd', '', 'M'), badge);
 
   const dialog = element('dialog', 'city-phone');
   dialog.setAttribute('aria-labelledby', 'phone-title');
@@ -92,21 +103,22 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   speaker.setAttribute('aria-hidden', 'true');
   const header = element('header', 'phone-header');
   const heading = element('div', '');
-  const title = element('h1', '', '蓉城通');
+  const title = element('h1', '', 'RPhone');
   title.id = 'phone-title';
-  heading.append(title, element('p', '', `${districtName} · 街区服务`));
+  heading.append(title, element('p', 'phone-area', `${districtName} · 城市随身服务`));
   const close = button('phone-close', '×', () => setOpen(false));
   close.setAttribute('aria-label', '收起手机');
   header.append(heading, close);
 
   const tabs = element('nav', 'phone-apps');
-  tabs.setAttribute('aria-label', '蓉城通应用');
+  tabs.setAttribute('aria-label', 'RPhone 应用');
   const appButtons = new Map<Page, HTMLButtonElement>();
   const inboxBadge = element('span', 'phone-badge');
   inboxBadge.hidden = true;
   for (const app of apps) {
     const item = button('phone-app', '', () => { page = app.id; render(); });
-    item.append(element('span', 'phone-app-icon', app.icon), element('span', '', app.title));
+    const symbol=element('span','phone-app-icon');symbol.append(glyph(app.icon));
+    item.append(symbol, element('span', '', app.title));
     if (app.id === 'inbox') item.append(inboxBadge);
     appButtons.set(app.id, item);
     tabs.append(item);
@@ -115,7 +127,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   const content = element('section', 'phone-content');
   const feedback = element('p', 'phone-feedback');
   feedback.setAttribute('role', 'status');
-  const footer = element('footer', 'phone-footer', '收起手机后继续移动');
+  const footer = element('footer', 'phone-footer', '收起后继续探索');
   dialog.append(speaker, header, tabs, content, feedback, footer);
   container.append(launch, dialog);
 
@@ -127,6 +139,9 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   let pending = false;
   let nearby = false;
   let position: CityMovementInput = { x: 0, z: 0 };
+  let facing = Math.PI;
+  let route:RouteView|undefined;
+  let refreshGuide: (()=>void)|undefined;
   let selectedDistrict = currentDistrict;
   let notice = '';
   let vehicleNotice = '';
@@ -187,13 +202,18 @@ export function createCityPhone(container: HTMLElement, callbacks: {
     cancelButton = undefined;
     refreshMapLocation = undefined;
     refreshMapStops = undefined;
+    refreshGuide = undefined;
     deadline = undefined;
     for (const [id, item] of appButtons) {
       if (page === id) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     }
 
-    content.replaceChildren(element('h2', '', apps.find((app) => app.id === page)!.title));
+    content.scrollTop=0;
+    const subordinate={orders:'本地配送',map:'北向地图',wallet:'街区账户',inbox:'服务通知'};
+    const appHeading=element('div','phone-page-heading');
+    appHeading.append(element('h2','',apps.find((app) => app.id === page)!.title),element('span','',subordinate[page]));
+    content.replaceChildren(appHeading);
     if (page === 'orders') {
       const route = element('div', 'phone-card phone-route');
       const routeStatus = element('p', 'phone-eyebrow');
@@ -213,10 +233,17 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         const order = profile?.order;
         if (order && deliveryTarget(order)) callbacks.onCommand({ action: 'cancel', orderId: order.id });
       });
+      const showMap=button('phone-read phone-order-map','查看配送地图',()=>{
+        callbacks.onNavigate?.(undefined);
+        fullPlayableMap=false;
+        page='map';render();appButtons.get('map')?.focus();
+      });
       actionButton = action;
       cancelButton = cancel;
       deadline = countdown;
-      content.append(route, action, note, cancel);
+      const utilities=element('div','phone-order-utilities');
+      utilities.append(showMap,cancel);
+      content.append(route, action, note, utilities);
 
       refreshOrders = () => {
         const order = profile?.order;
@@ -239,6 +266,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         if (note.hidden !== hideDetails) note.hidden = hideDetails;
         if (countdown.hidden !== hideDetails) countdown.hidden = hideDetails;
         if (cancel.hidden !== hideDetails) cancel.hidden = hideDetails;
+        showMap.hidden=hideDetails;
       };
       refreshOrders();
     } else if (page === 'map') {
@@ -304,13 +332,18 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         atlas.append(item);
       }
       selectDistrict(selectedDistrict);
-      const location = element('p', 'phone-map-location');
+      const location = element('p', 'phone-map-neighborhood');
       mapSection.append(atlasHeading, location, atlas, mapLegend([
         ['current', '所在片区'], ['playable', '可玩'], ['locked', '锁定'], ['horizon', '远景'],
       ]), detail);
 
-      const localSection = element('section', 'phone-map-section');
-      localSection.append(element('h3', 'phone-map-heading', `${districtName}局部导航`));
+      const localSection = element('section', 'phone-map-section phone-local-section');
+      const localHeader=element('div','phone-local-header');
+      const localLocation=element('p','phone-map-location phone-map-neighborhood');
+      const localTitle=element('div','');
+      localTitle.append(element('h3', 'phone-map-heading', `${districtName}局部导航`),localLocation);
+      localHeader.append(localTitle);
+      localSection.append(localHeader);
       const activeJob=deliveryTarget(profile?.order) ? profile?.order : undefined;
       let mapWindow: readonly [number,number,number,number] | undefined;
       if (playable && activeJob) {
@@ -322,19 +355,21 @@ export function createCityPhone(container: HTMLElement, callbacks: {
             render();
             content.querySelector<HTMLButtonElement>('.phone-map-zoom')?.focus();
           });
-          localSection.append(toggle);
+          localHeader.append(toggle);
           if (!fullPlayableMap) {
-            const side=Math.max(88,Math.max(...xs)-Math.min(...xs)+44,Math.max(...zs)-Math.min(...zs)+44);
-            const left=(Math.min(...xs)+Math.max(...xs)-side)/2;
-            const top=(Math.min(...zs)+Math.max(...zs)-side)/2;
-            mapWindow=[left,top,left+side,top+side];
+            const h=Math.max(69,(Math.max(...xs)-Math.min(...xs)+36)*.70,Math.max(...zs)-Math.min(...zs)+36);
+            const w=h/.70;
+            const left=(Math.min(...xs)+Math.max(...xs)-w)/2;
+            const top=(Math.min(...zs)+Math.max(...zs)-h)/2;
+            mapWindow=[left,top,left+w,top+h];
           }
         }
       }
       const map = element('div', 'phone-map');
-      map.setAttribute('role', 'img');
-      map.setAttribute('aria-label', `${districtName}局部地图，含玩家、取餐点、送达点及方向牌`);
+      map.setAttribute('role', 'group');
+      map.setAttribute('aria-label', `${districtName}局部地图，含玩家、取餐点、送达点及地标`);
       const mapScale = 100 / (worldLimit * 2);
+      let credit:HTMLAnchorElement|undefined;
       const addStreet = (point: CityMovementInput, width: number, height: number, kind = '') => {
         const street = element('span', `phone-local-street ${kind}`);
         drawPosition(street, point);
@@ -354,11 +389,10 @@ export function createCityPhone(container: HTMLElement, callbacks: {
           }
           map.append(image);
         } else if (slice) map.append(createSliceMap(slice));
-        const credit = element('a', 'phone-map-attribution', playable?.attribution ?? slice!.attribution);
+        credit = element('a', 'phone-map-attribution', playable?.attribution ?? slice!.attribution);
         credit.href = 'https://www.openstreetmap.org/copyright';
         credit.target = '_blank';
         credit.rel = 'noopener';
-        localSection.append(credit);
       } else if (isTianfu) {
         map.append(createTianfuMap());
       } else {
@@ -368,23 +402,79 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         for (const z of crossStreetZ) addStreet({ x: 0, z }, worldLimit * 2, crossStreetWidth);
       }
       map.append(element('span', 'phone-north', '↑ 北'));
+      const routeSvg=document.createElementNS(svgNS,'svg');
+      routeSvg.classList.add('phone-route-overlay');
+      routeSvg.setAttribute('aria-hidden','true');
+      routeSvg.setAttribute('preserveAspectRatio','none');
+      const routeOutline=document.createElementNS(svgNS,'polyline');
+      routeOutline.classList.add('route-casing');
+      const routeStroke=document.createElementNS(svgNS,'polyline');
+      routeStroke.classList.add('route-stroke');
+      routeSvg.append(routeOutline,routeStroke);
+      if (playable) {
+        const [x,z,X,Z]=mapWindow ?? playable.bounds;
+        map.style.aspectRatio=String((X-x)/(Z-z));
+        routeSvg.setAttribute('viewBox',`${x} ${z} ${X-x} ${Z-z}`);
+        map.append(routeSvg);
+      }
       const pickup = element('span', 'phone-pin pickup', '取');
       const delivery = element('span', 'phone-pin delivery', '送');
       const mapPlayer = element('span', 'phone-pin you');
+      mapPlayer.append(glyph('M12 3 5 19l7-3 7 3L12 3Z'));
+      const destination=element('span','phone-pin manual-goal','终');
+      destination.hidden=true;
       const exits = playable?.exits ?? (slice ? [
         { x: 0, z: 0, name: '天府广场' }, { x: 12, z: -61, name: '成都体育中心' },
         { x: 126, z: 23, name: '春熙路' }, { x: 174, z: 42, name: '太古里' },
       ] : isTianfu ? TIANFU_EXITS : [{ ...KUANZHAI_WALK_ENTRANCE, name: '宽窄巷子方向牌' }]);
       for (const exit of exits) {
-        const sign = element('span', 'phone-pin wayfinding', '牌');
+        if (mapWindow) continue;
+        const sign = playable ? button('phone-pin wayfinding','◆',()=>{
+          callbacks.onNavigate?.(exit);
+        }) : element('span', 'phone-pin wayfinding', '牌');
         sign.title = exit.name;
+        if (playable) sign.setAttribute('aria-label',`导航至${exit.name}`);
         drawPosition(sign,exit,mapWindow);
         map.append(sign);
       }
-      map.append(pickup, delivery, mapPlayer);
+      map.append(pickup, delivery, destination, mapPlayer);
+      const routeInfo=element('div','phone-nav-summary');
+      const routeText=element('div','phone-nav-text');
+      const routeTitle=element('strong','');
+      const routeNote=element('span','');
+      routeText.append(routeTitle,routeNote);
+      const routeAction=button('phone-read phone-nav-action','结束导航',()=>callbacks.onNavigate?.(undefined));
+      routeInfo.append(routeText,routeAction);
+      let lastRoute:RouteView|null|undefined=null;
+      let lastPoints:RouteView['points']|undefined;
+      refreshGuide=()=>{
+        if (!playable || lastRoute===route) return;
+        lastRoute=route;
+        const manual=Boolean(route?.goal && route.manual);
+        if (destination.hidden===manual) destination.hidden=!manual;
+        if (manual) drawPosition(destination,route!.goal!,mapWindow);
+        if (lastPoints!==route?.points) {
+          lastPoints=route?.points;
+          const points=route?.status==='ready' ? route.points.map(({x,z})=>`${x.toFixed(2)},${z.toFixed(2)}`).join(' ') : '';
+          routeOutline.setAttribute('points',points);
+          routeStroke.setAttribute('points',points);
+        }
+        routeInfo.dataset.status=route?.status ?? 'idle';
+        const title=route?.goal ? `${manual?'导航至 · ':''}${route.goal.name}` : '探索城西街区';
+        const note=route?.status==='searching' ? '正在查找可通行路线…'
+          : route?.status==='ready' ? `沿蓝线行进${route.meters===undefined?'':` · 剩余约 ${Math.ceil(route.meters)} 米`}`
+          : route?.status==='unavailable' ? '暂未找到可通行路线，请查看地标位置'
+          : route?.status==='arrived' ? '已抵达目的地' : '点地图地标或下方地点开始导航';
+        if(routeTitle.textContent!==title) routeTitle.textContent=title;
+        if(routeNote.textContent!==note) routeNote.textContent=note;
+        routeAction.hidden=!manual;
+      };
       refreshMapStops = () => {
         const order = profile?.order;
         const active = deliveryTarget(order) ? order : undefined;
+        pickup.hidden=delivery.hidden=Boolean(playable && !active);
+        pickup.classList.toggle('active',Boolean(active?.status==='heading_to_pickup'));
+        delivery.classList.toggle('active',Boolean(active?.status==='heading_to_delivery'));
         drawPosition(pickup,active?.pickup ?? nextRoute.pickup,mapWindow);
         drawPosition(delivery,active?.delivery ?? nextRoute.delivery,mapWindow);
       };
@@ -413,15 +503,30 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         const label=district?.isPlayable ? `当前位置 · ${playerDistrict?.name ?? district.name}` : '当前位置 · 不在已开放片区';
         if (label!==previousLocation) {
           location.textContent=label;
+          localLocation.textContent=label;
           previousLocation=label;
         }
-        if (!mapPlayer.hidden) drawPosition(mapPlayer,position,mapWindow);
+        if (!mapPlayer.hidden) {
+          drawPosition(mapPlayer,position,mapWindow);
+          const angle=`${Math.round((Math.PI-facing)*180/Math.PI)}deg`;
+          if(mapPlayer.style.getPropertyValue('--marker-angle')!==angle) mapPlayer.style.setProperty('--marker-angle',angle);
+        }
+        refreshGuide?.();
       };
       refreshMapStops();
       refreshMapLocation();
       localSection.append(map, mapLegend([
         ['current', '你的位置'], ['pickup', '取餐点'], ['delivery', '送达点'], ['wayfinding', '道路方向牌'],
       ]));
+      if (playable) {
+        const quick=element('div','phone-places');
+        for (const exit of exits) quick.append(button('phone-place',exit.name,()=>{
+          if (mapWindow) {fullPlayableMap=true;render();}
+          callbacks.onNavigate?.(exit);
+        }));
+        localSection.append(routeInfo,quick);
+      }
+      if (credit) localSection.append(credit);
       if (isTianfu) content.append(localSection, mapSection);
       else content.append(mapSection, localSection);
     } else if (page === 'wallet') {
@@ -493,7 +598,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         const label = unread > 9 ? '9+' : String(unread);
         if (node.textContent !== label) node.textContent = label;
       }
-      const launchLabel = unread ? `打开蓉城通，${unread} 条未读消息` : '打开蓉城通';
+      const launchLabel = unread ? `打开 RPhone，${unread} 条未读消息` : '打开 RPhone';
       if (launch.getAttribute('aria-label') !== launchLabel) launch.setAttribute('aria-label', launchLabel);
       if (dialog.open && refreshOrders) {
         refreshOrders();
@@ -512,9 +617,11 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         }
       }
     },
-    updateLocation(next: CityMovementInput, near: boolean) {
+    updateLocation(next: CityMovementInput, near: boolean, playerFacing=Math.PI, guidance?:RouteView) {
       position = next;
       nearby = near;
+      facing=playerFacing;
+      route=guidance;
       if (!dialog.open) return;
       refreshMapLocation?.();
       updateControls();

@@ -117,6 +117,24 @@ for label, group, p in [("sports-centre","07",footprints["sports-center"]),
     count(label, (hit(group,*edge.interpolate(i/128, normalized=True).coords[0], .06) for i in range(128)))
 
 build = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
+if build.get("groundRevision")==1:
+    road_faces=defaultdict(list)
+    bark_faces=defaultdict(list)
+    for obj in scene.objects:
+        if obj.type!="MESH": continue
+        group,material=obj["layer"][:2],obj.active_material.name
+        if group=="03" and material in ("primary","street","path","sidewalk","curb"):
+            road_faces[material].append(obj)
+        if material=="bark": bark_faces[group].append(BVHTree.FromObject(obj,depsgraph))
+    count("surfaceMeshes",(bool(road_faces[key]) for key in ("primary","street","path","sidewalk","curb")))
+    curbs=[v.co.z for obj in road_faces["curb"] for v in obj.data.vertices]
+    count("roadFoundation", (min(curbs)<-.0119, max(curbs)>.03))
+    def rooted(record):
+        group,x,z,base,support,_=record
+        origin=Vector((x,-z,base-.015))
+        hits=[mesh.ray_cast(origin,Vector((0,0,1)),.040)[0] for mesh in bark_faces[group]]
+        return base < support and any(h is not None and abs(h.z-base)<.003 for h in hits)
+    count("seatedTreeRoots",(rooted(t) for t in build["treeContacts"]))
 if build.get("entryRevision")==3:
     def entry_height(x,z,ceiling=.5):
         ray=Vector((x,-z,ceiling))

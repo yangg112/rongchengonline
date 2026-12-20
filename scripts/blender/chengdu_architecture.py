@@ -38,6 +38,7 @@ SURFACES = {
     "lawn":("lawn",6), "moss":("lawn",5), "garden":("foliage",2),
     "wornstep":("apron",3.5), "darkwood":("wood",2.5), "stucco":("pale",6),
     "basalt":("asphalt",3.2), "street":("asphalt",5.8), "board":("flag",5.0),
+    "sidewalk":("flag",3.8), "curb":("pale",3.5),
     "low":("ceramic",3.2), "mid":("pale",4.6), "terrace":("apron",4.6),
 }
 PALETTE = {
@@ -54,7 +55,7 @@ PALETTE = {
     "reed":"a98b5d","plume":"d7c39d","cladding":"d3c5a8","frit":"495758",
     "weathered":"9a7253","truss":"e6d8ba",
     "darkwood":"352c23","wornstep":"bab2a2","stucco":"d0c7b4","laneglass":"46534d",
-    "bamboo":"b69860","wicker":"86714b"
+    "bamboo":"b69860","wicker":"86714b","sidewalk":"cfc9ba","curb":"b0ab9e"
 }
 
 
@@ -657,6 +658,8 @@ class Architecture:
     def tree(self,x,z,size,base):
         rng=self.rng
         size*=rng.uniform(.79,1.13)
+        group=self.model.group
+        previous={key:len(vs) for (layer,key),(vs,_) in self.model.mesh.items() if layer==group}
         self.rod((x,z,base),(x+.05*size,z,base+.72*size),.058*size,"bark",6,.028*size)
         phase=rng.random()*tau
         color=rng.choice(["leaf","olive","jade","pine","garden","garden"])
@@ -694,6 +697,8 @@ class Architecture:
                     self.face("pine",pts[::-1])
                 prev=pts
             self.face("garden",pts)
+        self.model.roots.append((group,x,z,base,.057*size,[(vs,previous.get(key,0),len(vs))
+            for (layer,key),(vs,_) in self.model.mesh.items() if layer==group and len(vs)>previous.get(key,0)]))
 
     def lantern(self,x,z,y,scale=1):
         if scale!=1:

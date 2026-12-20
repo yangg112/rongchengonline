@@ -21,6 +21,7 @@ import {
 } from '../simulation/tianfu-layout.js';
 import { createHud } from '../ui/hud.js';
 import { createWardrobe } from '../ui/wardrobe.js';
+import { createRouteGuidance } from '../ui/route-guidance.js';
 import { createSliceCollision, SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
@@ -49,7 +50,7 @@ function vehicleErrorText(code: string): string {
   switch (code) {
     case 'insufficient_funds': return '蓉币余额不足';
     case 'phone_open': return '收起手机后再上下车';
-    case 'phone_closed': return '请在蓉城通的钱包里升级';
+    case 'phone_closed': return '请在 RPhone 钱包里升级';
     default: return '载具服务暂不可用，请稍后重试';
   }
 }
@@ -157,6 +158,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let pendingAction: ReturnType<typeof setTimeout> | undefined;
   let pendingMount: { mounted: boolean; timeout: ReturnType<typeof setTimeout> } | undefined;
   let wardrobeOpen = false;
+  const routing=playable?.routing();
+  const routeGuide=routing && createRouteGuidance(routing.request);
   const phone = createCityPhone(container, {
     canOpen:()=>!wardrobeOpen,
     onToggle(open) {
@@ -165,6 +168,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       connection?.setPhoneOpen(open);
     },
     onCommand: sendDelivery,
+    onNavigate:goal=>routeGuide?.select(goal),
   }, soloCity ? 'tianfu' : undefined, sliceData, playable?.map);
   const closet=playableScene && createWardrobe(container,playableScene.courier,browserStorage,
     ()=>!phone.open,open=>{
@@ -172,7 +176,9 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       input.setEnabled(!open);
     });
   const performanceSampler = createPerformanceSampler();
-  const framePacer = createFramePacer((slice || playable) && mobile ? 30 : 60);
+  // Desktop v9 follows the display's refresh. A hard 60 Hz deadline on 90/144 Hz
+  // panels alternates intervals and makes even fixed-position poses stutter.
+  const framePacer = createFramePacer(playable && !mobile ? Infinity : (slice || playable) && mobile ? 30 : 60);
   let viewYaw=Math.PI-player.facing;
   const controls=playable && bindPlayableControls(container,renderer.domElement,input.setDirection,interact,
     change=>{ if (!phone.open && !wardrobeOpen) viewYaw=wrapAngle(viewYaw+change); });
@@ -510,26 +516,34 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const target = deliveryTarget(deliveryProfile?.order);
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
-    if (target) {
+    const guide=routeGuide?.update(player.position,target && {...target.point,name:target.name},nearby);
+    if (guide?.manual && !nearby && guide.goal) {
+      const angle=guide.next ? getDeliveryNavigation(player.position,cameraForward,guide.next).angle : undefined;
+      const detail=guide.status==='arrived' ? '已抵达'
+        : guide.status==='unavailable' ? '暂无可通行路线' : guide.meters===undefined ? '正在规划' : `约 ${Math.ceil(guide.meters)} 米`;
+      hud.updateObjective(`${guide.goal.name} · ${detail}`,angle,deliveryNotice);
+    } else if (target) {
       camera.getWorldDirection(cameraForward);
       cameraForward.y = 0;
       cameraForward.normalize();
-      const navigation = getDeliveryNavigation(player.position, cameraForward, target.point);
+      const navigation = getDeliveryNavigation(player.position, cameraForward,guide?.manual ? target.point : guide?.next ?? target.point);
+      const amount = !guide?.manual && guide?.status==='ready' && guide.meters!==undefined ? Math.ceil(guide.meters) :
+        Math.ceil(Math.hypot(player.position.x-target.point.x,player.position.z-target.point.z));
       hud.updateObjective(
         nearby
           ? `${playable && mobile ? '点交互' : '按 E'} ${target.action === 'pickup' ? '取餐' : '送达'} · ${target.name}`
-          : `${target.name} · ${Math.ceil(navigation.distance)} 米`,
-        nearby ? undefined : navigation.angle,
+          : `${target.name} · ${amount} 米${guide?.status==='unavailable'?'（直线）':''}`,
+        nearby || guide?.status==='searching' ? undefined : navigation.angle,
         deliveryNotice,
       );
     } else {
       const order = deliveryProfile?.order;
       const objective = order?.status === 'settled' ? `已送达 · +${order.reward} 蓉币`
-        : order?.status === 'timeout' ? '订单已超时，打开蓉城通查看'
-        : playable && mobile ? '点蓉城通，开始配送' : '按 M 打开蓉城通，开始配送';
+        : order?.status === 'timeout' ? '订单已超时，打开 RPhone 查看'
+        : playable && mobile ? '点 RPhone，开始配送' : '按 M 打开 RPhone，开始配送';
       hud.updateObjective(objective, undefined, deliveryNotice);
     }
-    phone.updateLocation(player.position, nearby);
+    phone.updateLocation(player.position, nearby,player.facing,guide);
   }
 
   return {
@@ -545,6 +559,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       window.removeEventListener('pagehide', saveOnPageExit);
       saveOnPageExit();
       connection?.dispose();
+      routing?.dispose();
       closet?.dispose();
       input.dispose();
       controls?.();

@@ -68,6 +68,18 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   }
   return {
     groundHeight, canStand,
+    canTraverse(a: CityMovementInput,b: CityMovementInput) {
+      const dx=b.x-a.x,dz=b.z-a.z;
+      const samples=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.105));
+      let h=heightValue(a.x,a.z);
+      if (!canStand(a.x,a.z)) return false;
+      for (let i=1;i<=samples;i++) {
+        const x=a.x+dx*i/samples,z=a.z+dz*i/samples;
+        if (!canStep(h,x,z)) return false;
+        h=heightValue(x,z);
+      }
+      return true;
+    },
     move(position: CityMovementInput, dx: number, dz: number, feet?:number) {
       const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.105));
       for (let i=0;i<steps;i++) {

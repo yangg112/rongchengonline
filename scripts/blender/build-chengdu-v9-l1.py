@@ -12,6 +12,7 @@ import sys
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data/processed/chengdu-core-v9"
@@ -88,6 +89,7 @@ class Model:
         self.group = "01 | Base"
         self.mesh = defaultdict(lambda: ([], []))
         self.stats = Counter()
+        self.roots = []
 
     def face(self, key, pts):
         vertices, faces = self.mesh[self.group, key]
@@ -111,6 +113,44 @@ class Model:
                 pts = list(ring.coords)
                 for a, b in zip(pts, pts[1:]):
                     self.face(key, [(*a, base), (*b, base), (*b, top), (*a, top)])
+
+    def seat_trees(self):
+        # Follow the finished ground, including plazas, lawns, pavement and
+        # raised planting beds. Only terrain tops participate, never leaves.
+        terrain = {"board","paving","lawn","moss","stone","path","street","primary","bridge",
+                   "sidewalk","limestone","wornstep","basalt","floor","gravel","sill","timber"}
+        vertices, faces = [], []
+        for (group,key),(vs,fs) in self.mesh.items():
+            if key not in terrain or group[:2] in ("02","04","10"):
+                continue
+            for f in fs:
+                a,b,c = (vs[i] for i in f[:3])
+                if (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]) <= 1e-10:
+                    continue
+                if max(vs[i][2] for i in f) > .62:
+                    continue
+                first=len(vertices)
+                vertices.extend(vs[i] for i in f)
+                faces.append(tuple(range(first,len(vertices))))
+        bvh = BVHTree.FromPolygons(vertices,faces)
+        down = Vector((0,0,-1))
+        planted = []
+        for group,x,z,old,radius,slices in self.roots:
+            casts=[bvh.ray_cast(Vector((x+dx,-z-dz,old+.12)),down)[0]
+                   for dx,dz in [(0,0),(radius,0),(-radius,0),(0,radius),(0,-radius)]]
+            supports=[point.z for point in casts if point is not None]
+            if not supports:
+                raise ValueError(f"Tree has no terrain beneath it at {(x,z)}")
+            # Set the root below the lowest contact around the flare, so it
+            # remains seated even where a tree straddles a pavement seam.
+            support=min(supports)
+            y=support-.008
+            for vs,start,end in slices:
+                for i in range(start,end):
+                    a,b,h=vs[i]
+                    vs[i]=(a,b,h+y-old)
+            planted.append([group[:2],round(x,5),round(z,5),round(y,6),round(support,6),round(old,6)])
+        report["treeContacts"]=planted
 
     def emit(self):
         mats = {k: mat_for(k) for k in COLORS}
@@ -163,16 +203,18 @@ def landscape():
     model.group = "02 | Water"
     # The reference polygons carry both banks. Only bridge actual gaps using centreline data.
     water = union_all(waters)
-    flat(water, .038, "river")
+    flat(water, .007 if args.detail else .038, "river")
     gap = water.buffer(.45)
     for b in layer("rivers"):
         ln = LineString(b["centerline"])
         missing = ln.difference(gap)
         if not missing.is_empty:
-            flat(missing.buffer(b["width"]*.25).difference(water), .034, "river")
+            flat(missing.buffer(b["width"]*.25).difference(water), .006 if args.detail else .034, "river")
     model.group = "03 | Streets"
     counts = Counter()
     masks = []
+    ground_sections = defaultdict(list)
+    sidewalk_candidates=[]
     widths = {"minor": .80, "service": .53, "path": .27, "primary": 1.52,
               "trunk": 1.55, "motorway": 1.6, "tertiary": 1.02, "secondary": 1.25}
     for b in layer("roads"):
@@ -188,16 +230,30 @@ def landscape():
             flat(surface.intersection(detail.pit),-.616,key)
         elif args.detail and b["grade"] == "bridge" and park.covers(line):
             detail.footbridge(line)
-        elif args.detail and kind=="path" and b["grade"]!="bridge" and line.intersects(near):
-            solid(surface,.002,.043,"stone","path")
         elif b["grade"] == "bridge":
             solid(surface, .11, .39, "bridge")
+        elif args.detail:
+            ground_sections[key].append(surface)
+            if b["grade"]=="surface" and key=="primary" and line.intersects(near):
+                sidewalk_candidates.append(surface.buffer(.16,quad_segs=3))
         else:
             flat(surface, {"path": .043, "street": .048, "primary": .052}[key], key)
         if line.intersects(near):
             masks.append(surface)
         counts[b["class"]] += 1
         counts["bridges"] += int(b["grade"] == "bridge")
+    if args.detail:
+        deck = Polygon()
+        for key,height in (("path",.024),("primary",.020),("street",.019)):
+            footprint=union_all(ground_sections[key])
+            solid(footprint.difference(deck),-.012,height,"curb",key)
+            deck=deck.union(footprint)
+        frontage=union_all([g for b,g in buildings if g.intersects(near)])
+        walks=union_all(sidewalk_candidates).intersection(near).difference(union_all([deck,water,frontage,detail.pit]))
+        solid(walks,-.012,.034,"curb","sidewalk")
+        report["groundRevision"]=1
+        report["streetContact"]={"roadTops":{"path":.024,"primary":.020,"street":.019},
+                                 "roadBottom":-.012,"sidewalkArea":round(walks.area,2)}
     report.update(roads=dict(counts), roadFeatures=sum(counts.values())-counts["bridges"],
                   widthEstimatesGameUnits=widths, waterAreas=len(waters), rivers=len(layer("rivers")), parks=len(green))
     return masks
@@ -551,7 +607,7 @@ def city():
             continue
         if not near.intersects(g):
             model.group="04 | Distant context"
-            solid(g.simplify(.14,preserve_topology=True),.01,top,"distant-"+h["tier"])
+            solid(g.simplify(.14,preserve_topology=True),-.006 if args.detail else .01,top,"distant-"+h["tier"])
             counts["context"]+=1
             continue
         model.group="04 | Neighbourhood / "+h["evidence"]
@@ -570,11 +626,11 @@ def city():
         # Keep each base polygon intact. Setbacks are provisional, never written to v9 footprints.
         terrace = g.buffer(-.24, join_style="mitre") if top>2.9 else None
         if terrace is not None and terrace.area>g.area*.42:
-            solid(g,.02,top*.25,"terrace","limestone")
+            solid(g,-.006 if args.detail else .02,top*.25,"terrace","limestone")
             solid(terrace,top*.25,top,h["tier"],"porcelain")
             band(terrace,.076,top+.013,"stone")
         else:
-            solid(g,.02,top,h["tier"],"porcelain")
+            solid(g,-.006 if args.detail else .02,top,h["tier"],"porcelain")
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
     report["assignedFootprints"]=dict(counts)
@@ -758,5 +814,7 @@ if __name__=="__main__":
     roads=landscape()
     city()
     planting(roads)
+    if args.detail:
+        model.seat_trees()
     model.emit()
     render(setup())

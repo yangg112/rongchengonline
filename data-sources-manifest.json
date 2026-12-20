@@ -21,9 +21,25 @@
         "scripts/blender/build-v9-courier.py",
         "apps/client/public/assets/models/v9/courier.glb"
       ],
-      "sha256": "de295c72321458c42c96730cc0204a7f6982128f24d3ce4d054b5583bc72abb8",
+      "sha256": "e3930420e2adee8fd1d5b86eac972eec737dffb0d5f051351bd90f1e4bdfb05f",
       "status": "generated-and-used",
       "access": "Generated locally with Blender; no third-party imagery or mesh used."
+    },
+    {
+      "id": "rongcheng-v9-scooter",
+      "category": "original-asset",
+      "name": "Original v9 articulated electric scooter",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-courier.py",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Single-player scooter with independent wheels and steering.",
+      "downloadPath": [
+        "scripts/blender/build-chengdu-slice.py",
+        "apps/client/public/assets/models/v9/scooter.glb"
+      ],
+      "sha256": "a43d832c4cb5f8dd2309b87ddd6aeae7540c04907454e1e1fe69b1a1c72e0817",
+      "status": "generated-and-used",
+      "access": "Generated locally from original project geometry."
     },
     {
       "id": "osm-openfreemap-v8",

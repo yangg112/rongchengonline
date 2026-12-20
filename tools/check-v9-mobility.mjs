@@ -94,8 +94,16 @@ try {
   await page.keyboard.press('Space');
   await page.waitForTimeout(180);
   assert.equal((await state(page)).airborne,false);
+  const seated=(await state(page)).presentation;
+  await held(page,'d',previous=>{
+    const {presentation}=JSON.parse(document.querySelector('#app').dataset.runtime);
+    return presentation.wheelSpin!==previous && Math.abs(presentation.lean)>.018;
+  },seated.wheelSpin);
+  const turning=(await state(page)).presentation;
+  await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#app').dataset.runtime).presentation.lean)<.015,null,{timeout});
   await page.keyboard.press('v');
   report.jump={apex,takeoffs,blockedWhileMounted:true};
+  report.riding={wheelSpin:turning.wheelSpin,lean:turning.lean,settlesAfterStopping:true};
   await page.close();
 
   const closet=await fixture(null,0,0);

@@ -67,7 +67,7 @@
         -157.10000610351562,
         -53.86000061035156
       ],
-      "bytes": 2276,
+      "bytes": 2280,
       "meshes": 1,
       "triangles": 13
     },
@@ -89,7 +89,7 @@
         -158.4499969482422,
         41.290000915527344
       ],
-      "bytes": 3816,
+      "bytes": 3820,
       "meshes": 2,
       "triangles": 19
     },
@@ -111,7 +111,7 @@
         -102.1500015258789,
         -53.40999984741211
       ],
-      "bytes": 288784,
+      "bytes": 288892,
       "meshes": 15,
       "triangles": 9509
     },
@@ -122,7 +122,7 @@
         -101.69999694824219,
         -1.809999942779541
       ],
-      "bytes": 88604,
+      "bytes": 88780,
       "meshes": 14,
       "triangles": 2507
     },
@@ -133,7 +133,7 @@
         -103.3499984741211,
         45.59000015258789
       ],
-      "bytes": 42900,
+      "bytes": 43176,
       "meshes": 11,
       "triangles": 1028
     },
@@ -144,7 +144,7 @@
         -53.04999923706055,
         -105.16000366210938
       ],
-      "bytes": 4228,
+      "bytes": 4236,
       "meshes": 2,
       "triangles": 33
     },
@@ -155,7 +155,7 @@
         -51.25,
         -52.82048797607422
       ],
-      "bytes": 60460,
+      "bytes": 60592,
       "meshes": 6,
       "triangles": 2033
     },
@@ -166,7 +166,7 @@
         -49.79999923706055,
         -2.7100000381469727
       ],
-      "bytes": 687184,
+      "bytes": 687344,
       "meshes": 15,
       "triangles": 23548
     },
@@ -177,7 +177,7 @@
         -49.04999923706055,
         46.2400016784668
       ],
-      "bytes": 520500,
+      "bytes": 520728,
       "meshes": 20,
       "triangles": 16879
     },
@@ -188,7 +188,7 @@
         5.050000190734863,
         -105.95999908447266
       ],
-      "bytes": 2132,
+      "bytes": 2128,
       "meshes": 1,
       "triangles": 7
     },
@@ -199,7 +199,7 @@
         8.0,
         -53.74187469482422
       ],
-      "bytes": 2638836,
+      "bytes": 2638572,
       "meshes": 21,
       "triangles": 90305
     },
@@ -210,7 +210,7 @@
         5.949999809265137,
         -1.3899999856948853
       ],
-      "bytes": 2846428,
+      "bytes": 2847576,
       "meshes": 28,
       "triangles": 93660
     },
@@ -221,7 +221,7 @@
         6.150000095367432,
         49.540000915527344
       ],
-      "bytes": 1072740,
+      "bytes": 1073344,
       "meshes": 29,
       "triangles": 34906
     },
@@ -232,7 +232,7 @@
         57.04999923706055,
         -52.060001373291016
       ],
-      "bytes": 2510140,
+      "bytes": 2510236,
       "meshes": 26,
       "triangles": 86145
     },
@@ -243,7 +243,7 @@
         54.54999923706055,
         1.940000057220459
       ],
-      "bytes": 2544756,
+      "bytes": 2544884,
       "meshes": 27,
       "triangles": 84807
     },
@@ -254,7 +254,7 @@
         56.150001525878906,
         50.290000915527344
       ],
-      "bytes": 292068,
+      "bytes": 292060,
       "meshes": 24,
       "triangles": 8319
     },
@@ -265,12 +265,12 @@
         508.0,
         434.0
       ],
-      "bytes": 627136,
-      "meshes": 12,
-      "triangles": 18328
+      "bytes": 787164,
+      "meshes": 14,
+      "triangles": 22735
     },
     "tianfu": {
-      "bytes": 1896620,
+      "bytes": 1896680,
       "meshes": 28,
       "triangles": 71103,
       "normalMappedMaterials": 7,
@@ -283,7 +283,7 @@
       ]
     },
     "museum": {
-      "bytes": 1524836,
+      "bytes": 1524784,
       "meshes": 32,
       "triangles": 60602,
       "normalMappedMaterials": 9,
@@ -309,7 +309,7 @@
       ]
     },
     "kuanzhai": {
-      "bytes": 13543476,
+      "bytes": 13543408,
       "meshes": 32,
       "triangles": 652777,
       "normalMappedMaterials": 11,
@@ -322,7 +322,7 @@
       ]
     },
     "park": {
-      "bytes": 13273884,
+      "bytes": 13275728,
       "meshes": 39,
       "triangles": 462534,
       "normalMappedMaterials": 11,
@@ -336,6 +336,6 @@
     }
   },
   "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
-  "modelEvidence": "v9 detail with revised museum entrance and walkable exterior stairs",
+  "modelEvidence": "v9 detail with rooted trees, road foundations and revised museum stairs",
   "textureBytes": 15621186
 }

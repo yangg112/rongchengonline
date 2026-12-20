@@ -7,6 +7,7 @@ import type { SliceScene } from './chengdu-slice-scene.js';
 import { decodeV9Navigation, districtForV9, type V9Stage } from '../simulation/v9-navigation.js';
 import type { Locomotion } from '../simulation/v9-locomotion.js';
 import { createCourier } from './courier.js';
+import type { CityMovementInput } from '@rongcheng/shared';
 
 const root = import.meta.env.BASE_URL + 'assets/models/v9/';
 type Point = { x: number; z: number; name: string };
@@ -24,7 +25,8 @@ export async function loadPlayableStage() {
     return response;
   }));
   const meta: V9Stage = await declared!.json();
-  const navigation = decodeV9Navigation(meta,await encoded!.arrayBuffer());
+  const binary=await encoded!.arrayBuffer();
+  const navigation = decodeV9Navigation(meta,binary);
   const position = ([x, z]: readonly number[]) => ({ x:x!/meta.scale,z:z!/meta.scale });
   const stops = meta.stops.map(({ name, position: p })=>({ ...position(p),name }));
   const start = position(meta.start);
@@ -33,16 +35,49 @@ export async function loadPlayableStage() {
     bounds: meta.bounds.map(value=>value/meta.scale) as unknown as PlayableMap['bounds'],
     url:root+'map.svg', attribution:meta.attribution,
     exits: [
-      { ...position([0,0]),name:'天府广场' },
-      { ...position([-1,-26]),name:'四川科技馆' },
-      { ...position([12,-64]),name:'成都体育中心' },
-      { ...position([-76,5]),name:'人民公园' },
-      { ...position([-114,-68]),name:'宽窄巷子' },
+      { ...start,name:'天府广场' },
+      { ...position([-.54,-20]),name:'四川科技馆' },
+      { ...position([8,-49]),name:'成都体育中心' },
+      { ...position([-69.05,8.04]),name:'人民公园' },
+      { ...position([-118.04,-65.98]),name:'宽窄巷子' },
     ],
     districtAt:(x,z)=>districtForV9(x,z,meta.scale),
     routes:stops.map((pickup,index)=>({pickup,delivery:stops[(index+1)%stops.length]!,reward:[36,32,34][index]!})),
   };
-  return { meta, navigation, start, map };
+  function routing() {
+    let worker:Worker|undefined;
+    let id=0;
+    const callbacks=new Map<number,(points:CityMovementInput[]|undefined)=>void>();
+    return {
+      request(start:CityMovementInput,goal:CityMovementInput,done:(points:CityMovementInput[]|undefined)=>void) {
+        try {
+          if (!worker) {
+            worker=new Worker(new URL('../simulation/v9-route-worker.ts',import.meta.url),{type:'module'});
+            worker.onmessage=({data}:{data:{id:number;points?:CityMovementInput[]}})=>{
+              const cb=callbacks.get(data.id);
+              callbacks.delete(data.id);
+              cb?.(data.points);
+            };
+            worker.onerror=()=>{
+              callbacks.forEach(cb=>cb(undefined));
+              callbacks.clear();
+              worker?.terminate();
+              worker=undefined;
+            };
+            const copy=binary.slice(0);
+            worker.postMessage({meta,binary:copy},[copy]);
+          }
+          callbacks.set(++id,done);
+          worker.postMessage({id,start,goal});
+        } catch {
+          callbacks.delete(id);
+          done(undefined);
+        }
+      },
+      dispose() { callbacks.clear();worker?.terminate(); },
+    };
+  }
+  return { meta, navigation, start, map, routing };
 }
 
 type LoadedStage = Awaited<ReturnType<typeof loadPlayableStage>>;
@@ -88,12 +123,19 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
 
   const player=new THREE.Group();
   scene.add(player);
-  const loadPlayer=createAssetLoader();
+  const loadPlayer=createAssetLoader(root);
   const [rider,scooter]=await Promise.all([
-    createAssetLoader(root)('courier.glb',[0,0,0],riderDimensions).then(v=>v.scene),
+    loadPlayer('courier.glb',[0,0,0],riderDimensions).then(v=>v.scene),
     loadPlayer('scooter.glb',[0,0,0],scooterDimensions).then(v=>v.scene),
   ]);
-  player.add(rider,scooter);
+  const vehicleRig=new THREE.Group();
+  vehicleRig.add(rider,scooter);
+  player.add(vehicleRig);
+  const rearWheel=scooter.getObjectByName('rearWheel');
+  const frontWheel=scooter.getObjectByName('frontWheel');
+  const steering=scooter.getObjectByName('steering');
+  if(!rearWheel || !frontWheel || !steering) throw Error('电摩缺少可动画的车轮或方向把');
+  frontWheel.rotation.order='YXZ';
   scooter.visible=false;
   const courier=createCourier(rider);
   let motion:Locomotion|undefined;
@@ -160,8 +202,9 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           meshes++;
           triangles+=(object.geometry.index?.count ?? position.count)/3;
           object.receiveShadow=!mobile && (id==='ground' || landmark.has(id));
-          object.castShadow=!mobile && landmark.has(id);
-          for (const mat of Array.isArray(object.material)?object.material:[object.material]) {
+          const materials=Array.isArray(object.material)?object.material:[object.material];
+          object.castShadow=!mobile && (landmark.has(id) || materials.some(material=>material.name==='bark' || material.name==='spray'));
+          for (const mat of materials) {
             for (const texture of Object.values(mat)) if (texture instanceof THREE.Texture) texture.anisotropy=4;
             // Keep the alpha cutout on vegetation. Skip double-sided shadow
             // passes on planar tiles, which otherwise amplify thin edges.
@@ -199,7 +242,8 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     return { close, context };
   }
 
-  let timer=0, seat=0;
+  let timer=0, seat=0, lean=0, wheelSpin=0;
+  let deltaYaw=0, heading:number|undefined, renderY:number|undefined;
   let px=stage.start.x,pz=stage.start.z;
   return {
     scene, player, courier,
@@ -211,14 +255,16 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     setPlayerTransform({x,z},facing,mounted=false) {
       px=x; pz=z;
       const ground=navigation.groundHeight(x,z);
-      player.position.set(x,motion?.height ?? ground,z);
+      if (heading!==undefined) deltaYaw=Math.atan2(Math.sin(facing-heading),Math.cos(facing-heading));
+      heading=facing;
+      renderY??=motion?.height ?? ground;
+      player.position.set(x,renderY,z);
       player.rotation.y=facing;
       const lift=Math.max(0,player.position.y-ground);
       contact.position.set(x,ground+.013,z);
       contact.material.opacity=.63/(1+lift*2);
       contact.scale.set(1+lift*.16,mounted?2.1:1+lift*.14,1);
       contact.rotation.z=facing;
-      scooter.visible=mounted || seat>.12;
       if (Math.hypot(x-lastShadowX,z-lastShadowZ)>12) {
         lastShadowX=x; lastShadowZ=z;
         sun.target.position.set(x,ground,z);
@@ -227,7 +273,23 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       }
     },
     animatePlayer(delta,distance,mounted) {
-      seat=courier.pose(delta,distance,mounted,motion);
+      const ground=navigation.groundHeight(px,pz);
+      const height=motion?.height ?? ground;
+      const eased=renderY!+(height-renderY!)*-Math.expm1(-delta*32);
+      // Follow the short nav-grid step transitions while preventing soles
+      // from sinking into higher treads or hovering after a drop.
+      renderY=motion?.airborne ? height : THREE.MathUtils.clamp(eased,height-.025,height+.095);
+      player.position.y=renderY;
+      const targetLean=mounted && distance>.0001 ? THREE.MathUtils.clamp(-deltaYaw/Math.max(delta,.001)*.033,-.19,.19) : 0;
+      lean+=(targetLean-lean)*-Math.expm1(-delta*9);
+      seat=courier.pose(delta,distance,mounted,motion,lean);
+      vehicleRig.rotation.z=lean;
+      steering.rotation.y=frontWheel.rotation.y=-lean*1.65;
+      scooter.visible=mounted || seat>.15;
+      if (mounted) {
+        wheelSpin=(wheelSpin+distance/.172)%(Math.PI*2);
+        rearWheel.rotation.x=frontWheel.rotation.x=wheelSpin;
+      }
       timer-=delta;
       if (timer<=0) {
         timer=.34;
@@ -243,7 +305,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     syncRemotePlayers() {},
     updateRemotePlayers() {},
     withVehicleWarmup(draw) { draw(); },
-    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()] }; },
+    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],presentation:{height:renderY,seat,lean,wheelSpin} }; },
     dispose() { disposed=true; release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
   };
 }

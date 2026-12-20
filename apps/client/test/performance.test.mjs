@@ -33,6 +33,14 @@ test('keeps 60 Hz cadence when display timestamps are rounded', () => {
   assert.ok(intervals.every((delta) => Math.abs(delta - 1 / 60) < 0.0001));
 });
 
+test('v9 desktop does not skip alternating frames on 90 Hz and 144 Hz displays', () => {
+  for (const hz of [90,144]) {
+    const pacer=createFramePacer(Infinity);
+    assert.equal(pacer.nextDelta(0),0);
+    for(let i=1;i<=hz;i++) assert.ok(Math.abs(pacer.nextDelta(i*1000/hz)-1/hz)<1e-9);
+  }
+});
+
 test('keeps movement time and measures real frame intervals below 60 Hz', () => {
   const pacer = createFramePacer();
   assert.equal(pacer.nextDelta(0), 0);

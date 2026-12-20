@@ -108,6 +108,7 @@ try {
     finally { await page.keyboard.up(x>initial.x?'a':'d'); }
   }
   await page.keyboard.press('m');
+  await page.getByRole('dialog',{name:'RPhone'}).waitFor();
   await page.locator('dialog[open] .phone-action').click();
   assert.equal((await save(page)).order.status,'heading_to_pickup');
   assert(await page.locator('dialog[open] .phone-action').isDisabled(),'pickup outside radius must be disabled');
@@ -119,8 +120,16 @@ try {
   await page.locator('.phone-app').nth(1).click();
   await page.locator('.phone-map-location').getByText('当前位置 · 天府广场',{exact:false}).waitFor();
   await page.locator('img.phone-v9-map').evaluate(image=>image.decode());
+  await page.locator('.phone-nav-summary[data-status="ready"]').waitFor();
+  assert.match(await page.locator('.route-stroke').getAttribute('points'),/ /);
   await page.getByRole('button',{name:'查看城西总览'}).click();
   assert.equal(await page.locator('img.phone-v9-map').getAttribute('style'),null);
+  await page.getByRole('button',{name:'四川科技馆',exact:true}).click();
+  await page.locator('.phone-nav-summary[data-status="ready"]').getByText('导航至 · 四川科技馆').waitFor();
+  assert.match(await page.locator('.route-stroke').getAttribute('points'),/ /);
+  await shot(page,'phone-navigation');
+  await page.getByRole('button',{name:'结束导航'}).click();
+  await page.locator('.phone-nav-summary[data-status="ready"]').getByText('中轴小食铺',{exact:true}).waitFor();
   await page.getByRole('button',{name:'查看配送区域'}).click();
   assert.match(await page.locator('img.phone-v9-map').getAttribute('style'),/width:/);
   await shot(page,'phone-map');
@@ -197,6 +206,12 @@ try {
   evidence.mobileViewport=await profile(touch);
   assert(await touch.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await shot(touch,'touch');
+  await touch.getByRole('button',{name:'打开 RPhone',exact:true}).tap();
+  await touch.getByRole('button',{name:'地图',exact:true}).tap();
+  await touch.locator('img.phone-v9-map').evaluate(image=>image.decode());
+  const phoneBox=await touch.getByRole('dialog',{name:'RPhone'}).boundingBox();
+  assert(phoneBox.x>=0 && phoneBox.x+phoneBox.width<=390 && phoneBox.y>=0 && phoneBox.y+phoneBox.height<=844);
+  await shot(touch,'phone-touch');
   await touch.close();
 
   const stream=await browser.newPage({viewport:{width:390,height:844}});

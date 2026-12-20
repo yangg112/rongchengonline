@@ -10,6 +10,19 @@ export function dressCourier(rider:THREE.Object3D, outfit:Outfit) {
   });
 }
 
+const tau=2*Math.PI;
+const damp=(a:number,b:number,rate:number,dt:number)=>a+(b-a)*-Math.expm1(-rate*dt);
+
+/** Continuous sole trajectory with separate ground contact and swing phases. */
+export function walkFoot(cycle:number,stride:number) {
+  const p=((cycle%1)+1)%1;
+  const contact=.62-.27*stride;
+  const swing=Math.max(0,(p-contact)/(1-contact));
+  const ease=swing*swing*(3-2*swing);
+  return { z:(p<contact ? 1-2*p/contact : 2*ease-1)*(.15+.113*stride)*stride,
+    y:Math.sin(Math.PI*swing)**2*.115*stride };
+}
+
 export function createCourier(rider:THREE.Group) {
   const joint=(name:string)=>{
     const part=rider.getObjectByName(name);
@@ -36,42 +49,52 @@ export function createCourier(rider:THREE.Group) {
   }));
   dressCourier(rider,defaultOutfit);
   const fittingModel = rider.clone(true);
-  let stride=0, phase=0, time=0, seat=0, jump=0;
+  let stride=0, phase=0, time=0, seat=0, jump=0, settle=0;
   let worn={...defaultOutfit};
   return {
     fittingModel,
     get outfit() { return worn; },
     wear(outfit:Outfit) { worn={...outfit}; dressCourier(rider,worn); },
-    pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion) {
-      const response=1-Math.exp(-17*dt);
+    pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion,ridingLean=0) {
       const air=motion?.airborne ?? false;
       const landing=motion?.landing ?? 0;
       const step=motion?.stepLift ?? 0;
-      stride+=((mounted || air ? 0 : Math.min(1,distance/Math.max(.001,dt*2)))-stride)*response;
-      seat+=((mounted?1:0)-seat)*response;
-      jump+=((air?1:0)-jump)*(1-Math.exp(-23*dt));
+      const velocity=dt>0 ? distance/dt : 0;
+      stride=damp(stride,mounted || air ? 0 : THREE.MathUtils.clamp(velocity/4.6,0,1),15,dt);
+      seat=damp(seat,mounted?1:0,11,dt);
+      jump=damp(jump,air?1:0,20,dt);
+      settle=damp(settle,landing,18,dt);
       time+=dt;
-      if (!air && !mounted) phase+=distance*4.32;
-      const strideWave=Math.sin(phase)*stride;
-      const bob=.028*Math.abs(strideWave);
-      chest.rotation.set(.081*stride+.16*seat+.16*landing+.085*jump,
-        -.11*strideWave,Math.sin(time*1.9)*.012*(1-stride)-.03*strideWave);
-      chest.position.y=.545+Math.sin(time*3.15)*.003*(1-stride);
-      head.rotation.set(-.68*chest.rotation.x+.02*Math.sin(time*2.4),.055*strideWave,.022*Math.sin(time*1.52));
+      phase=(phase+dt*(.92+2.17*stride)*stride)%1;
+      const strideWave=Math.sin(phase*tau)*stride;
+      const bodyDrop=.094*stride+.047*settle;
+      const bob=.007*(1-Math.cos(phase*tau*2))*stride;
+      chest.rotation.set(.092*stride+.30*seat+.18*settle+.085*jump,
+        -.105*strideWave,Math.sin(time*1.9)*.018*(1-stride)-.031*strideWave);
+      chest.position.set(0,.545-bodyDrop+bob+.004*Math.sin(time*3.15)*(1-stride),.09*seat);
+      head.rotation.set(-.83*chest.rotation.x+.023*Math.sin(time*2.4),.07*strideWave,
+        .036*Math.sin(time*1.52)*(1-stride)+.035*strideWave-.31*ridingLean);
       for (const [i,side] of limbs.entries()) {
         const sign=i===0?-1:1;
         const forward=sign*strideWave;
-        const bend=Math.max(0,Math.cos(phase)*sign)*stride;
-        const knee=.025+(.87+.63*step)*bend+1.65*seat+(.88-.22*sign)*jump+.76*landing;
-        const hip=-(.57*forward+.4*bend+.32*step*bend+1.31*seat+(.66-.34*sign)*jump+.39*landing);
-        side.hip.rotation.set(hip,0,sign*(.05+.22*seat+.07*jump));
+        const f=walkFoot(phase+i*.5,stride);
+        side.hip.position.y=.533-bodyDrop+bob;
+        const y=side.hip.position.y-.105-f.y*(1+step*.52);
+        const z=f.z;
+        const upper=.231, lower=.197;
+        const extension=Math.min(Math.hypot(y,z),upper+lower-.00015);
+        const kneeWalk=Math.acos(THREE.MathUtils.clamp((extension**2-upper**2-lower**2)/(2*upper*lower),-1,1));
+        const hipWalk=-Math.atan2(z,y)-Math.atan2(lower*Math.sin(kneeWalk),upper+lower*Math.cos(kneeWalk));
+        const knee=kneeWalk*(1-seat)*(1-jump)+1.62*seat+(.97-.19*sign)*jump;
+        const hip=hipWalk*(1-seat)*(1-jump)-1.43*seat-(.73-.29*sign)*jump;
+        side.hip.rotation.set(hip,0,sign*(.025+.13*seat+.08*jump));
         side.knee.rotation.x=knee;
-        side.ankle.rotation.x=-(hip+knee)*.74+.28*jump;
-        side.arm.rotation.set(.53*forward+.16*stride-.65*seat+(.17+.45*sign)*jump,
-          0,sign*(.06+.21*seat+.27*jump+.12*stride));
-        side.elbow.rotation.x=-.07-.68*stride-.92*seat-.61*jump;
+        side.ankle.rotation.x=-(hip+knee)+.24*jump+.14*seat;
+        side.arm.rotation.set(.41*forward+.11*stride-1.27*seat+(.10+.37*sign)*jump,
+          0,sign*(.055+.10*seat+.21*jump+.10*stride));
+        side.elbow.rotation.x=-.10-.38*stride-.55*seat-.57*jump;
       }
-      rider.position.set(0,bob+.044*seat-.039*landing,-.17*seat);
+      rider.position.set(0,.103*seat,-.125*seat);
       return seat;
     },
   };

@@ -23,6 +23,14 @@ export function createFramePacer(targetFps = TARGET_RENDER_FPS): FramePacer {
       }
 
       if (frameTimeMs <= lastRenderTimeMs) return null;
+      if (!frameIntervalMs) {
+        const elapsedMs=frameTimeMs-lastRenderTimeMs;
+        // Native desktop refresh up to 240 Hz. An upper bound also keeps
+        // uncapped headless browsers from issuing GPU work on every tick.
+        if (elapsedMs<4) return null;
+        lastRenderTimeMs=frameTimeMs;
+        return elapsedMs/1000;
+      }
       const timePastDeadlineMs = frameTimeMs - nextRenderTimeMs + FRAME_TIME_TOLERANCE_MS;
       if (timePastDeadlineMs < 0) return null;
 

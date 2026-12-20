@@ -5,12 +5,33 @@ import { decodeV9Navigation, districtForV9 } from '../src/simulation/v9-navigati
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
 import { createPlayerState } from '../src/simulation/player.ts';
 import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
+import { findV9Route,followRoute } from '../src/simulation/v9-route.ts';
 
 const load = file => readFileSync(new URL('../public/assets/models/v9/'+file,import.meta.url));
 const meta=JSON.parse(load('runtime.json'));
 const bytes=new Uint8Array(load('navigation.bin'));
 const nav=decodeV9Navigation(meta,bytes.buffer);
 const point=([x,z])=>({x:x/meta.scale,z:z/meta.scale});
+
+test('v9 routes detour around the plaza fountain and keep every segment traversable',()=>{
+  const a=point([-1.3,-.15]),b=point([1.2,.70]);
+  assert.equal(nav.canTraverse(a,b),false);
+  const route=findV9Route(nav,a,b);
+  assert.ok(route?.length>2,JSON.stringify(route));
+  assert.deepEqual(route.at(-1),b);
+  assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)));
+  assert.equal(followRoute(route[1],route).next,2);
+  assert.equal(findV9Route(nav,a,point([0,0])),undefined);
+});
+
+test('v9 RPhone can navigate from the spawn to each outdoor landmark entrance',()=>{
+  const start=point(meta.start);
+  for(const coordinates of [[-.54,-20],[8,-49],[-69.05,8.04],[-118.04,-65.98]]) {
+    const route=findV9Route(nav,start,point(coordinates));
+    assert.ok(route?.length>=2,JSON.stringify(coordinates));
+    assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)));
+  }
+});
 
 test('v9 has registered stop positions, continuous plaza paving and solid fountain and well',()=>{
   const start=point(meta.start);

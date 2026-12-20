@@ -1,5 +1,6 @@
 """Original articulated courier and interchangeable clothing. Blender Z up, face -Y."""
 from pathlib import Path
+import importlib.util
 import json, sys, math
 from math import sin, cos, pi, tau
 import bpy
@@ -56,22 +57,23 @@ def panda(x,y,r):
     d.arc((x-r*.17,y+r*.13,x+r*.17,y+r*.39),10,170,fill="#514037",width=3)
 
 tile(0,"#ffcea5")
-for x in (198,314):
+for x in (196,316):
     for k in range(26,0,-1):
         f=1-k/26
-        oval(x,346,k*.86,k*1.23,(255,206-int(69*f),165-int(40*f)))
+        oval(x,348,k*.98,k*1.17,(255,206-int(77*f),165-int(32*f)))
     for j in (-4,2,8):
         d.line((x+j,343,x+j-2,352),fill="#eb967f",width=2)
-for x in (220,292):
-    oval(x,291,13,38,"#532f29")
-    oval(x,287,12,35,"#2b2226")
-    oval(x,306,9,17,"#8a5240")
-    oval(x,295,8,19,"#382428")
-    oval(x-4,273,4.8,10,"#fffaf0")
-    oval(x+5,304,2.5,5,"#ffdfba")
-    d.arc((x-10,220,x+10,245),193,343,fill="#634032",width=6)
+for x in (219,293):
+    oval(x,294,15.2,40,"#532f29")
+    oval(x,290,13.8,37,"#2b2226")
+    oval(x,310,10,16,"#915c49")
+    oval(x,297,9,22,"#39262c")
+    oval(x-4,275,6,11,"#fffaf0")
+    oval(x+5,308,3.3,5.5,"#ffdfba")
+    d.arc((x-10,227,x+10,247),193,343,fill="#634032",width=5)
 oval(256,323,3,4,"#ed9276")
-d.arc((247,340,265,363),10,170,fill="#773935",width=5)
+d.arc((246,333,256,352),10,171,fill="#773935",width=4)
+d.arc((256,333,266,352),10,171,fill="#773935",width=4)
 # A dark cap of hair with rounded sideburns and a broken fringe.
 hair="#3d2c2b"
 d.rectangle((0,0,511,153),hair)
@@ -242,9 +244,9 @@ body=joint("chest",(0,.545,0),root)
 head=joint("head",(0,.924,0),body)
 face=Part("cheeks",head)
 face.section(0,[(.889,.061,.074,.034,0,.997),(.915,.138,.139,.041,0,.89),
-                (.967,.196,.181,.033,0,.78),(1.049,.216,.205,.022,0,.63),
-                (1.152,.21,.204,.012,0,.414),(1.244,.179,.18,.007,0,.17),
-                (1.29,.099,.091,0,0,.02)],16,.91)
+                (.963,.205,.185,.037,0,.78),(1.048,.224,.21,.026,0,.63),
+                (1.152,.212,.206,.013,0,.414),(1.244,.18,.181,.007,0,.17),
+                (1.29,.099,.091,0,0,.02)],20,.95)
 for s in (-1,1):
     face.section(15,[(.985,.018,.02,.011,s*.20),(1.033,.038,.033,.011,s*.20),
                      (1.083,.017,.02,.011,s*.20)],6,uv=(.2,.82))
@@ -258,8 +260,8 @@ for key,mat in [("jade",1),("maple",2),("panda",3)]:
                  (1.229,.23,.225,.006,0),(1.306,.192,.189,.006,0),
                  (1.358,.086,.085,.006,0)],12,.89)
         for s in (-1,1):
-            part.section(14,[(1.271,.043,.027,.004,.146*s),(1.329,.069,.053,.004,.146*s),
-                      (1.383,.049,.033,.004,.146*s),(1.4,.019,.012,.004,.146*s)],8,uv=(.2,.7))
+            part.section(14,[(1.263,.049,.035,.014,.148*s),(1.319,.078,.058,.017,.157*s),
+                      (1.378,.066,.041,.02,.164*s),(1.4,.022,.015,.02,.156*s)],10,uv=(.2,.7))
     else:
         part.section(mat,[(1.144,.206,.213,.003,0,1),(1.168,.233,.23,.003,0,.914),
                    (1.228,.234,.231,.002,0,.732),(1.318,.199,.196,0,0,.45),
@@ -353,3 +355,20 @@ bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"courier.blend"),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(MODEL),export_format="GLB",export_yup=True,export_animations=False,
                           export_meshopt_compression_enable=True,export_meshopt_extension="EXT_meshopt_compression",
                           export_copyright="RongchengOnline original courier and outfit atlas")
+
+# Retain the existing scooter silhouette. Export each wheel around its axle
+# for animation, on the v9 path only.
+spec=importlib.util.spec_from_file_location("chengdu_scooter",Path(__file__).with_name("build-chengdu-slice.py"))
+source=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(source)
+from shapely import constrained_delaunay_triangles
+from shapely.geometry import box
+from shapely.geometry.polygon import orient
+source.box,source.orient,source.triangulate=box,orient,constrained_delaunay_triangles
+bpy.ops.wm.read_factory_settings(use_empty=True)
+from io_scene_gltf2.io.exp import meshopt
+meshopt.EXP_FILTER_BITS=24
+tris=source.scooter(source.materials(),MODEL.parent,OUT,articulated=True)
+assert tris<=3000
+report["scooterTriangles"]=tris
+(OUT/"audit.json").write_text(json.dumps(report,indent=2),encoding="utf8")

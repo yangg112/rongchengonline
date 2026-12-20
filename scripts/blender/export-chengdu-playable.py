@@ -18,10 +18,12 @@ source = Path(bpy.data.filepath)
 report = json.loads((source.parent / "orthographic-audit.json").read_bytes())
 data = ROOT / "data/processed/chengdu-core-v9"
 metadata = data / "manifest.json"
+grounded = report.get("rayHits", {}).get("seatedTreeRoots", {})
 if (not report["pass"] or not report.get("streetDetails")
+    or not grounded.get("samples") or grounded["hits"] != grounded["samples"]
     or hashlib.sha256(source.read_bytes()).hexdigest() != report["blendSha256"]
     or hashlib.sha256(metadata.read_bytes()).hexdigest() != report["manifestSha256"]):
-    raise ValueError("The saved v9 street model must pass review before runtime export.")
+    raise ValueError("The saved v9 street model and ground contacts must pass review before runtime export.")
 model_info = json.loads(metadata.read_bytes())
 out = ROOT / (sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "apps/client/public/assets/models/v9")
 out.mkdir(parents=True, exist_ok=True)
@@ -140,7 +142,7 @@ gate_x,gate_z=(gate_a[0]+gate_b[0])*.5,(gate_a[1]+gate_b[1])*.5
 gate_len=math.hypot(gate_b[0]-gate_a[0],gate_b[1]-gate_a[1])
 gate_dx,gate_dz=(gate_b[0]-gate_a[0])/gate_len,(gate_b[1]-gate_a[1])/gate_len
 floor_names = {"board","lawn","paving","inlay","stone","path","street","primary","bridge","limestone",
-               "porcelain","wornstep","dust","floor","gravel","sill","seam","basalt","warm","slate"}
+               "porcelain","wornstep","dust","floor","gravel","sill","seam","basalt","warm","slate","sidewalk"}
 void=-32768
 def sample_grid(x0,z0,spacing,cols,rows):
     result=array("h")
@@ -214,17 +216,21 @@ with (out/"navigation.bin").open("wb") as handle:
 def svg_path(line,closed=False):
     return "M"+" ".join(f"{x:.2f},{z:.2f}" for x,z in line)+("Z" if closed else "")
 map_parts=[f'<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="{west} {north} {east-west} {south-north}">',
-           f'<rect x="{west}" y="{north}" width="{east-west}" height="{south-north}" fill="#eae7db"/>']
-for group,color in [("parks","#b9c7a3"),("waterAreas","#83b7bb"),("openSpaces","#f5efd9"),("buildings","#c9bfb0")]:
+           f'<rect x="{west}" y="{north}" width="{east-west}" height="{south-north}" fill="#f0efe6"/>']
+for group,color in [("parks","#bcd3b4"),("waterAreas","#9bc9d4"),("openSpaces","#f9efd8"),("buildings","#c9c5b8")]:
     d=[]
     for b in layer(group):
         o=b["outline"]
         if not overlaps([p[0] for p in o],[p[1] for p in o],bounds): continue
         d.append(svg_path(o,True)+"".join(svg_path(h,True) for h in b.get("holes",[])))
     map_parts.append(f'<path d="{"".join(d)}" fill="{color}" fill-rule="evenodd"/>')
-for size,kind in [(.22,"lane"),(.46,"secondary"),(.73,"arterial")]:
-    lines=[b["centerline"] for b in layer("roads") if b["class"]==kind]
-    map_parts.append(f'<path d="{"".join(svg_path(p) for p in lines if overlaps([v[0] for v in p],[v[1] for v in p],bounds))}" fill="none" stroke="#8f9e97" stroke-width="{size}" stroke-linejoin="round"/>')
+roads=layer("roads")
+for size,kind,color in [(.21,"lane","#fdfcf5"),(.49,"secondary","#fffaf1"),(.84,"arterial","#fff7e4")]:
+    lines=[b["centerline"] for b in roads if b["class"]==kind]
+    d="".join(svg_path(p) for p in lines if overlaps([v[0] for v in p],[v[1] for v in p],bounds))
+    if kind!="lane":
+        map_parts.append(f'<path d="{d}" fill="none" stroke="#a4aba0" stroke-width="{size+.16:.2f}" stroke-linejoin="round"/>')
+    map_parts.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{size}" stroke-linejoin="round"/>')
 map_parts.append("</svg>")
 (out/"map.svg").write_text("".join(map_parts),encoding="utf8")
 
@@ -282,7 +288,7 @@ for name,chunk in expected.items():
 (out/"runtime.json").write_text(json.dumps({
     "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,"entry":entry,
     "start":start,"stops":stops,"chunks":expected,"attribution":model_info["meta"]["attribution"],
-    "modelEvidence":"v9 detail with revised museum entrance and walkable exterior stairs",
+    "modelEvidence":"v9 detail with rooted trees, road foundations and revised museum stairs",
     "textureBytes":sum((surfaces/f).stat().st_size for f in used_images)
 },ensure_ascii=False,indent=2),encoding="utf8")
 print("Runtime asset bytes:",sum(m["bytes"] for m in expected.values()),"nav bytes:",(out/"navigation.bin").stat().st_size)
