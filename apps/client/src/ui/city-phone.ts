@@ -57,6 +57,7 @@ function messageText(message: DeliveryMessage): string {
 }
 
 export function createCityPhone(container: HTMLElement, callbacks: {
+  canOpen?(): boolean;
   onToggle(open: boolean): void;
   onCommand(command: DeliveryCommand): void;
 }, layout?: 'tianfu', slice?: SliceData, playable?: PlayableMap) {
@@ -138,7 +139,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   let fullPlayableMap = false;
 
   function setOpen(open: boolean) {
-    if (open === dialog.open) return;
+    if (open === dialog.open || (open && callbacks.canOpen?.()===false)) return;
     callbacks.onToggle(open);
     if (open) {
       render();

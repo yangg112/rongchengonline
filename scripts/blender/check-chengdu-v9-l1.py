@@ -117,6 +117,18 @@ for label, group, p in [("sports-centre","07",footprints["sports-center"]),
     count(label, (hit(group,*edge.interpolate(i/128, normalized=True).coords[0], .06) for i in range(128)))
 
 build = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
+if build.get("entryRevision")==3:
+    def entry_height(x,z,ceiling=.5):
+        ray=Vector((x,-z,ceiling))
+        traces=[tree.ray_cast(inv @ ray,inv.to_3x3() @ Vector((0,0,-1)))[0] for tree,inv in groups["06"]]
+        return max((point.z for point in traces if point is not None),default=-1)
+    count("museumNineTreads",(abs(entry_height(x,-21.61-.081*j)-(.066+.014*j))<.002
+                               for x in (-3.29,-.54,2.19) for j in range(9)))
+    count("museumColumnPlinth",(entry_height(-2.96,-22.258)>.35,))
+    # Check the pedestrian envelope above the paving, below overhanging tree crowns.
+    count("museumSideAisles",(abs(entry_height(x,-16.7-i*.1,.30)-.052)<.004
+                               for x in (3.55,-4.75) for i in range(45)))
+    count("museumEntryLanding",(abs(entry_height(x,-22.57)-.178)<.003 for x in (-3.29,-.54,2.19)))
 street_checks = {}
 if "streetProbes" in build:
     def nearest_hit(group, ray):

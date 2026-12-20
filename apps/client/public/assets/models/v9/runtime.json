@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "scale": 0.097335563,
   "bounds": [
     -141,
@@ -10,6 +10,17 @@
   "rows": 1850,
   "columns": 2867,
   "cell": 0.06,
+  "entry": {
+    "bounds": [
+      -6,
+      -23,
+      5,
+      -11
+    ],
+    "cell": 0.0125,
+    "columns": 880,
+    "rows": 960
+  },
   "start": [
     1.2,
     6.2
@@ -100,7 +111,7 @@
         -102.1500015258789,
         -53.40999984741211
       ],
-      "bytes": 279400,
+      "bytes": 288784,
       "meshes": 15,
       "triangles": 9509
     },
@@ -111,7 +122,7 @@
         -101.69999694824219,
         -1.809999942779541
       ],
-      "bytes": 85176,
+      "bytes": 88604,
       "meshes": 14,
       "triangles": 2507
     },
@@ -122,7 +133,7 @@
         -103.3499984741211,
         45.59000015258789
       ],
-      "bytes": 41268,
+      "bytes": 42900,
       "meshes": 11,
       "triangles": 1028
     },
@@ -144,7 +155,7 @@
         -51.25,
         -52.82048797607422
       ],
-      "bytes": 53052,
+      "bytes": 60460,
       "meshes": 6,
       "triangles": 2033
     },
@@ -155,7 +166,7 @@
         -49.79999923706055,
         -2.7100000381469727
       ],
-      "bytes": 673544,
+      "bytes": 687184,
       "meshes": 15,
       "triangles": 23548
     },
@@ -166,7 +177,7 @@
         -49.04999923706055,
         46.2400016784668
       ],
-      "bytes": 505976,
+      "bytes": 520500,
       "meshes": 20,
       "triangles": 16879
     },
@@ -188,7 +199,7 @@
         8.0,
         -53.74187469482422
       ],
-      "bytes": 2624656,
+      "bytes": 2638836,
       "meshes": 21,
       "triangles": 90305
     },
@@ -199,9 +210,9 @@
         5.949999809265137,
         -1.3899999856948853
       ],
-      "bytes": 2746568,
-      "meshes": 27,
-      "triangles": 92340
+      "bytes": 2846428,
+      "meshes": 28,
+      "triangles": 93660
     },
     "block-2-2": {
       "bounds": [
@@ -210,7 +221,7 @@
         6.150000095367432,
         49.540000915527344
       ],
-      "bytes": 1031644,
+      "bytes": 1072740,
       "meshes": 29,
       "triangles": 34906
     },
@@ -221,7 +232,7 @@
         57.04999923706055,
         -52.060001373291016
       ],
-      "bytes": 2494828,
+      "bytes": 2510140,
       "meshes": 26,
       "triangles": 86145
     },
@@ -232,7 +243,7 @@
         54.54999923706055,
         1.940000057220459
       ],
-      "bytes": 2506368,
+      "bytes": 2544756,
       "meshes": 27,
       "triangles": 84807
     },
@@ -243,7 +254,7 @@
         56.150001525878906,
         50.290000915527344
       ],
-      "bytes": 262976,
+      "bytes": 292068,
       "meshes": 24,
       "triangles": 8319
     },
@@ -254,16 +265,16 @@
         508.0,
         434.0
       ],
-      "bytes": 560972,
+      "bytes": 627136,
       "meshes": 12,
       "triangles": 18328
     },
     "tianfu": {
-      "bytes": 1867376,
+      "bytes": 1896620,
       "meshes": 28,
       "triangles": 71103,
-      "normalMappedMaterials": 6,
-      "textureMaps": 19,
+      "normalMappedMaterials": 7,
+      "textureMaps": 22,
       "bounds": [
         -15.0,
         -11.510000228881836,
@@ -272,24 +283,24 @@
       ]
     },
     "museum": {
-      "bytes": 1423584,
-      "meshes": 29,
-      "triangles": 55922,
-      "normalMappedMaterials": 6,
-      "textureMaps": 19,
+      "bytes": 1524836,
+      "meshes": 32,
+      "triangles": 60602,
+      "normalMappedMaterials": 9,
+      "textureMaps": 25,
       "bounds": [
         -9.299034118652344,
         -33.18999481201172,
         8.289897918701172,
-        -16.325246810913086
+        -11.649999618530273
       ]
     },
     "stadium": {
-      "bytes": 1871224,
+      "bytes": 1973240,
       "meshes": 27,
       "triangles": 87117,
-      "normalMappedMaterials": 5,
-      "textureMaps": 15,
+      "normalMappedMaterials": 6,
+      "textureMaps": 18,
       "bounds": [
         0.6399999856948853,
         -76.70997619628906,
@@ -298,11 +309,11 @@
       ]
     },
     "kuanzhai": {
-      "bytes": 13238208,
+      "bytes": 13543476,
       "meshes": 32,
       "triangles": 652777,
-      "normalMappedMaterials": 10,
-      "textureMaps": 22,
+      "normalMappedMaterials": 11,
+      "textureMaps": 25,
       "bounds": [
         -136.22360229492188,
         -83.5044174194336,
@@ -311,11 +322,11 @@
       ]
     },
     "park": {
-      "bytes": 13227524,
+      "bytes": 13273884,
       "meshes": 39,
       "triangles": 462534,
-      "normalMappedMaterials": 10,
-      "textureMaps": 22,
+      "normalMappedMaterials": 11,
+      "textureMaps": 25,
       "bounds": [
         -98.1557846069336,
         -14.191072463989258,
@@ -325,6 +336,6 @@
     }
   },
   "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
-  "modelEvidence": "Approved v9 detail revision 2, with crop-only runtime terrain and context",
+  "modelEvidence": "v9 detail with revised museum entrance and walkable exterior stairs",
   "textureBytes": 15621186
 }

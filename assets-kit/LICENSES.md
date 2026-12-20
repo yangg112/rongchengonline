@@ -33,6 +33,14 @@ The user-provided GLB from 造形家 (GISBox / 杭州多算科技有限公司) i
 
 Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia Commons, Sketchfab, Mapillary, KartaView, Tencent Maps, Baidu Maps, Amap, Tianditu, Chengdu GIS, GlobalBuildingAtlas, building-height portals, and AI model services are listed in `data-sources-manifest.json`. Candidate status is not a license grant. Verify the exact dataset or asset, author, commercial-use rights, attribution, and redistribution terms before importing. No paid assets or paid service usage is authorized.
 
+## Original v9 courier and outfits
+
+- Author: RongchengOnline project. Original Blender geometry and a programmatically illustrated atlas, authored for this repository.
+- Source: [build-v9-courier.py](../scripts/blender/build-v9-courier.py). No third-party model, texture or photo pixels are embedded.
+- Runtime path: `apps/client/public/assets/models/v9/courier.glb`. The game's avatar and four wardrobe slots use this GLB.
+- Rights: project-owned original asset. No separate third-party asset license or redistribution grant.
+- SHA-256: `de295c72321458c42c96730cc0204a7f6982128f24d3ce4d054b5583bc72abb8`.
+
 ## OSM attribution
 
 Public-facing map and derived database attribution must retain:

@@ -142,30 +142,40 @@ gate_dx,gate_dz=(gate_b[0]-gate_a[0])/gate_len,(gate_b[1]-gate_a[1])/gate_len
 floor_names = {"board","lawn","paving","inlay","stone","path","street","primary","bridge","limestone",
                "porcelain","wornstep","dust","floor","gravel","sill","seam","basalt","warm","slate"}
 void=-32768
-values = array("h")
-for row in range(height):
-    z = north+(row+.5)*step
-    origin.y = -z
-    for col in range(width):
-        x=west+(col+.5)*step
-        origin.x=x
-        # Cast below the audited gate sign only inside the centre bay.
-        # Structural columns and sideways approaches keep their collisions.
-        if abs(x-gate_x)<.46 and abs(z-gate_z)<.24:
-            a,b=x-gate_x,z-gate_z
-            inside=abs(a*gate_dx+b*gate_dz)<.37 and abs(a*gate_dz-b*gate_dx)<.10
-            origin.z=.219 if inside else 12
-        else:
-            origin.z=12
-        point,normal,index,_=tree.ray_cast(origin,vertical)
-        level=void
-        if index is not None:
-            cat,material=face_info[index]
-            y=point.z
-            if (normal.z > .55 and y>=-.055 and cat not in ("02","04","10")
-                and material in floor_names and y <= (.405 if cat=="03" else .135)):
-                level=round(y*1000)
-        values.append(level)
+def sample_grid(x0,z0,spacing,cols,rows):
+    result=array("h")
+    for row in range(rows):
+        z=z0+(row+.5)*spacing
+        origin.y=-z
+        for col in range(cols):
+            x=x0+(col+.5)*spacing
+            origin.x=x
+            # Sample below the gate sign or the portico, never behind the
+            # glass doors. Posts and columns remain real collision surfaces.
+            portico=-3.86<x<2.79 and -22.805<z<-22.1
+            origin.z=.5 if portico else 12
+            if abs(x-gate_x)<.46 and abs(z-gate_z)<.24:
+                a,b=x-gate_x,z-gate_z
+                if abs(a*gate_dx+b*gate_dz)<.37 and abs(a*gate_dz-b*gate_dx)<.10:
+                    origin.z=.219
+            point,normal,index,_=tree.ray_cast(origin,vertical)
+            level=void
+            if index is not None:
+                cat,material=face_info[index]
+                tread=cat=="04" and material=="wornstep"
+                max_y=.88 if tread else .405 if cat=="03" else .182 if cat=="06" else .135
+                if (normal.z>.55 and -.055<=point.z<=max_y and material in floor_names
+                    and (tread or cat not in ("02","04","10"))):
+                    level=round(point.z*1000)
+            result.append(level)
+    return result
+
+values=sample_grid(west,north,step,width,height)
+# Keep the city grid compact. Only the museum approaches need sub-tread samples.
+entry={"bounds":[-6,-23,5,-11],"cell":.0125,"columns":880,"rows":960}
+if street.get("entryRevision")!=3:
+    raise ValueError("Build and check the museum steps and side aisles before export")
+entry_values=sample_grid(*entry["bounds"][:2],entry["cell"],entry["columns"],entry["rows"])
 
 # The selected player start and three fictional stops are all on the visible
 # paving. BFS guards against accidentally authoring a stop on an island.
@@ -192,6 +202,7 @@ while queue and targets-seen:
 if targets-seen:
     raise ValueError("Delivery stops are not reachable from the spawn")
 
+values.extend(entry_values)
 with (out/"navigation.bin").open("wb") as handle:
     for value,group in groupby(values):
         run=sum(1 for _ in group)
@@ -269,9 +280,9 @@ for name,chunk in expected.items():
                      +struct.pack("<I4s",len(binary),b"BIN\x00")+binary)
     chunk["bytes"]=total
 (out/"runtime.json").write_text(json.dumps({
-    "revision": 1, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,
+    "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,"entry":entry,
     "start":start,"stops":stops,"chunks":expected,"attribution":model_info["meta"]["attribution"],
-    "modelEvidence":"Approved v9 detail revision 2, with crop-only runtime terrain and context",
+    "modelEvidence":"v9 detail with revised museum entrance and walkable exterior stairs",
     "textureBytes":sum((surfaces/f).stat().st_size for f in used_images)
 },ensure_ascii=False,indent=2),encoding="utf8")
 print("Runtime asset bytes:",sum(m["bytes"] for m in expected.values()),"nav bytes:",(out/"navigation.bin").stat().st_size)

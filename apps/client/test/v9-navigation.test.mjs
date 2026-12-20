@@ -4,6 +4,7 @@ import test from 'node:test';
 import { decodeV9Navigation, districtForV9 } from '../src/simulation/v9-navigation.ts';
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
 import { createPlayerState } from '../src/simulation/player.ts';
+import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
 
 const load = file => readFileSync(new URL('../public/assets/models/v9/'+file,import.meta.url));
 const meta=JSON.parse(load('runtime.json'));
@@ -37,10 +38,69 @@ test('v9 rejects malformed navigation and maps approved west district positions'
   assert.throws(()=>decodeV9Navigation(meta,bytes.buffer.slice(0,8)));
   assert.throws(()=>decodeV9Navigation(meta,new ArrayBuffer(3)));
   assert.throws(()=>decodeV9Navigation({...meta,scale:0},bytes.buffer));
+  assert.throws(()=>decodeV9Navigation({...meta,entry:{...meta.entry,cell:0}},bytes.buffer));
   for (const [p,id] of [[[0,0],'tianfu-square'],[[-118,-66],'kuanzhai'],[[-74,8],'renmin-park']]) {
     const {x,z}=point(p);
     assert.equal(districtForV9(x,z,meta.scale).id,id);
   }
+});
+
+test('museum treads and the two side paths are walkable, while the doors and wells remain solid',()=>{
+  const steps=point([-.54,-20.6]);
+  const low=nav.groundHeight(steps.x,steps.z);
+  nav.move(steps,0,-25);
+  assert.ok(steps.z*meta.scale < -22.51 && steps.z*meta.scale > -22.82);
+  assert.ok(Math.abs(nav.groundHeight(steps.x,steps.z)-.178/meta.scale)<.021);
+  nav.move(steps,0,25);
+  assert.ok(Math.abs(nav.groundHeight(steps.x,steps.z)-low)<.025);
+  for (const x of [3.55,-4.75]) {
+    const side=point([x,-16.7]);
+    nav.move(side,0,-48);
+    assert.ok(side.z*meta.scale< -21.24);
+    assert.ok(nav.canStand(side.x,side.z));
+  }
+  const outer=point([-.54,-11.68]);
+  nav.move(outer,0,-15.8);
+  assert.ok(nav.groundHeight(outer.x,outer.z)>5.5,'outer stair tread should not be treated as a rooftop');
+});
+
+test('jump has a bounded apex, returns to the surface, and excludes repeated and mounted jumps',()=>{
+  for (const dt of [1/60,1/30,.10]) {
+    const actor=createPlayerState();
+    actor.position=point(meta.start);
+    const motion=createLocomotion(nav,actor);
+    assert.equal(motion.jump(),true);
+    assert.equal(motion.jump(),false);
+    let apex=0;
+    for (let time=0;time<1.2;time+=dt) {
+      motion.advance({x:0,z:0},dt);
+      apex=Math.max(apex,motion.height-motion.ground);
+    }
+    assert.ok(apex>.76 && apex<.83);
+    assert.ok(!motion.airborne);
+    assert.equal(motion.height,motion.ground);
+    actor.mounted=true;
+    assert.equal(motion.jump(),false);
+  }
+});
+
+test('a moving jump can land on a museum step without crossing steel doors or the sunken court',()=>{
+  const actor=createPlayerState();
+  actor.position=point([-.54,-21.48]);
+  const motion=createLocomotion(nav,actor);
+  const initial=motion.ground;
+  assert.ok(motion.jump());
+  for (let i=0;i<67;i++) motion.advance({x:0,z:-1},1/60);
+  assert.ok(motion.ground>initial+.3);
+  assert.equal(motion.height,motion.ground);
+  for (let i=0;i<180;i++) {
+    if (i%40===0) motion.jump();
+    motion.advance({x:0,z:-1},1/60);
+  }
+  assert.ok(actor.position.z*meta.scale > -22.86);
+  const nearPit=point([1.2,.26]);
+  nav.move(nearPit,-30,0,5);
+  assert.ok(nearPit.x>6 && nearPit.x<12);
 });
 
 test('v9 street stops in all five loaded landmark areas belong to the traversable city',()=>{

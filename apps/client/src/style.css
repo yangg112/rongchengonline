@@ -83,7 +83,7 @@ canvas {
   .playable-touch .left { grid-area: 2 / 1; }
   .playable-touch .down { grid-area: 2 / 2; }
   .playable-touch .right { grid-area: 2 / 3; }
-  .playable-touch.actions { left: auto; right: .65rem; grid-template: 42px 42px / 60px; bottom: 4.4rem; }
+  .playable-touch.actions { left: auto; right: .65rem; grid-template: repeat(3,42px) / 60px; bottom: calc(4.4rem + env(safe-area-inset-bottom)); }
   .playable-touch.actions button { font-size: .85rem; white-space: nowrap; }
   #app[data-city-layout="chengdu-v9"] .controls-hint { display: none; }
 }

@@ -20,6 +20,7 @@ parser.add_argument("--deps", type=Path, default=ROOT/"work/map-geometry")
 parser.add_argument("--output", type=Path)
 parser.add_argument("--detail", action="store_true", help="Build the separate architectural review scene")
 parser.add_argument("--draft", action="store_true")
+parser.add_argument("--entry-review", action="store_true", help="Keep all audit cameras but render only the plan and entrance")
 parser.add_argument("--views", nargs="+")
 args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
 sys.path.insert(0, str(ROOT/args.deps))
@@ -558,9 +559,13 @@ def city():
         counts["nearby"]+=1
         if b.get("osmMatch",{}).get("tags",{}).get("building:part") == "steps":
             x0,z0,x1,z1=g.bounds
-            for j in range(14):
-                strip = g.intersection(box(x0-1,z0+(z1-z0)*j/14,x1+1,z0+(z1-z0)*(j+1)/14))
-                solid(strip,.041,.052+(top-.052)*(14-j)/14,"limestone","stone" if j%2 else "terrace")
+            # The four exterior flights used to have 14 half-metre risers and
+            # the generic building collision class. Give each tread its own surface.
+            count=math.ceil(h["renderHeightM"]/.18) if args.detail else 14
+            for j in range(count):
+                strip = g.intersection(box(x0-1,z0+(z1-z0)*j/count,x1+1,z0+(z1-z0)*(j+1)/count))
+                solid(strip,-.004,.052+(top-.052)*(count-j)/count,"limestone",
+                      "wornstep" if args.detail else ("stone" if j%2 else "terrace"))
             continue
         # Keep each base polygon intact. Setbacks are provisional, never written to v9 footprints.
         terrace = g.buffer(-.24, join_style="mitre") if top>2.9 else None
@@ -720,7 +725,8 @@ def render(scene):
                                "pixels":[int(v*scene.render.resolution_percentage/100) for v in res]}
         if data.type=="PERSP":
             report["views"][name]={"eye":eye,"look":look,"lens":lens,"pixels":report["views"][name]["pixels"]}
-        bpy.ops.render.render(write_still=True)
+        if not args.entry_review or name in ("orthographic", "portico"):
+            bpy.ops.render.render(write_still=True)
     scene.camera=cameras["four-zone-overview"]
     scene.render.resolution_x,scene.render.resolution_y=VIEWS["four-zone-overview"][-1]
     scene.render.filepath="//l1-v9-four-zone-overview.png"

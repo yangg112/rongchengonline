@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+
+const base=process.env.CHENGDU_PREVIEW_URL ?? 'http://127.0.0.1:5181/';
+const out=process.env.CHENGDU_MOBILITY_OUTPUT ?? 'outputs/v9-mobility';
+const channel=process.env.CHENGDU_BROWSER_CHANNEL;
+const software=process.env.CI==='true';
+const browser=await chromium.launch({channel,args:channel==='msedge'?
+  ['--use-angle=d3d11']:['--enable-unsafe-swiftshader']});
+const desktop=software?{width:768,height:640}:{width:1440,height:930};
+const errors=[];
+const report={};
+const timeout=software?115_000:20_000;
+const url=new URL('?debug=runtime',base).href;
+const saveKey='rongcheng.solo.v1';
+const outfitKey='rongcheng.outfit.v1';
+await mkdir(out,{recursive:true});
+
+function monitor(page) {
+  page.on('console',msg=>{if (msg.type()==='error') errors.push(msg.text());});
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('response',resp=>{if (resp.status()>=400) errors.push(resp.status()+' '+resp.url());});
+}
+const state=async page=>JSON.parse(await page.locator('#app').getAttribute('data-runtime'));
+const saved=(page,key)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+async function ready(page) {
+  await page.goto(url);
+  await page.locator('[data-city-layout="chengdu-v9"][data-runtime]').waitFor({timeout});
+  assert.equal(await page.locator('.asset-error').count(),0);
+}
+async function shot(page,name) {
+  const data=await page.screenshot({path:`${out}/${name}.png`,timeout});
+  assert.ok(data.byteLength>40_000);
+}
+async function held(page,key,predicate,args) {
+  await page.keyboard.down(key);
+  try { await page.waitForFunction(predicate,args,{timeout}); }
+  finally { await page.keyboard.up(key); }
+}
+async function fixture(x,z,yaw,viewport=desktop,hasTouch=false) {
+  const page=await browser.newPage({viewport,hasTouch,isMobile:hasTouch});
+  monitor(page);
+  await page.addInitScript(({x,z,yaw,saveKey})=>{
+    window.playerAudits=[];
+    window.addEventListener('chengdu-glb-audited',e=>window.playerAudits.push(e.detail));
+    if (x===null || localStorage.getItem(saveKey)) return;
+    const scale=.097335563;
+    localStorage.setItem(saveKey,JSON.stringify({layout:'chengdu-v9',orderCount:0,balance:60,order:null,
+      messages:[],player:{position:{x:x/scale,z:z/scale},facing:Math.PI-yaw,mounted:false,vehicleUpgraded:false}}));
+  },{x,z,yaw,saveKey});
+  await ready(page);
+  return page;
+}
+try {
+  const page=await fixture(-.54,-20.6,0);
+  const baseState=await state(page);
+  const actor=await page.evaluate(()=>window.playerAudits.find(a=>a.url.endsWith('/v9/courier.glb')));
+  assert.ok(actor?.textureSlots===1 && actor.meshCount>=38,JSON.stringify(actor));
+  assert.ok(Math.abs(actor.size[1]-1.4)<.015);
+  await shot(page,'stairs-before-walk');
+  await held(page,'w',low=>{
+    const v=JSON.parse(document.querySelector('#app').dataset.runtime);
+    return !v.airborne && v.ground>low+1.23;
+  },baseState.ground);
+  const landing=await state(page);
+  await shot(page,'stairs-landing');
+  await held(page,'s',low=>{
+    const v=JSON.parse(document.querySelector('#app').dataset.runtime);
+    return !v.airborne && v.ground<low+.035;
+  },baseState.ground);
+  report.stairs={base:baseState.ground,landing:landing.ground,down:(await state(page)).ground};
+  report.courier=actor;
+
+  await page.evaluate(()=>{
+    const el=document.querySelector('#app');
+    window.jumpSamples=[];
+    new MutationObserver(()=>{const s=JSON.parse(el.dataset.runtime);window.jumpSamples.push(s);})
+      .observe(el,{attributes:true,attributeFilter:['data-runtime']});
+  });
+  await page.keyboard.down('Space');
+  await page.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime).airborne,null,{timeout});
+  await page.waitForFunction(()=>window.jumpSamples.some(s=>s.airborne)
+    && !JSON.parse(document.querySelector('#app').dataset.runtime).airborne,null,{timeout});
+  await page.waitForTimeout(190);
+  await page.keyboard.up('Space');
+  const samples=await page.evaluate(()=>window.jumpSamples);
+  const apex=Math.max(...samples.map(s=>s.height-s.ground));
+  assert.ok(apex>(software?.47:.65) && apex<.84,'Jump height out of range '+apex);
+  const takeoffs=samples.filter((s,i)=>s.airborne && !samples[i-1]?.airborne).length;
+  assert.equal(takeoffs,1);
+  await page.keyboard.press('v');
+  await page.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime).mounted);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(180);
+  assert.equal((await state(page)).airborne,false);
+  await page.keyboard.press('v');
+  report.jump={apex,takeoffs,blockedWhileMounted:true};
+  await page.close();
+
+  const closet=await fixture(null,0,0);
+  await closet.getByRole('button',{name:'打开衣橱'}).focus();
+  await closet.keyboard.press('Space');
+  await closet.getByRole('heading',{name:'我的衣橱'}).waitFor();
+  const pixelSignal=await closet.locator('.closet canvas').evaluate(canvas=>{
+    const gl=canvas.getContext('webgl2');
+    const pixels=new Uint8Array(canvas.width*canvas.height*4);
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    let opaque=0;
+    for (let i=3;i<pixels.length;i+=4) if (pixels[i]>180) opaque++;
+    return {fraction:opaque/(canvas.width*canvas.height),w:canvas.width,h:canvas.height};
+  });
+  assert.ok(pixelSignal.fraction>.07 && pixelSignal.fraction<.65,JSON.stringify(pixelSignal));
+  await shot(closet,'closet-default');
+  const still=(await state(closet)).position;
+  await closet.keyboard.down('w');
+  await closet.keyboard.press('m');
+  // While focused on a button, Space must retain normal dialog activation.
+  // Focus the non-interactive preview to verify the world jump is suppressed.
+  await closet.locator('.closet canvas').evaluate(canvas=>{
+    canvas.tabIndex=-1;
+    canvas.focus();
+  });
+  await closet.keyboard.press('Space');
+  await closet.waitForTimeout(260);
+  await closet.keyboard.up('w');
+  assert.deepEqual((await state(closet)).position,still);
+  assert.equal((await state(closet)).airborne,false);
+  assert.equal(await closet.locator('.city-phone[open]').count(),0);
+  const mix={hat:'maple',pack:'bear',shirt:'mint',pants:'sand'};
+  for (const [slot,name] of [['帽子','枫糖鸭舌帽'],['背包','糯米熊猫包'],
+    ['上衣','薄荷连帽衫'],['裤子','麦色工装裤']]) {
+    await closet.getByRole('button',{name:slot,exact:true}).click();
+    await closet.getByRole('button',{name,exact:true}).click();
+    assert.equal(await closet.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true');
+  }
+  await shot(closet,'closet-mix');
+  assert.equal(await saved(closet,outfitKey),null,'Trying on an outfit should not save it');
+  await closet.getByRole('button',{name:'保存穿搭'}).click();
+  assert.deepEqual((await saved(closet,outfitKey)).pieces,mix);
+  await ready(closet);
+  assert.deepEqual((await state(closet)).outfit,mix);
+  await closet.keyboard.press('c');
+  await closet.getByRole('button',{name:'恢复初始'}).click();
+  await closet.keyboard.press('Escape');
+  assert.deepEqual((await saved(closet,outfitKey)).pieces,mix);
+  await closet.keyboard.press('m');
+  await closet.locator('.city-phone[open]').waitFor();
+  await closet.keyboard.press('c');
+  assert.equal(await closet.locator('.closet[open]').count(),0);
+  report.outfit={...mix,preview:pixelSignal};
+  await closet.close();
+
+  const mobile=await fixture(null,0,0,{width:390,height:844},true);
+  await mobile.getByRole('button',{name:'跳跃',exact:true}).tap();
+  await mobile.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime).airborne,null,{timeout});
+  await mobile.waitForFunction(()=>!JSON.parse(document.querySelector('#app').dataset.runtime).airborne,null,{timeout});
+  await mobile.getByRole('button',{name:'打开衣橱'}).tap();
+  const mobileCanvas=await mobile.locator('.closet canvas').evaluate(canvas=>{
+    const gl=canvas.getContext('webgl2');
+    const pixels=new Uint8Array(canvas.width*canvas.height*4);
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    let opaque=0;
+    for (let i=3;i<pixels.length;i+=4) if (pixels[i]>180) opaque++;
+    return {fraction:opaque/(canvas.width*canvas.height),w:canvas.width,h:canvas.height};
+  });
+  assert.ok(mobileCanvas.h>150 && mobileCanvas.fraction>.07,JSON.stringify(mobileCanvas));
+  await mobile.getByRole('button',{name:'背包',exact:true}).tap();
+  await mobile.getByRole('button',{name:'不背包',exact:true}).tap();
+  await shot(mobile,'closet-touch');
+  await mobile.getByRole('button',{name:'保存穿搭'}).tap();
+  assert.equal((await saved(mobile,outfitKey)).pieces.pack,'none');
+  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  report.mobile={preview:mobileCanvas,jump:true};
+  await mobile.close();
+
+  assert.deepEqual(errors,[]);
+  await writeFile(out+'/report.json',JSON.stringify(report,null,2));
+  console.log(JSON.stringify(report,null,2));
+} finally {
+  await browser.close();
+}

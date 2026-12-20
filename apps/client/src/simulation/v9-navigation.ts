@@ -1,8 +1,10 @@
 import type { CityMovementInput } from '@rongcheng/shared';
 
 type Bounds = readonly [number, number, number, number];
+type Grid = { bounds: Bounds; rows:number; columns:number; cell:number };
 export type V9Stage = {
-  revision: 1;
+  revision: 2;
+  entry: Grid;
   scale: number;
   bounds: Bounds;
   rows: number;
@@ -19,11 +21,17 @@ const blocked = -32768;
 
 export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   const { rows, columns, cell, scale, bounds: [west, north, east, south] } = meta;
-  if (meta.revision !== 1 || ![cell,scale,west,north,east,south].every(Number.isFinite)
-    || cell <= 0 || scale <= 0 || rows !== Math.ceil((south-north)/cell)
-    || columns !== Math.ceil((east-west)/cell) || rows <= 0 || columns <= 0
-    || rows * columns > 10_000_000 || binary.byteLength % 4 !== 0) throw Error('成都地图导航资料不完整');
-  const pixels = new Int16Array(rows*columns);
+  const entry=meta.entry;
+  function valid(g:Grid) {
+    if (!g || !g.bounds || g.bounds.length!==4) return false;
+    const [a,b,c,d]=g.bounds;
+    return [a,b,c,d,g.cell].every(Number.isFinite) && g.cell>0 && g.columns>0 && g.rows>0
+      && g.columns===Math.ceil((c-a)/g.cell) && g.rows===Math.ceil((d-b)/g.cell);
+  }
+  if (meta.revision!==2 || !Number.isFinite(scale) || scale<=0 || !valid(meta) || !valid(entry)
+    || rows*columns+entry.rows*entry.columns>10_000_000 || binary.byteLength%4!==0)
+    throw Error('成都地图导航资料不完整');
+  const pixels = new Int16Array(rows*columns+entry.rows*entry.columns);
   const data = new DataView(binary);
   let written = 0;
   for (let i=0; i<data.byteLength; i+=4) {
@@ -37,6 +45,10 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   const heightValue = (x: number, z: number) => {
     x *= scale; z *= scale;
     if (!Number.isFinite(x) || !Number.isFinite(z) || x<west || x>=east || z<north || z>=south) return blocked;
+    const [left,top,right,bottom]=entry.bounds;
+    if (x>=left && x<right && z>=top && z<bottom) {
+      return pixels[rows*columns+Math.floor((z-top)/entry.cell)*entry.columns+Math.floor((x-left)/entry.cell)]!;
+    }
     return pixels[Math.floor((z-north)/cell)*columns + Math.floor((x-west)/cell)]!;
   };
   const groundHeight = (x: number,z: number) => {
@@ -46,18 +58,24 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   const canStand = (x: number,z: number) => heightValue(x,z)!==blocked
     && heightValue(x-.28,z)!==blocked && heightValue(x+.28,z)!==blocked
     && heightValue(x,z-.28)!==blocked && heightValue(x,z+.28)!==blocked;
-  const canStep = (current: number,x: number,z: number) =>
-    canStand(x,z) && Math.abs(current-heightValue(x,z))<=55;
+  function canStep(current:number,x:number,z:number,feet?:number) {
+    if (!canStand(x,z)) return false;
+    const next=heightValue(x,z);
+    // Even mid-jump, the player cannot pass through a wall, a pit or an
+    // abrupt drop. A raised surface is reachable only above its actual lip.
+    if (feet!==undefined) return next<=feet*scale*1000+1 && current-next<=90;
+    return Math.abs(current-next)<=55;
+  }
   return {
     groundHeight, canStand,
-    move(position: CityMovementInput, dx: number, dz: number) {
-      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.22));
+    move(position: CityMovementInput, dx: number, dz: number, feet?:number) {
+      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.105));
       for (let i=0;i<steps;i++) {
         const x=position.x+dx/steps, z=position.z+dz/steps;
         const current=heightValue(position.x,position.z);
-        if (canStep(current,x,z)) Object.assign(position,{x,z});
-        else if (canStep(current,x,position.z)) position.x=x;
-        else if (canStep(current,position.x,z)) position.z=z;
+        if (canStep(current,x,z,feet)) Object.assign(position,{x,z});
+        else if (canStep(current,x,position.z,feet)) position.x=x;
+        else if (canStep(current,position.x,z,feet)) position.z=z;
       }
     },
     cameraClearance(x: number,z: number,dx: number,dz: number,distance: number) {

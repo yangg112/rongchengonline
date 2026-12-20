@@ -10,14 +10,14 @@ type Dimensions = readonly [Dimension, Dimension, Dimension];
 export const riderDimensions: Dimensions = [[.4, .5], 1.4, null];
 export const scooterDimensions: Dimensions = [[.4, .9], 1, 1.8];
 
-export function createAssetLoader() {
+export function createAssetLoader(baseUrl=routeAssetRoot) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   return async function loadAsset(
     file: string,
     position: readonly [number, number, number] = [0, 0, 0],
     dimensions?: Dimensions,
   ) {
-    const url = routeAssetRoot + file;
+    const url = baseUrl + file;
     try {
       const { scene } = await loader.loadAsync(url);
       scene.traverse((object) => {

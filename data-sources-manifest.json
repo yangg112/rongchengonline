@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "project": "RongchengOnline",
   "policies": {
     "privateReferences": "Keep originals outside tracked/public paths. User-authorized crops, vectorization, and tiles may be used for local review. Until publisher and redistribution rights are verified, neither original nor derivative imagery may enter production materials, builds, Git, public review, or a release.",
@@ -9,6 +9,22 @@
     "gameCoordinates": "Use Tianfu Square as local origin and keep original geodetic coordinates in local-only import sources."
   },
   "sources": [
+    {
+      "id": "rongcheng-v9-courier",
+      "category": "original-asset",
+      "name": "Original v9 courier, outfits and illustrated atlas",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-courier.py",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Single-player courier, three original variants per wardrobe slot, and the fitting preview.",
+      "downloadPath": [
+        "scripts/blender/build-v9-courier.py",
+        "apps/client/public/assets/models/v9/courier.glb"
+      ],
+      "sha256": "de295c72321458c42c96730cc0204a7f6982128f24d3ce4d054b5583bc72abb8",
+      "status": "generated-and-used",
+      "access": "Generated locally with Blender; no third-party imagery or mesh used."
+    },
     {
       "id": "osm-openfreemap-v8",
       "category": "map-data",

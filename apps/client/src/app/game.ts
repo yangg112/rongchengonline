@@ -15,10 +15,12 @@ import { createPerformanceSampler } from '../renderer/performance-stats.js';
 import { createMovementSync } from '../simulation/movement-sync.js';
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../simulation/local-delivery.js';
 import { createPlayerState, updatePlayer, wrapAngle } from '../simulation/player.js';
+import { createLocomotion } from '../simulation/v9-locomotion.js';
 import {
   moveWithinTianfu, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
 } from '../simulation/tianfu-layout.js';
 import { createHud } from '../ui/hud.js';
+import { createWardrobe } from '../ui/wardrobe.js';
 import { createSliceCollision, SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
@@ -135,6 +137,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     } catch { /* Play in memory when browser storage is blocked. */ }
   }
   const local = soloCity ? createLocalDelivery(player,browserStorage,Date.now,soloLayout,collision?.canStand,playable?.map.routes) : undefined;
+  const motion = playable && createLocomotion(playable.navigation,player);
+  if (motion) playableScene!.bindMotion(motion);
   if (slice || playableScene) {
     // Restore the saved neighborhood before presenting the first frame.
     await (playableScene ?? slice)!.prepareAt(player.position.x,player.position.z);
@@ -152,7 +156,9 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let mountNotice = '';
   let pendingAction: ReturnType<typeof setTimeout> | undefined;
   let pendingMount: { mounted: boolean; timeout: ReturnType<typeof setTimeout> } | undefined;
+  let wardrobeOpen = false;
   const phone = createCityPhone(container, {
+    canOpen:()=>!wardrobeOpen,
     onToggle(open) {
       input.setEnabled(!open);
       movementSync.discardPartialInput();
@@ -160,11 +166,16 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     },
     onCommand: sendDelivery,
   }, soloCity ? 'tianfu' : undefined, sliceData, playable?.map);
+  const closet=playableScene && createWardrobe(container,playableScene.courier,browserStorage,
+    ()=>!phone.open,open=>{
+      wardrobeOpen=open;
+      input.setEnabled(!open);
+    });
   const performanceSampler = createPerformanceSampler();
   const framePacer = createFramePacer((slice || playable) && mobile ? 30 : 60);
   let viewYaw=Math.PI-player.facing;
   const controls=playable && bindPlayableControls(container,renderer.domElement,input.setDirection,interact,
-    change=>{ if (!phone.open) viewYaw=wrapAngle(viewYaw+change); });
+    change=>{ if (!phone.open && !wardrobeOpen) viewYaw=wrapAngle(viewYaw+change); });
   const runtimeDiagnostics=query.get('debug')==='runtime' && Boolean(playable);
   const attribution=playable && document.createElement('a');
   if (attribution && playable) {
@@ -323,12 +334,22 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
 
   function onInteract(event: KeyboardEvent): void {
-    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (wardrobeOpen || event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
+    if (motion && event.code==='Space' && !phone.open) {
+      if (event.target instanceof Element && event.target.closest('button, input, select, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+    }
+    if (event.repeat) return;
     interact(event.code);
   }
 
   function interact(code: string): void {
-    if (phone.open) return;
+    if (phone.open || wardrobeOpen) return;
+    if (code==='Space') {
+      motion?.jump();
+      return;
+    }
+    if (motion?.airborne) return;
     if (code === 'KeyV') {
       if (local) {
         player.mounted = !player.mounted;
@@ -422,13 +443,14 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const simulationDelta = Math.min(deltaSeconds, 0.1);
     const beforeX = player.position.x;
     const beforeZ = player.position.z;
-    updatePlayer(player, movement, simulationDelta, soloCity ? collision?.move ?? moveWithinTianfu : undefined);
+    if (motion) motion.advance(movement,simulationDelta);
+    else updatePlayer(player, movement, simulationDelta, soloCity ? collision?.move ?? moveWithinTianfu : undefined);
     if (connection) movementSync.update(player, movement, simulationDelta);
     city.setPlayerTransform(player.position, player.facing, player.mounted);
     soloCity?.animatePlayer(simulationDelta, Math.hypot(player.position.x - beforeX, player.position.z - beforeZ), player.mounted);
     if (connection) city.updateRemotePlayers(simulationDelta);
     updateFollowCamera(camera,player.position,playable ? viewYaw : Math.PI-player.facing,simulationDelta,cameraState,
-      soloCity ? groundHeight(player.position.x, player.position.z) : 0, soloCity ? cameraProfile : undefined);
+      motion?.cameraHeight ?? (soloCity ? groundHeight(player.position.x, player.position.z) : 0), soloCity ? cameraProfile : undefined);
     if (prepareRenderResources) {
       city.withVehicleWarmup(() => {
         marker.withWarmup(() => renderer.render(city.scene, camera));
@@ -476,7 +498,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       if (runtimeDiagnostics) {
         container.dataset.runtime=JSON.stringify({
           position:player.position, facing:player.facing, cameraYaw:cameraState.yaw, mounted:player.mounted,
-          ground:groundHeight(player.position.x,player.position.z), ...playableScene?.diagnostics(),
+          ground:groundHeight(player.position.x,player.position.z), height:motion?.height, airborne:motion?.airborne,
+          verticalSpeed:motion?.verticalSpeed, outfit:playableScene?.courier.outfit, ...playableScene?.diagnostics(),
         });
       }
     } else if (slice) {
@@ -522,6 +545,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       window.removeEventListener('pagehide', saveOnPageExit);
       saveOnPageExit();
       connection?.dispose();
+      closet?.dispose();
       input.dispose();
       controls?.();
       if (attribution) attribution.remove();

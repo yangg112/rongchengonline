@@ -23,7 +23,7 @@ export function bindPlayableControls(
   }
   const actions=document.createElement('div');
   actions.className='playable-touch actions';
-  for (const [code,label] of [['KeyE','交互'],['KeyV','上下车']] as const) {
+  for (const [code,label] of [['Space','跳跃'],['KeyE','交互'],['KeyV','上下车']] as const) {
     const button=document.createElement('button');
     button.type='button';
     button.textContent=label;

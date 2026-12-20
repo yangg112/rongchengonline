@@ -37,6 +37,8 @@ SURFACES = {
     "tiles":("roof",3.35), "slate":("roof",3.6), "rib":("zinc",4),
     "lawn":("lawn",6), "moss":("lawn",5), "garden":("foliage",2),
     "wornstep":("apron",3.5), "darkwood":("wood",2.5), "stucco":("pale",6),
+    "basalt":("asphalt",3.2), "street":("asphalt",5.8), "board":("flag",5.0),
+    "low":("ceramic",3.2), "mid":("pale",4.6), "terrace":("apron",4.6),
 }
 PALETTE = {
     "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
@@ -352,21 +354,85 @@ class Architecture:
                                 [(u,v,-22.64),(a,c,-22.64),(a,c,-22.617),(u,v,-22.617)]])
             self.block(x+.172,-22.649,.013,.021,2.025,2.35,"rail")
         self.block(-.54,-22.65,2.45,.014,2.128,2.147,"rail")
-        for j in range(9):
-            self.block(-.54,-22.31+j*.084,6.99,.09,.053,.181-j*.014,"basalt")
-        for j in range(6):
-            for k in range(3):
-                x,z=-3.39+j*.967,-21.49+k*.974
-                self.solid(box(x,z,x+.911,z+.921),.02,.032,"floor","limestone")
-                self.band(box(x,z,x+.911,z+.921),.016,.033,"seam")
-        for x in (-4.92,3.81):
-            self.block(x,-19.93,1.28,4.62,.06,.13,"moss")
-            for j in range(5):
-                self.tree(x,-21.9+j*.91,.76,.13)
+        self.museum_approach()
         for x in (-8.6,7.5):
             for k in range(14):
                 self.tree(x, -31.8+k*1.13,.92,.04)
         self.report["museum"]={"mainHeightEstimateM":23,"additionalWingAreaGameUnits2":round(annex.area,2)}
+
+    def museum_approach(self):
+        # Refer to the dark stone steps and broad contrasting bands visible in
+        # the front photograph. Side finishes and plantings are estimates.
+        grade=.052
+        # Extend the plaza paving under the south toe of the mapped outer
+        # stairs. The old mesh left bare ground between the footpath and riser.
+        self.solid(box(-4.36,-12.06,3.32,-11.65),-.006,grade,"stone","paving")
+        apron=box(-5.85,-22.51,4.14,-17.47)
+        self.solid(apron,-.006,grade,"stone","paving")
+        for x in (-4.74,3.69):
+            self.block(x,-14.7,1.33,5.61,-.006,grade,"paving")
+            for s in (-1,1):
+                self.block(x+s*.286,-14.71,.045,5.54,grade,grade+.001,"wornstep")
+        for x in (-3.81,-2.24,-.54,1.16,2.73):
+            self.block(x,-19.55,.096,4.11,grade,grade+.001,"wornstep")
+            for side in (-1,1):
+                self.block(x+side*.056,-19.55,.007,4.11,grade,grade+.0013,"seam")
+        for z in (-21.47,-20.74,-19.22,-17.68):
+            self.block(-.57,z,7.50,.085,grade,grade+.0017,"stone")
+            self.block(-.57,z+.05,7.50,.009,grade,grade+.002,"seam")
+        # Nine continuous treads, 14.4 cm rise. End at the same level as
+        # the colonnade. A supported landing closes the old gap under the door.
+        for j in range(9):
+            z=-21.61-.081*j
+            y=grade+.014*(j+1)
+            self.block(-.54,z,6.99,.082,.002,y,"basalt")
+            self.block(-.54,z+.034,6.985,.012,y,y+.001,"wornstep")
+            for i in range(18):
+                self.block(-3.86+i*.39,z,.0013,.064,y,y+.0006,"seam")
+        self.block(-.54,-22.55,6.68,.55,.003,.178,"stone")
+        for s in (-1,1):
+            for j in range(9):
+                y=grade+.014*(j+1)
+                self.block(-.54+3.51*s,-21.61-.081*j,.056,.082,0,y+.021,"wornstep")
+        # Keep the two service lanes clear. The slab bottoms are below the
+        # existing ground and the beds have coping, soil and individual plants.
+        for x in (-5.35,3.925):
+            half_width=.139 if x<0 else .095
+            bed=box(x-half_width,-22.09,x+half_width,-18.31)
+            self.solid(bed,-.008,.083,"stone","moss")
+            self.solid(bed.buffer(.008,join_style="mitre").difference(bed.buffer(-.018)),
+                       .079,.092,"coalbrick","wornstep")
+            for j in range(5):
+                self.tree(x,-21.84+j*.823,.62,.082)
+            for k in range(41):
+                self.shrub(x+.064*sin(k*2.09),-21.99+.088*k,.085,.059+.022*cos(k*1.34))
+            for z in (-18.55,-20.23,-21.94):
+                q=x+(.15 if x<0 else -.109)
+                self.circle(q,z,.012,grade,.137,"ink",10)
+                self.circle(q,z,.013,.121,.135,"amber",10)
+                self.circle(q,z,.015,.135,.141,"rail",10)
+        # Stone dado, recessed glass and vertical reveals follow the two
+        # existing OSM wing edges at the sides of the entrance.
+        for a,b,side in [((4.15,-15.26),(4.0,-20.16),-1),((-5.7,-15.46),(-5.75,-16.36),1),
+                         ((-5.95,-16.86),(-6.05,-19.26),1)]:
+            def edge(t,offset):
+                return (a[0]+(b[0]-a[0])*t+side*offset,a[1]+(b[1]-a[1])*t)
+            def panel(lo,hi,base,top,depth,mat):
+                p=Polygon([edge(lo,-.015),edge(hi,-.015),edge(hi,depth),edge(lo,depth)])
+                self.solid(p,base,top,mat)
+            panel(0,1,-.003,.12,.016,"basalt")
+            panel(0,1,.12,.432,.010,"gallery")
+            panel(0,1,.427,.451,.022,"wornstep")
+            n=round(abs(a[1]-b[1])/.46)
+            for i in range(n):
+                panel((i+.12)/n,(i+.88)/n,.156,.378,.013,"mirror")
+                for k in (.12,.36,.64,.88):
+                    panel((i+k)/n,(i+k+.022)/n,.15,.383,.021,"sash")
+                panel((i+.07)/n,(i+.95)/n,.14,.162,.028,"sill")
+                panel((i+.12)/n,(i+.90)/n,.32,.327,.02,"sash")
+                panel((i+.01)/n,(i+.055)/n,.111,.433,.025,"sill")
+        self.report["entryRevision"]=3
+        self.report["estimatedDetails"].append("Museum forecourt step spacing, flanking windows, tree beds and trim")
 
     def spiral(self,x,z,y,scale):
         # Generic helical fountain silhouette, without sculpted motifs or ornamental reliefs.

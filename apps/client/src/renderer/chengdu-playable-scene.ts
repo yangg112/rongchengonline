@@ -5,6 +5,8 @@ import { createAssetLoader, riderDimensions, scooterDimensions } from './chengdu
 import { chengduCamera } from './camera.js';
 import type { SliceScene } from './chengdu-slice-scene.js';
 import { decodeV9Navigation, districtForV9, type V9Stage } from '../simulation/v9-navigation.js';
+import type { Locomotion } from '../simulation/v9-locomotion.js';
+import { createCourier } from './courier.js';
 
 const root = import.meta.env.BASE_URL + 'assets/models/v9/';
 type Point = { x: number; z: number; name: string };
@@ -63,7 +65,8 @@ function skyTexture() {
 export const playableCamera = { ...chengduCamera, distance:9.6,height:4.0,lookHeight:1.27,lookAhead:1.9 };
 
 export async function createPlayableScene(stage: LoadedStage, mobile: boolean, onAssetError: (error:unknown)=>void):
-  Promise<SliceScene & { diagnostics(): { chunks:string[]; pending:string[] } }> {
+  Promise<SliceScene & { diagnostics(): { chunks:string[]; pending:string[] };
+    bindMotion(value:Locomotion):void; courier: ReturnType<typeof createCourier> }> {
   const { meta, navigation }=stage;
   const scene=new THREE.Scene();
   const sky=skyTexture();
@@ -87,15 +90,24 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   scene.add(player);
   const loadPlayer=createAssetLoader();
   const [rider,scooter]=await Promise.all([
-    loadPlayer('rider.glb',[0,0,0],riderDimensions).then(v=>v.scene),
+    createAssetLoader(root)('courier.glb',[0,0,0],riderDimensions).then(v=>v.scene),
     loadPlayer('scooter.glb',[0,0,0],scooterDimensions).then(v=>v.scene),
   ]);
   player.add(rider,scooter);
   scooter.visible=false;
-  const pivot=(name:string)=>rider.getObjectByName(name);
-  const limbs=['leftArm','rightArm','leftLeg','rightLeg'].map(pivot);
-  const contact=new THREE.Mesh(new THREE.CircleGeometry(.42,18),
-    new THREE.MeshBasicMaterial({color:'#4d473e',opacity:.25,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  const courier=createCourier(rider);
+  let motion:Locomotion|undefined;
+  const falloff=document.createElement('canvas');
+  falloff.width=falloff.height=96;
+  const brush=falloff.getContext('2d')!;
+  const gradient=brush.createRadialGradient(48,48,0,48,48,48);
+  gradient.addColorStop(0,'#231d1ae6');
+  gradient.addColorStop(.47,'#2c252384');
+  gradient.addColorStop(1,'#30292300');
+  brush.fillStyle=gradient; brush.fillRect(0,0,96,96);
+  const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.8),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(falloff),opacity:.6,transparent:true,
+      depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   contact.rotation.x=-Math.PI/2;
   scene.add(contact);
 
@@ -187,10 +199,11 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     return { close, context };
   }
 
-  let timer=0, stride=0, seat=0, phase=0;
+  let timer=0, seat=0;
   let px=stage.start.x,pz=stage.start.z;
   return {
-    scene, player,
+    scene, player, courier,
+    bindMotion(value) { motion=value; },
     async prepareAt(x,z) {
       const {close,context}=select(x,z);
       await Promise.all(['ground',...close.slice(0,1).map(v=>v.id),...context.slice(0,1).map(v=>v.id)].map(read));
@@ -198,9 +211,13 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     setPlayerTransform({x,z},facing,mounted=false) {
       px=x; pz=z;
       const ground=navigation.groundHeight(x,z);
-      player.position.set(x,ground,z);
+      player.position.set(x,motion?.height ?? ground,z);
       player.rotation.y=facing;
-      contact.position.set(x,ground+.022,z);
+      const lift=Math.max(0,player.position.y-ground);
+      contact.position.set(x,ground+.013,z);
+      contact.material.opacity=.63/(1+lift*2);
+      contact.scale.set(1+lift*.16,mounted?2.1:1+lift*.14,1);
+      contact.rotation.z=facing;
       scooter.visible=mounted || seat>.12;
       if (Math.hypot(x-lastShadowX,z-lastShadowZ)>12) {
         lastShadowX=x; lastShadowZ=z;
@@ -210,20 +227,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       }
     },
     animatePlayer(delta,distance,mounted) {
-      const amount=1-Math.exp(-15*delta);
-      stride+=((mounted?0:Math.min(1,distance/Math.max(.001,delta*2)))-stride)*amount;
-      seat+=((mounted?1:0)-seat)*amount;
-      phase+=distance*6.1;
-      const swing=Math.sin(phase)*stride;
-      const [leftArm,rightArm,leftLeg,rightLeg]=limbs;
-      if (leftArm && rightArm && leftLeg && rightLeg) {
-        leftArm.rotation.x=-swing*.36-1.02*seat;
-        rightArm.rotation.x=swing*.36-1.02*seat;
-        leftLeg.rotation.set(swing*.57-.94*seat,0,-.16*seat);
-        rightLeg.rotation.set(-swing*.57-.94*seat,0,.16*seat);
-      }
-      rider.position.set(0,.23*seat+.033*Math.abs(swing),-.29*seat);
-      rider.rotation.x=.13*seat;
+      seat=courier.pose(delta,distance,mounted,motion);
       timer-=delta;
       if (timer<=0) {
         timer=.34;
