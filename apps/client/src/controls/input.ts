@@ -52,14 +52,17 @@ export function createInputController(
   visibilityTarget?: EventTarget & { hidden?: boolean },
 ): {
   movementVector(): MovementVector;
+  setDirection(code: string, down: boolean): void;
   setEnabled(enabled: boolean): void;
   dispose(): void;
 } {
   const pressedKeys = new Set<string>();
+  const touchKeys = new Set<string>();
   let enabled = true;
 
   function clearPressedKeys(): void {
     pressedKeys.clear();
+    touchKeys.clear();
   }
 
   function handleKeyDown(event: KeyboardEvent): void {
@@ -91,7 +94,12 @@ export function createInputController(
   visibilityTarget?.addEventListener('visibilitychange', handleVisibilityChange);
 
   return {
-    movementVector: () => enabled ? movementVectorFromKeys(pressedKeys) : { x: 0, z: 0 },
+    movementVector: () => enabled ? movementVectorFromKeys(touchKeys.size ? new Set([...pressedKeys,...touchKeys]) : pressedKeys)
+      : { x: 0, z: 0 },
+    setDirection(code, down) {
+      if (enabled && down && MOVEMENT_KEYS.has(code)) touchKeys.add(code);
+      else touchKeys.delete(code);
+    },
     setEnabled(nextEnabled) {
       enabled = nextEnabled;
       clearPressedKeys();

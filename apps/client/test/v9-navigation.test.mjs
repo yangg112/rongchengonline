@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { decodeV9Navigation, districtForV9 } from '../src/simulation/v9-navigation.ts';
+import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
+import { createPlayerState } from '../src/simulation/player.ts';
+
+const load = file => readFileSync(new URL('../public/assets/models/v9/'+file,import.meta.url));
+const meta=JSON.parse(load('runtime.json'));
+const bytes=new Uint8Array(load('navigation.bin'));
+const nav=decodeV9Navigation(meta,bytes.buffer);
+const point=([x,z])=>({x:x/meta.scale,z:z/meta.scale});
+
+test('v9 has registered stop positions, continuous plaza paving and solid fountain and well',()=>{
+  const start=point(meta.start);
+  const actor={...start};
+  for (const {position} of meta.stops) {
+    const next=point(position);
+    assert.ok(nav.canStand(next.x,next.z));
+    nav.move(actor,next.x-actor.x,next.z-actor.z);
+    assert.ok(Math.hypot(actor.x-next.x,actor.z-next.z)<.05);
+    assert.ok(nav.groundHeight(actor.x,actor.z)>.64 && nav.groundHeight(actor.x,actor.z)<.88);
+  }
+  for (const block of [[0,0],[4.42,-.18],[-4.42,.18],[-142,0]]) {
+    const {x,z}=point(block);
+    assert.equal(nav.canStand(x,z),false);
+  }
+  const approach=point([1.2,.26]);
+  nav.move(approach,-30,0);
+  assert.ok(approach.x>6 && approach.x<12);
+  const outside=point([-68.93172,8.04457]), inside=point([-68.70859,8.10035]);
+  nav.move(outside,inside.x-outside.x,inside.z-outside.z);
+  assert.ok(Math.hypot(outside.x-inside.x,outside.z-inside.z)<.05,'tea gate passage');
+});
+
+test('v9 rejects malformed navigation and maps approved west district positions',()=>{
+  assert.throws(()=>decodeV9Navigation(meta,bytes.buffer.slice(0,8)));
+  assert.throws(()=>decodeV9Navigation(meta,new ArrayBuffer(3)));
+  assert.throws(()=>decodeV9Navigation({...meta,scale:0},bytes.buffer));
+  for (const [p,id] of [[[0,0],'tianfu-square'],[[-118,-66],'kuanzhai'],[[-74,8],'renmin-park']]) {
+    const {x,z}=point(p);
+    assert.equal(districtForV9(x,z,meta.scale).id,id);
+  }
+});
+
+test('v9 street stops in all five loaded landmark areas belong to the traversable city',()=>{
+  const [west,north,east,south]=meta.bounds;
+  const spacing=.2;
+  const columns=Math.ceil((east-west)/spacing), rows=Math.ceil((south-north)/spacing);
+  const key=([x,z])=>Math.floor((x-west)/spacing)+Math.floor((z-north)/spacing)*columns;
+  const world=id=>[(west+(id%columns+.5)*spacing)/meta.scale,
+    (north+(Math.floor(id/columns)+.5)*spacing)/meta.scale];
+  const targets=new Set([[-118.04,-65.98],[-69.05,8.04],[1,-19],[8,-49]].map(key));
+  const queue=[key(meta.start)], visited=new Uint8Array(rows*columns);
+  visited[queue[0]]=1;
+  for (let i=0;i<queue.length && targets.size;i++) {
+    const at=queue[i], height=nav.groundHeight(...world(at));
+    targets.delete(at);
+    for (const next of [at-columns,at+columns,at%columns?at-1:-1,(at+1)%columns?at+1:-1]) {
+      if (next<0 || next>=visited.length || visited[next]) continue;
+      const p=world(next);
+      if (!nav.canStand(...p) || Math.abs(height-nav.groundHeight(...p))>.55) continue;
+      visited[next]=1;
+      queue.push(next);
+    }
+  }
+  assert.equal(targets.size,0,'Some approved landmarks are disconnected from the spawn');
+});
+
+test('v8 player migrates to the v9 spawn with the active order, balance and rider state intact',()=>{
+  let raw;
+  const storage={getItem:()=>raw,setItem:(key,value)=>{assert.equal(key,LOCAL_SAVE_KEY);raw=value;}};
+  const old=createPlayerState();
+  const legacy=createLocalDelivery(old,storage,()=>0,'chengdu-v8',()=>true);
+  const job=legacy.dispatch({action:'accept'},true).profile.order;
+  old.position={x:job.pickup.x,z:job.pickup.z};
+  old.mounted=true;
+  legacy.dispatch({action:'pickup',orderId:job.id},false);
+  const player=createPlayerState();
+  player.position=point(meta.start);
+  const stops=meta.stops.map(stop=>({...point(stop.position),name:stop.name}));
+  const routes=stops.map((pickup,i)=>({pickup,delivery:stops[(i+1)%3],reward:[36,32,34][i]}));
+  const jobs=createLocalDelivery(player,storage,()=>1000,'chengdu-v9',nav.canStand,routes);
+  const {order,balance}=jobs.dispatch({action:'sync'},false).profile;
+  assert.equal(balance,'60');
+  assert.equal(order.id,job.id);
+  assert.equal(order.status,'heading_to_delivery');
+  assert.equal(order.reward,job.reward);
+  assert.equal(player.mounted,true);
+  assert.deepEqual(player.position,point(meta.start));
+  assert.equal(jobs.dispatch({action:'deliver',orderId:job.id},false).error,'too_far_from_delivery');
+  player.position=order.delivery;
+  assert.equal(jobs.dispatch({action:'deliver',orderId:job.id},false).profile.balance,'96');
+  const returning=createPlayerState();
+  const replay=createLocalDelivery(returning,storage,()=>2000,'chengdu-v9',nav.canStand,routes);
+  assert.equal(replay.dispatch({action:'deliver',orderId:job.id},false).profile.balance,'96');
+  assert.equal(replay.dispatch({action:'sync'},false).profile.messages.length,1);
+  const revisit=createPlayerState();
+  createLocalDelivery(revisit,storage,()=>3000,'chengdu-v8',()=>true);
+  assert.deepEqual(revisit.position,{x:old.position.x,z:old.position.z});
+});

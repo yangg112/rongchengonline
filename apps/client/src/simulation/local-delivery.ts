@@ -16,8 +16,12 @@ export const LOCAL_ROUTES = [
 
 type Profile = NonNullable<DeliveryUpdate['profile']>;
 type LocalStatus = 'heading_to_pickup' | 'heading_to_delivery' | 'settled' | 'timeout' | 'cancelled';
+type LocalLayout = 'tianfu' | 'chengdu-v8' | 'chengdu-v9';
+type Route = { pickup: { x: number; z: number; name: string }; delivery: { x: number; z: number; name: string }; reward: number };
+type SavedLocation = Pick<PlayerState, 'position' | 'facing'>;
 type Save = {
-  layout?: 'tianfu' | 'chengdu-v8';
+  layout?: LocalLayout;
+  locations?: Partial<Record<LocalLayout, SavedLocation>>;
   balance: number;
   orderCount: number;
   order: { route: number; status: LocalStatus; expiresAt: number } | null;
@@ -59,17 +63,26 @@ function readSave(storage?: Pick<Storage, 'getItem'>): Save | undefined {
 }
 
 export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  now = Date.now, layout?: Save['layout'], canStandInSlice?: (x: number, z: number) => boolean) {
-  const routes = layout === 'chengdu-v8' ? SLICE_ROUTES : layout === 'tianfu' ? TIANFU_ROUTES : LOCAL_ROUTES;
+  now = Date.now, layout?: LocalLayout, canStandInSlice?: (x: number, z: number) => boolean, routesOverride?: readonly Route[]) {
+  const routes = routesOverride ?? (layout === 'chengdu-v8' ? SLICE_ROUTES : layout === 'tianfu' ? TIANFU_ROUTES : LOCAL_ROUTES);
   const restored = readSave(storage);
   const saved: Save = restored ?? { balance: initialBalance, orderCount: 0, order: null, messages: [], player };
   if (restored) {
-    const { x, z } = restored.player.position;
-    const canRestorePosition = layout === 'chengdu-v8' ? canStandInSlice?.(x, z)
+    const locations: Save['locations'] = {};
+    for (const id of ['tianfu','chengdu-v8','chengdu-v9'] as const) {
+      const row = restored.layout === id ? restored.player : restored.locations?.[id];
+      if (row?.position && Number.isFinite(row.position.x) && Number.isFinite(row.position.z) && Number.isFinite(row.facing)) {
+        locations[id]={position:{...row.position},facing:wrapAngle(row.facing)};
+      }
+    }
+    saved.locations=locations;
+    const previous = restored.layout === layout ? restored.player : layout && locations[layout];
+    const { x,z } = previous?.position ?? player.position;
+    const canRestorePosition = layout === 'chengdu-v8' || layout === 'chengdu-v9' ? canStandInSlice?.(x, z)
       : layout === 'tianfu' ? canStandInTianfu(x, z) : validPosition(x) && validPosition(z);
-    if (restored.layout === layout && canRestorePosition) {
-      player.position = { ...restored.player.position };
-      player.facing = wrapAngle(restored.player.facing);
+    if (previous && canRestorePosition) {
+      player.position = { ...previous.position };
+      player.facing = wrapAngle(previous.facing);
     }
     player.mounted = restored.player.mounted;
     player.vehicleUpgraded = restored.player.vehicleUpgraded;

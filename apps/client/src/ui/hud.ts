@@ -10,7 +10,7 @@ export interface GameHud {
   dispose(): void;
 }
 
-export function createHud(container: HTMLElement, districtName = '春熙路街区'): GameHud {
+export function createHud(container: HTMLElement, districtName = '春熙路街区', playable = false): GameHud {
   const hud = document.createElement('div');
   hud.className = 'game-hud';
   hud.setAttribute('aria-label', '游戏信息');
@@ -52,7 +52,7 @@ export function createHud(container: HTMLElement, districtName = '春熙路街�
   const controls = document.createElement('p');
   controls.className = 'controls-hint';
   controls.setAttribute('aria-label', '移动控制');
-  controls.textContent = 'W A S D  或  方向键移动';
+  controls.textContent = playable ? 'W A S D 移动 · 拖动画面转视角' : 'W A S D  或  方向键移动';
   const vehicle = document.createElement('span');
   vehicle.className = 'vehicle-hint';
   vehicle.hidden = true;

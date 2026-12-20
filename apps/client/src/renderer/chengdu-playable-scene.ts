@@ -1,0 +1,245 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createAssetLoader, riderDimensions, scooterDimensions } from './chengdu-assets.js';
+import { chengduCamera } from './camera.js';
+import type { SliceScene } from './chengdu-slice-scene.js';
+import { decodeV9Navigation, districtForV9, type V9Stage } from '../simulation/v9-navigation.js';
+
+const root = import.meta.env.BASE_URL + 'assets/models/v9/';
+type Point = { x: number; z: number; name: string };
+export type PlayableMap = {
+  bounds: readonly [number, number, number, number]; url: string; attribution: string;
+  exits: Point[];
+  districtAt(x: number,z: number): { id: string; name: string };
+  routes: { pickup: Point; delivery: Point; reward: number }[];
+};
+
+export async function loadPlayableStage() {
+  const [declared, encoded] = await Promise.all(['runtime.json','navigation.bin'].map(async file=>{
+    const response=await fetch(root+file);
+    if (!response.ok) throw Error('无法载入成都地图：'+file);
+    return response;
+  }));
+  const meta: V9Stage = await declared!.json();
+  const navigation = decodeV9Navigation(meta,await encoded!.arrayBuffer());
+  const position = ([x, z]: readonly number[]) => ({ x:x!/meta.scale,z:z!/meta.scale });
+  const stops = meta.stops.map(({ name, position: p })=>({ ...position(p),name }));
+  const start = position(meta.start);
+  if (stops.length!==3 || ![start,...stops].every(p=>navigation.canStand(p.x,p.z))) throw Error('成都地图出生点或配送点不可达');
+  const map: PlayableMap = {
+    bounds: meta.bounds.map(value=>value/meta.scale) as unknown as PlayableMap['bounds'],
+    url:root+'map.svg', attribution:meta.attribution,
+    exits: [
+      { ...position([0,0]),name:'天府广场' },
+      { ...position([-1,-26]),name:'四川科技馆' },
+      { ...position([12,-64]),name:'成都体育中心' },
+      { ...position([-76,5]),name:'人民公园' },
+      { ...position([-114,-68]),name:'宽窄巷子' },
+    ],
+    districtAt:(x,z)=>districtForV9(x,z,meta.scale),
+    routes:stops.map((pickup,index)=>({pickup,delivery:stops[(index+1)%stops.length]!,reward:[36,32,34][index]!})),
+  };
+  return { meta, navigation, start, map };
+}
+
+type LoadedStage = Awaited<ReturnType<typeof loadPlayableStage>>;
+
+function skyTexture() {
+  const canvas=document.createElement('canvas');
+  canvas.width=512; canvas.height=256;
+  const context=canvas.getContext('2d')!;
+  const gradient=context.createLinearGradient(0,0,0,canvas.height);
+  const palette: [number,string][]=[[0,'#668fbc'],[.42,'#bdd5e5'],[.52,'#f0ede3'],[.57,'#c3bdb1'],[1,'#807967']];
+  for (const [stop,color] of palette) gradient.addColorStop(stop,color);
+  context.fillStyle=gradient;
+  context.fillRect(0,0,canvas.width,canvas.height);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.mapping=THREE.EquirectangularReflectionMapping;
+  texture.colorSpace=THREE.SRGBColorSpace;
+  return texture;
+}
+
+export const playableCamera = { ...chengduCamera, distance:9.6,height:4.0,lookHeight:1.27,lookAhead:1.9 };
+
+export async function createPlayableScene(stage: LoadedStage, mobile: boolean, onAssetError: (error:unknown)=>void):
+  Promise<SliceScene & { diagnostics(): { chunks:string[]; pending:string[] } }> {
+  const { meta, navigation }=stage;
+  const scene=new THREE.Scene();
+  const sky=skyTexture();
+  scene.background=sky;
+  scene.environment=sky;
+  scene.environmentIntensity=.48;
+  scene.fog=new THREE.FogExp2('#dce6e9',mobile?.0039:.0025);
+  scene.add(new THREE.HemisphereLight('#f2f6ff','#d9c8b5',1.02));
+  const sun=new THREE.DirectionalLight('#fff0d8',2.68);
+  const sunOffset=new THREE.Vector3(-33,60,19);
+  sun.castShadow=!mobile;
+  sun.shadow.autoUpdate=false;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.normalBias=.07;
+  sun.shadow.bias=-.00025;
+  Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:122});
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun,sun.target);
+
+  const player=new THREE.Group();
+  scene.add(player);
+  const loadPlayer=createAssetLoader();
+  const [rider,scooter]=await Promise.all([
+    loadPlayer('rider.glb',[0,0,0],riderDimensions).then(v=>v.scene),
+    loadPlayer('scooter.glb',[0,0,0],scooterDimensions).then(v=>v.scene),
+  ]);
+  player.add(rider,scooter);
+  scooter.visible=false;
+  const pivot=(name:string)=>rider.getObjectByName(name);
+  const limbs=['leftArm','rightArm','leftLeg','rightLeg'].map(pivot);
+  const contact=new THREE.Mesh(new THREE.CircleGeometry(.42,18),
+    new THREE.MeshBasicMaterial({color:'#4d473e',opacity:.25,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  contact.rotation.x=-Math.PI/2;
+  scene.add(contact);
+
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const chunks=new Map<string,THREE.Group>();
+  const pending=new Map<string,Promise<void>>();
+  const failed=new Set<string>();
+  let wanted=new Set<string>();
+  let disposed=false;
+  let lastShadowX=Infinity,lastShadowZ=Infinity;
+  const landmark=new Set(['tianfu','museum','stadium','park','kuanzhai']);
+  function nearest(x:number,z:number) {
+    x*=meta.scale; z*=meta.scale;
+    return Object.entries(meta.chunks).filter(([id])=>id!=='ground').map(([id,node])=>{
+      const [a,b,c,d]=node.bounds;
+      return {id,distance:Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d))};
+    }).sort((a,b)=>(a.distance-(chunks.has(a.id)?1.5:0))-(b.distance-(chunks.has(b.id)?1.5:0))
+      || Number(landmark.has(b.id))-Number(landmark.has(a.id)));
+  }
+
+  function release(model:THREE.Object3D) {
+    const geometries=new Set<THREE.BufferGeometry>(), materials=new Set<THREE.Material>(), textures=new Set<THREE.Texture>();
+    model.traverse(item=>{
+      if (!(item instanceof THREE.Mesh)) return;
+      geometries.add(item.geometry);
+      for (const material of Array.isArray(item.material)?item.material:[item.material]) {
+        materials.add(material);
+        for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value);
+      }
+    });
+    geometries.forEach(item=>item.dispose());
+    materials.forEach(item=>item.dispose());
+    textures.forEach(item=>item.dispose());
+    model.removeFromParent();
+  }
+
+  function read(id:string) {
+    const shared=pending.get(id);
+    if (shared) return shared;
+    if (chunks.has(id)) return Promise.resolve();
+    const url=root+id+'.glb';
+    const task=loader.loadAsync(url).then(({scene:model})=>{
+      let meshes=0, triangles=0;
+      try {
+        model.scale.setScalar(1/meta.scale);
+        model.traverse(object=>{
+          if (!(object instanceof THREE.Mesh)) return;
+          const position=object.geometry.getAttribute('position');
+          if (!position || !object.material) throw Error('地块缺少几何或材质');
+          meshes++;
+          triangles+=(object.geometry.index?.count ?? position.count)/3;
+          object.receiveShadow=!mobile && (id==='ground' || landmark.has(id));
+          object.castShadow=!mobile && landmark.has(id);
+          for (const mat of Array.isArray(object.material)?object.material:[object.material]) {
+            for (const texture of Object.values(mat)) if (texture instanceof THREE.Texture) texture.anisotropy=4;
+            // Keep the alpha cutout on vegetation. Skip double-sided shadow
+            // passes on planar tiles, which otherwise amplify thin edges.
+            mat.shadowSide=THREE.FrontSide;
+          }
+        });
+        const expected=meta.chunks[id]!;
+        const box=new THREE.Box3().setFromObject(model);
+        if (meshes!==expected.meshes || triangles!==expected.triangles || box.isEmpty()
+          || ![...box.min.toArray(),...box.max.toArray()].every(Number.isFinite)) throw Error('地块几何未通过校验');
+        if (disposed || !wanted.has(id)) { release(model); return; }
+        model.name='v9:'+id;
+        chunks.set(id,model);
+        scene.add(model);
+        sun.shadow.needsUpdate=true;
+        window.dispatchEvent(new CustomEvent('chengdu-world-chunk',{detail:{id,url,meshes,triangles}}));
+      } catch (error) { release(model); throw error; }
+    }).catch(cause=>{
+      throw new Error('无法载入成都地块 '+id,{cause});
+    }).finally(()=>pending.delete(id));
+    pending.set(id,task);
+    return task;
+  }
+
+  function select(x:number,z:number) {
+    const sorted=nearest(x,z);
+    const choose=(models:typeof sorted,max:number,range:number)=>models.filter(v=>v.distance<range).slice(0,max);
+    const close=choose(sorted.filter(v=>landmark.has(v.id)),mobile?1:2,mobile?17:24);
+    const context=choose(sorted.filter(v=>!landmark.has(v.id)),mobile?2:4,mobile?13:22);
+    wanted=new Set(['ground',...close.map(v=>v.id),...context.map(v=>v.id)]);
+    for (const [id,model] of chunks) {
+      // Keep a small hysteresis band for adjacent boundary tiles, then evict.
+      if (!wanted.has(id)) { release(model); chunks.delete(id); sun.shadow.needsUpdate=true; }
+    }
+    return { close, context };
+  }
+
+  let timer=0, stride=0, seat=0, phase=0;
+  let px=stage.start.x,pz=stage.start.z;
+  return {
+    scene, player,
+    async prepareAt(x,z) {
+      const {close,context}=select(x,z);
+      await Promise.all(['ground',...close.slice(0,1).map(v=>v.id),...context.slice(0,1).map(v=>v.id)].map(read));
+    },
+    setPlayerTransform({x,z},facing,mounted=false) {
+      px=x; pz=z;
+      const ground=navigation.groundHeight(x,z);
+      player.position.set(x,ground,z);
+      player.rotation.y=facing;
+      contact.position.set(x,ground+.022,z);
+      scooter.visible=mounted || seat>.12;
+      if (Math.hypot(x-lastShadowX,z-lastShadowZ)>12) {
+        lastShadowX=x; lastShadowZ=z;
+        sun.target.position.set(x,ground,z);
+        sun.position.copy(sun.target.position).add(sunOffset);
+        sun.shadow.needsUpdate=true;
+      }
+    },
+    animatePlayer(delta,distance,mounted) {
+      const amount=1-Math.exp(-15*delta);
+      stride+=((mounted?0:Math.min(1,distance/Math.max(.001,delta*2)))-stride)*amount;
+      seat+=((mounted?1:0)-seat)*amount;
+      phase+=distance*6.1;
+      const swing=Math.sin(phase)*stride;
+      const [leftArm,rightArm,leftLeg,rightLeg]=limbs;
+      if (leftArm && rightArm && leftLeg && rightLeg) {
+        leftArm.rotation.x=-swing*.36-1.02*seat;
+        rightArm.rotation.x=swing*.36-1.02*seat;
+        leftLeg.rotation.set(swing*.57-.94*seat,0,-.16*seat);
+        rightLeg.rotation.set(-swing*.57-.94*seat,0,.16*seat);
+      }
+      rider.position.set(0,.23*seat+.033*Math.abs(swing),-.29*seat);
+      rider.rotation.x=.13*seat;
+      timer-=delta;
+      if (timer<=0) {
+        timer=.34;
+        select(px,pz);
+        for (const id of wanted) {
+          if (pending.size>=2) break;
+          if (!chunks.has(id) && !failed.has(id)) {
+            void read(id).catch(error=>{ if (!disposed) { failed.add(id); onAssetError(error); } });
+          }
+        }
+      }
+    },
+    syncRemotePlayers() {},
+    updateRemotePlayers() {},
+    withVehicleWarmup(draw) { draw(); },
+    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()] }; },
+    dispose() { disposed=true; release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
+  };
+}

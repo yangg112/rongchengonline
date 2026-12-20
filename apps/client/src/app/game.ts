@@ -5,6 +5,7 @@ import { deliveryTarget, getDeliveryNavigation } from '../ui/delivery-navigation
 import { createDeliveryMarker } from '../renderer/delivery-marker.js';
 import '../ui/city-phone.css';
 import { createInputController, movementVectorRelativeToCamera } from '../controls/input.js';
+import { bindPlayableControls } from '../controls/playable-controls.js';
 import type { connectToCity } from '../network/city-connection.js';
 import { createCityScene, type RemotePlayerSnapshot } from '../renderer/city-scene.js';
 import { createTianfuScene } from '../renderer/tianfu-scene.js';
@@ -13,7 +14,7 @@ import { clampRenderPixelRatio, createFramePacer } from '../renderer/performance
 import { createPerformanceSampler } from '../renderer/performance-stats.js';
 import { createMovementSync } from '../simulation/movement-sync.js';
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../simulation/local-delivery.js';
-import { createPlayerState, updatePlayer } from '../simulation/player.js';
+import { createPlayerState, updatePlayer, wrapAngle } from '../simulation/player.js';
 import {
   moveWithinTianfu, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
 } from '../simulation/tianfu-layout.js';
@@ -21,6 +22,7 @@ import { createHud } from '../ui/hud.js';
 import { createSliceCollision, SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
+import type { createPlayableScene, loadPlayableStage } from '../renderer/chengdu-playable-scene.js';
 
 const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
 const taikooReviewCamera = { ...chengduCamera, distance: 13.6, lookHeight: 4.6, lookAhead: 3.2 };
@@ -66,7 +68,21 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   } : undefined;
   let sliceData: SliceData | undefined;
   let slice: SliceScene | undefined;
-  if (!endpoint && !classic) {
+  let playable: Awaited<ReturnType<typeof loadPlayableStage>> | undefined;
+  let playableScene: Awaited<ReturnType<typeof createPlayableScene>> | undefined;
+  let loading: HTMLElement | undefined;
+  let playableCamera: typeof chengduCamera | undefined;
+  if (!endpoint && !classic && query.get('map')!=='v8' && !requestedReview) {
+    loading=document.createElement('p');
+    loading.className='scene-loading';
+    loading.setAttribute('role','status');
+    loading.textContent='正在载入天府广场 · 单人版';
+    container.append(loading);
+    const app=await import('../renderer/chengdu-playable-scene.js');
+    playable=await app.loadPlayableStage();
+    playableScene=await app.createPlayableScene(playable,mobile,error=>showAssetFailure(container,error));
+    playableCamera=app.playableCamera;
+  } else if (!endpoint && !classic) {
     const { createSliceScene, loadSliceData } = await import('../renderer/chengdu-slice-scene.js');
     sliceData = await loadSliceData();
     if (requestedReview === 'taikoo') {
@@ -78,29 +94,34 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     slice = await createSliceScene(sliceData, mobile, (error) => showAssetFailure(container, error), query.get('light') === 'dusk');
     container.dataset.cityLayout = 'chengdu-v8';
   }
-  const sliceCollision = sliceData && createSliceCollision(sliceData.zones);
-  const cameraProfile = requestedReview === 'taikoo' ? taikooReviewCamera : sliceCollision ? {
-    ...chengduCamera, clearance: sliceCollision.cameraClearance,
+  const collision = playable?.navigation ?? (sliceData && createSliceCollision(sliceData.zones));
+  const cameraProfile = requestedReview === 'taikoo' ? taikooReviewCamera : collision ? {
+    ...(playableCamera ?? chengduCamera), clearance: collision.cameraClearance,
+    ...(playable && mobile ? {distance:10.8} : {}),
   } : tianfuCamera;
-  const groundHeight = slice ? () => .061 : tianfuGroundHeight;
-  const soloLayout = slice ? 'chengdu-v8' : 'tianfu';
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(mobile ? 1 : clampRenderPixelRatio(window.devicePixelRatio));
-  renderer.shadowMap.enabled = Boolean(slice && !mobile);
+  const groundHeight = playable?.navigation.groundHeight ?? (slice ? () => .061 : tianfuGroundHeight);
+  const soloLayout = playable ? 'chengdu-v9' : slice ? 'chengdu-v8' : 'tianfu';
+  const renderer = new THREE.WebGLRenderer({ antialias: !playable });
+  const baseRatio = mobile ? 1 : clampRenderPixelRatio(window.devicePixelRatio);
+  let renderRatio = baseRatio;
+  let slowSamples = 0;
+  renderer.setPixelRatio(baseRatio);
+  renderer.shadowMap.enabled = Boolean((slice || playable) && !mobile);
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = playable ? .98 : 1.08;
   renderer.setClearColor('#b5c6b5');
   renderer.domElement.setAttribute('aria-label', '蓉城Online 三维成都街区');
   container.append(renderer.domElement);
 
-  const soloCity = endpoint ? undefined : slice ?? createTianfuScene();
+  const soloCity = endpoint ? undefined : playableScene ?? slice ?? createTianfuScene();
   const city = soloCity ?? createCityScene();
-  const camera = new THREE.PerspectiveCamera(slice ? chengduCamera.fov : soloCity ? 62 : 55, 1, 0.1, slice ? 400 : soloCity ? 155 : 100);
+  const camera = new THREE.PerspectiveCamera((slice || playable) ? chengduCamera.fov : soloCity ? 62 : 55, 1, 0.1,
+    playable ? 950 : slice ? 400 : soloCity ? 155 : 100);
   const player = createPlayerState();
-  if (soloCity) Object.assign(player.position, slice ? SLICE_ORIGIN : TIANFU_ORIGIN);
-  if (slice && reviewPosition && sliceCollision?.canStand(reviewPosition.x, reviewPosition.z)) {
+  if (soloCity) Object.assign(player.position, playable?.start ?? (slice ? SLICE_ORIGIN : TIANFU_ORIGIN));
+  if (slice && reviewPosition && collision?.canStand(reviewPosition.x, reviewPosition.z)) {
     player.position = { x: reviewPosition.x, z: reviewPosition.z };
     player.facing = reviewPosition.facing;
   }
@@ -113,15 +134,16 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       if (reviewPosition) browserStorage.removeItem(LOCAL_SAVE_KEY);
     } catch { /* Play in memory when browser storage is blocked. */ }
   }
-  const local = soloCity ? createLocalDelivery(player, browserStorage, Date.now, soloLayout, sliceCollision?.canStand) : undefined;
-  if (slice) {
+  const local = soloCity ? createLocalDelivery(player,browserStorage,Date.now,soloLayout,collision?.canStand,playable?.map.routes) : undefined;
+  if (slice || playableScene) {
     // Restore the saved neighborhood before presenting the first frame.
-    await slice.prepareAt(player.position.x, player.position.z);
+    await (playableScene ?? slice)!.prepareAt(player.position.x,player.position.z);
   }
+  if (playable) container.dataset.cityLayout='chengdu-v9';
   let connection: ReturnType<typeof connectToCity> | undefined;
   const cameraState = createFollowCameraState();
   const input = createInputController(window, document);
-  const hud = createHud(container, soloCity ? TIANFU_NAME : undefined);
+  const hud = createHud(container, soloCity ? TIANFU_NAME : undefined, Boolean(playable));
   const marker = createDeliveryMarker(city.scene, soloCity ? groundHeight : undefined);
   let deliveryProfile: DeliveryUpdate['profile'];
   let authoritativePosition: CityMovementInput | undefined;
@@ -137,9 +159,22 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       connection?.setPhoneOpen(open);
     },
     onCommand: sendDelivery,
-  }, soloCity ? 'tianfu' : undefined, sliceData);
+  }, soloCity ? 'tianfu' : undefined, sliceData, playable?.map);
   const performanceSampler = createPerformanceSampler();
-  const framePacer = createFramePacer(slice && mobile ? 30 : 60);
+  const framePacer = createFramePacer((slice || playable) && mobile ? 30 : 60);
+  let viewYaw=Math.PI-player.facing;
+  const controls=playable && bindPlayableControls(container,renderer.domElement,input.setDirection,interact,
+    change=>{ if (!phone.open) viewYaw=wrapAngle(viewYaw+change); });
+  const runtimeDiagnostics=query.get('debug')==='runtime' && Boolean(playable);
+  const attribution=playable && document.createElement('a');
+  if (attribution && playable) {
+    attribution.className='world-attribution';
+    attribution.href='https://www.openstreetmap.org/copyright';
+    attribution.target='_blank';
+    attribution.rel='noopener';
+    attribution.textContent=playable.map.attribution;
+    container.append(attribution);
+  }
   const cameraForward = new THREE.Vector3();
   const resizeObserver = new ResizeObserver(resize);
   let previousDeliveryHudTime = 0;
@@ -288,8 +323,13 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
 
   function onInteract(event: KeyboardEvent): void {
-    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || phone.open) return;
-    if (event.code === 'KeyV') {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    interact(event.code);
+  }
+
+  function interact(code: string): void {
+    if (phone.open) return;
+    if (code === 'KeyV') {
       if (local) {
         player.mounted = !player.mounted;
         local.save();
@@ -309,7 +349,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       }, 5000) };
       return;
     }
-    if (event.code !== 'KeyE') return;
+    if (code !== 'KeyE') return;
     const order = deliveryProfile?.order;
     const target = deliveryTarget(order);
     const position = interactionPosition();
@@ -382,12 +422,12 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const simulationDelta = Math.min(deltaSeconds, 0.1);
     const beforeX = player.position.x;
     const beforeZ = player.position.z;
-    updatePlayer(player, movement, simulationDelta, soloCity ? sliceCollision?.move ?? moveWithinTianfu : undefined);
+    updatePlayer(player, movement, simulationDelta, soloCity ? collision?.move ?? moveWithinTianfu : undefined);
     if (connection) movementSync.update(player, movement, simulationDelta);
     city.setPlayerTransform(player.position, player.facing, player.mounted);
     soloCity?.animatePlayer(simulationDelta, Math.hypot(player.position.x - beforeX, player.position.z - beforeZ), player.mounted);
     if (connection) city.updateRemotePlayers(simulationDelta);
-    updateFollowCamera(camera, player.position, Math.PI - player.facing, simulationDelta, cameraState,
+    updateFollowCamera(camera,player.position,playable ? viewYaw : Math.PI-player.facing,simulationDelta,cameraState,
       soloCity ? groundHeight(player.position.x, player.position.z) : 0, soloCity ? cameraProfile : undefined);
     if (prepareRenderResources) {
       city.withVehicleWarmup(() => {
@@ -397,8 +437,9 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     } else {
       renderer.render(city.scene, camera);
     }
-    if (slice && !hasRenderedSlice) {
+    if ((slice || playable) && !hasRenderedSlice) {
       performance.mark('chengdu-first-frame');
+      loading?.remove();
       hasRenderedSlice = true;
     }
 
@@ -406,7 +447,16 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       deltaSeconds * 1000,
       renderer.info.render.calls,
     );
-    if (performanceStats) hud.updatePerformance(performanceStats);
+    if (performanceStats) {
+      hud.updatePerformance(performanceStats);
+      if (playable && performanceStats.fps < (mobile ? 27 : 53)) slowSamples++;
+      else slowSamples=0;
+      if (slowSamples>=3 && renderRatio>baseRatio*.73) {
+        slowSamples=0;
+        renderRatio=Math.max(baseRatio*.72,renderRatio*.87);
+        renderer.setPixelRatio(renderRatio);
+      }
+    }
     if (frameTime - previousDeliveryHudTime >= 70) {
       previousDeliveryHudTime = frameTime;
       if (local?.updateDeadline()) applyDeliveryUpdate(local.dispatch({ action: 'sync' }, phone.open));
@@ -421,7 +471,15 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
 
   function updateDeliveryHud(): void {
-    if (slice) {
+    if (playable) {
+      hud.updateDistrict(playable.map.districtAt(player.position.x,player.position.z).name);
+      if (runtimeDiagnostics) {
+        container.dataset.runtime=JSON.stringify({
+          position:player.position, facing:player.facing, cameraYaw:cameraState.yaw, mounted:player.mounted,
+          ground:groundHeight(player.position.x,player.position.z), ...playableScene?.diagnostics(),
+        });
+      }
+    } else if (slice) {
       const { x, z } = player.position;
       hud.updateDistrict(x >= 151 ? '太古里' : x >= 101 ? '春熙路'
         : x >= 42 ? '蜀都大道' : z <= -40 ? '成都体育中心' : z <= -11 ? '四川科技馆' : TIANFU_NAME);
@@ -436,7 +494,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       const navigation = getDeliveryNavigation(player.position, cameraForward, target.point);
       hud.updateObjective(
         nearby
-          ? `按 E ${target.action === 'pickup' ? '取餐' : '送达'} · ${target.name}`
+          ? `${playable && mobile ? '点交互' : '按 E'} ${target.action === 'pickup' ? '取餐' : '送达'} · ${target.name}`
           : `${target.name} · ${Math.ceil(navigation.distance)} 米`,
         nearby ? undefined : navigation.angle,
         deliveryNotice,
@@ -445,7 +503,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       const order = deliveryProfile?.order;
       const objective = order?.status === 'settled' ? `已送达 · +${order.reward} 蓉币`
         : order?.status === 'timeout' ? '订单已超时，打开蓉城通查看'
-        : '按 M 打开蓉城通，开始配送';
+        : playable && mobile ? '点蓉城通，开始配送' : '按 M 打开蓉城通，开始配送';
       hud.updateObjective(objective, undefined, deliveryNotice);
     }
     phone.updateLocation(player.position, nearby);
@@ -465,6 +523,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       saveOnPageExit();
       connection?.dispose();
       input.dispose();
+      controls?.();
+      if (attribution) attribution.remove();
       phone.dispose();
       hud.dispose();
       marker.dispose();

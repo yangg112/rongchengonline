@@ -120,6 +120,19 @@
       "status": "private-reference-only"
     },
     {
+      "id": "chengdu-v9-single-player-export",
+      "category": "generated-art-and-map-data",
+      "name": "Chengdu v9 western districts runtime assets",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+      "author": "RongchengOnline project; OpenStreetMap contributors; Rob Tuytel; Noto CJK project contributors",
+      "license": "ODbL-1.0 for the derived map database; project-authored geometry and materials; CC0 Grey Roof 01 maps; OFL-1.1 Noto Sans SC lettering.",
+      "intendedUse": "Stream the approved v9 western districts into the single-player game, using derived collision and height cells and a vector map. No private reference pixels are shipped.",
+      "downloadPath": "apps/client/public/assets/models/v9/ (generated locally)",
+      "sourceIds": ["osm-openfreemap-v8", "bbbike-extract", "chengdu-v9-procedural-surfaces", "polyhaven-grey-roof-01", "noto-sans-sc"],
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+      "status": "used"
+    },
+    {
       "id": "chengdu-v9-procedural-surfaces",
       "category": "original-art",
       "name": "v9 procedural PBR surfaces and leaf cutouts",

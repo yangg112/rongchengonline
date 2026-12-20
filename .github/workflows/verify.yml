@@ -32,6 +32,7 @@ jobs:
           trap 'kill "$preview" 2>/dev/null || true' EXIT
           curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:5181/ >/dev/null
           node tools/capture-chengdu-review.mjs
+          CHENGDU_PLAYABLE_OUTPUT=outputs/chengdu-review/v9-playable node tools/check-chengdu-playable.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
