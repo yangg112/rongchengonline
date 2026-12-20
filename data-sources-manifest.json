@@ -87,7 +87,7 @@
         "sha256": "fbe2e8d602d2fa11344ea656b33042e6c06ac18fabfd5f4a337df54b1077b1c4",
         "rasterPixels": [19456, 18688],
         "pixelSizeMetres": [0.5971642833947522, 0.5971643253871088],
-      "localDerivatives": "outputs/geo-2026/ and outputs/chengdu-v9-l1/*.sat.jpg (local review only, Git-ignored)",
+      "localDerivatives": "outputs/geo-2026/ and outputs/chengdu-v9-{l1,detail}/*.sat.jpg (local review only, Git-ignored)",
       "status": "private-reference-only",
       "access": "No API key. Do not commit, publish, attach to GitHub, or include in builds."
     },
@@ -99,9 +99,36 @@
       "author": "User-provided package; image creators and redistribution rights are not independently verified",
       "license": "Unverified; internal reference only.",
       "intendedUse": "Analyze building form, facade rhythm, proportions, materials, and street furniture. Never use the photographs as textures.",
-      "downloadPath": "references/private/moodboard/成都核心区3D建模参考街拍/ (ignored by Git)",
+      "downloadPath": "references/private/moodboard/成都核心区3D建模参考街拍/ and 成都核心区3D建模参考街拍_全方位扩展版/ (ignored by Git)",
       "status": "private-reference-only",
       "access": "No API key. The directory is ignored and has no tracked files."
+    },
+    {
+      "id": "chengdu-v9-public-architectural-comparisons",
+      "category": "private-reference",
+      "name": "Ctrip visitor photos of Tianfu Square, the science museum, Kuanzhai and People's Park",
+      "sourceUrl": "https://you.ctrip.com/sight/chengdu104/50285.html",
+      "relatedPages": [
+        "https://you.ctrip.com/sight/chengdu104/1475857.html",
+        "https://you.ctrip.com/sight/chengdu104/63456.html",
+        "https://you.ctrip.com/sight/chengdu104/11693.html"
+      ],
+      "author": "Ctrip contributors. Individual photographers not independently established.",
+      "license": "No redistribution or texture license assumed. Private visual comparison only.",
+      "downloadPath": "references/private/v9-architecture/ (local URL mapping in online.json)",
+      "intendedUse": "Cross-check public exterior column spacing, plaza section, lane entry and tea garden cues. No pixels incorporated.",
+      "status": "private-reference-only"
+    },
+    {
+      "id": "chengdu-v9-procedural-surfaces",
+      "category": "original-art",
+      "name": "v9 procedural PBR surfaces and leaf cutouts",
+      "sourceUrl": "tools/maps/prepare-v9-surfaces.py",
+      "author": "RongchengOnline project",
+      "license": "Original project assets",
+      "intendedUse": "Tileable surface maps and leaf cutouts for local v9 architectural models, generated without photo inputs.",
+      "downloadPath": "outputs/chengdu-v9-detail/surfaces/",
+      "status": "generated-and-used-in-local-study"
     },
     {
       "id": "user-shapezo-exported-city-glb",
@@ -128,7 +155,7 @@
       "packageUrl": "https://www.npmjs.com/package/@fontsource/noto-sans-sc",
       "author": "Noto CJK project contributors",
       "license": "SIL Open Font License 1.1",
-      "intendedUse": "Chinese UI and fictional in-game signage text.",
+      "intendedUse": "Chinese UI, fictional signage and neutral outlines of the science museum place name in the v9 architectural model.",
       "downloadPath": "apps/client/public/assets/fonts/noto-sans-sc-500.woff2; OFL copy recorded with the font package and work/NotoSansSC-OFL.txt",
       "status": "used"
     },
@@ -140,7 +167,7 @@
       "apiUrl": "https://api.polyhaven.com/files/grey_roof_01",
       "author": "Rob Tuytel",
       "license": "CC0",
-      "intendedUse": "Neutral grey roof material for Blender study models. It is a generic surface and does not establish the exact material of any specific Chengdu building.",
+      "intendedUse": "Neutral grey roof material for Taikoo, Kuanzhai and park Blender studies. Diffuse, normal and roughness maps embedded in v9 architectural review GLBs. Exact historical roof finishes remain unverified.",
       "downloadPath": "assets-kit/materials/polyhaven/grey_roof_01/ (diffuse, roughness, OpenGL normal, and AO JPG; 1K)",
       "status": "downloaded-and-used-in-local-study",
       "access": "Public download; no key. Each file SHA-256 is recorded in the source audit and Git commit.",

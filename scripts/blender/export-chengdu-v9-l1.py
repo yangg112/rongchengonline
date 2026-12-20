@@ -1,6 +1,7 @@
-"""Export only a locally audited .blend as separate L1 review chunks."""
+"""Export only a locally audited .blend as separate review chunks."""
 import hashlib
 import json
+import struct
 from pathlib import Path
 import bpy
 
@@ -17,6 +18,16 @@ chunks = {"terrain": ["01","02","03"], "context": ["04","10"], "tianfu":["05"],
 out = output/"models"
 out.mkdir(exist_ok=True)
 files = {}
+detail=bool(audit.get("packedTextures"))
+if detail:
+    # Blender 5.2 uses 12 shared exponent bits per vector by default. At world
+    # offsets of >100 units this collapses fine joinery and entire grass layers.
+    # Override the quantizer in this background process only. Check the decoded
+    # result independently with node tools/v9-review/check-geometry.mjs.
+    from io_scene_gltf2.io.exp import meshopt
+    if not hasattr(meshopt,"EXP_FILTER_BITS"):
+        raise RuntimeError("Review the installed Blender Meshopt precision controls")
+    meshopt.EXP_FILTER_BITS=24
 for name, layers in chunks.items():
     bpy.ops.object.select_all(action="DESELECT")
     meshes = [obj for obj in bpy.context.scene.objects if obj.type=="MESH" and obj["layer"][:2] in layers]
@@ -32,7 +43,24 @@ for name, layers in chunks.items():
                               export_copyright=bpy.context.scene["attribution"])
     files[name] = {"bytes":path.stat().st_size,"meshes":len(meshes),
                    "triangles":sum(len(m.data.loop_triangles) for m in meshes)}
+    if detail:
+        with path.open("rb") as handle:
+            handle.seek(12)
+            length,kind=struct.unpack("<I4s",handle.read(8))
+            gltf=json.loads(handle.read(length))
+        if kind!=b"JSON" or not gltf.get("images") or any("uri" in image for image in gltf["images"]):
+            raise ValueError("Missing or unembedded material images in "+name)
+        if "EXT_meshopt_compression" not in gltf["extensionsUsed"]:
+            raise ValueError("Expected Meshopt for "+name)
+        files[name]["embeddedMaps"]=len(gltf["images"])
+        files[name]["normalMappedMaterials"]=sum("normalTexture" in m for m in gltf["materials"])
+        if not files[name]["normalMappedMaterials"]:
+            raise ValueError("Missing normal maps in "+name)
 report = {"chunks":files, "attribution":bpy.context.scene["attribution"],
-          "purpose":"Local L1 model inspection, Y up, all origins at Tianfu Square"}
+          "purpose":"Local model inspection, Y up, all origins at Tianfu Square"}
+if detail:
+    report["meshoptExpBits"]=meshopt.EXP_FILTER_BITS
+    views=json.loads((output/"l1-v9-build-report.json").read_bytes())["views"]
+    report["nearViews"]={name:v for name,v in views.items() if "lens" in v}
 (out/"manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
 print(report)

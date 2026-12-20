@@ -1,0 +1,897 @@
+"""Architectural detail pass over the registered v9 scene. Plan coordinates are X, Z, height."""
+import json
+import math
+from math import sin, cos, pi, tau
+import random
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from shapely import constrained_delaunay_triangles
+from shapely.geometry import Point, LineString, Polygon, box
+from shapely.affinity import rotate, translate
+
+
+def oval(x,z,r,n=72):
+    return Point(x,z).buffer(r,quad_segs=n//4)
+
+
+def polys(g):
+    if g.is_empty:
+        return
+    if g.geom_type == "Polygon":
+        yield g
+    elif hasattr(g, "geoms"):
+        for part in g.geoms:
+            yield from polys(part)
+
+
+# Physical repeat size in ground metres. The two roof materials use Poly Haven's CC0 texture.
+SURFACES = {
+    "paving":("ashlar",6), "path":("flag",4), "limestone":("pale",5), "stone":("apron",6),
+    "coalbrick":("brick",1.85), "gallery":("ceramic",2.5), "timber":("wood",2.1),
+    "pond":("water",8), "pool":("water",4), "primary":("asphalt",6),
+    "tiles":("roof",3.35), "slate":("roof",3.6), "rib":("zinc",4),
+    "lawn":("lawn",6), "moss":("lawn",5), "garden":("foliage",2),
+}
+PALETTE = {
+    "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
+    "portico":"ba7156", "redstone":"975641", "ink":"20282b", "mirror":"405866",
+    "letter":"ac4636", "rail":"554c42", "basalt":"434649", "brass":"c89a45",
+    "gilt":"edc66e", "patina":"3d5c50", "cedarwood":"5e402c", "garden":"506432",
+    "pine":"39472b", "olive":"7e924b", "leaf":"627844", "jade":"455e37",
+    "cotton":"ded4b0", "cerise":"973e2d", "amber":"dfad65", "pooltile":"316a70",
+    "steel":"adb0ac", "gravel":"908a78", "shutter":"5f696f", "lacquer":"684231",
+    "petal":"bb7352", "lavender":"a4849b", "bark":"5d5141", "sand":"c8b797",
+    "canoe":"779499", "teal":"4e8079", "ochre":"bf9053", "leaflight":"96a854",
+    "dust":"b1ac9e","floor":"85817b","felt":"545754","seam":"798389",
+    "reed":"a98b5d","plume":"d7c39d","cladding":"d3c5a8","frit":"495758",
+    "weathered":"9a7253","truss":"e6d8ba"
+}
+
+
+class Architecture:
+    def __init__(self,root,model,unit,lookup,square,report,colors,views):
+        self.model=model
+        self.face,self.flat,self.solid=model.face,model.flat,model.solid
+        self.u,self.lookup,self.square=unit,lookup,square
+        self.files=root/"outputs/chengdu-v9-detail/surfaces"
+        self.roof=root/"assets-kit/materials/polyhaven/grey_roof_01"
+        self.pit=oval(4.42,-.18,2.69,128)
+        self.rng=random.Random(912)
+        self.clearings=[]
+        self.stats={"courts":0,"lakeBoats":0,"arches":0,"museumColumns":0,"stadiumStruts":0}
+        self.report=report
+        report["architecture"]=self.stats
+        colors.update(PALETTE, spray="597833")
+        views.update({
+            "portico":(-.58,-22.45,15.9,-7,8,(2100,980)),
+            "sunken":(4.42,-.18,7.5,30,29,(1960,1250)),
+            "lakeside":(-69.2,9.15,10.4,14,29,(1900,1250)),
+            "lane":(-112.1,-62.7,8.7,-47,27,(1900,1250)),
+            "rim":(13.2,-52.9,17,15,19,(1920,1120))
+        })
+        self.near_views={
+            "portico":((-.61,-17.95,.326),(-.58,-22.42,1.245),18),
+            "sunken":((6.86,2.57,1.85),(4.42,-.18,.06),26),
+            "lane":((-119.268,-66.562,.221),(-122.829,-68.385,.40),24),
+            "lakeside":((-67.29,11.09,.573),(-68.42,7.87,.45),24),
+            "rim":((9.01,-45.905,.243),(12.465,-52.777,1.02),29),
+        }
+
+    def materials(self,mats):
+        def load(path,space):
+            img=bpy.data.images.load(str(path),check_existing=True)
+            img.colorspace_settings.name=space
+            return img
+        for key,m in mats.items():
+            tree=m.node_tree
+            shader=tree.nodes.get("Principled BSDF")
+            if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper"]:
+                shader.inputs["Metallic"].default_value=.65
+                shader.inputs["Roughness"].default_value=.27
+            if key in ["skylight","glass","mirror","pooltile"]:
+                shader.inputs["Metallic"].default_value=.43
+                shader.inputs["Roughness"].default_value=.18
+                shader.inputs["Coat Weight"].default_value=.35
+            if key in ["pond","pool"]:
+                shader.inputs["Metallic"].default_value=.42
+                shader.inputs["Coat Weight"].default_value=.49
+                shader.inputs["Coat Roughness"].default_value=.12
+            if key=="amber":
+                shader.inputs["Emission Color"].default_value=(1,.46,.13,1)
+                shader.inputs["Emission Strength"].default_value=.56
+            if key=="spray":
+                tex=tree.nodes.new("ShaderNodeTexImage")
+                tex.image=load(self.files/"spray.png","sRGB")
+                tex.location=(-790,360)
+                tree.links.new(tex.outputs["Color"],shader.inputs["Base Color"])
+                cutout=tree.nodes.new("ShaderNodeMath")
+                cutout.operation="GREATER_THAN"
+                cutout.inputs[1].default_value=.43
+                cutout.location=(-435,60)
+                tree.links.new(tex.outputs["Alpha"],cutout.inputs[0])
+                tree.links.new(cutout.outputs[0],shader.inputs["Alpha"])
+                shader.inputs["Roughness"].default_value=.76
+                shader.inputs["Specular IOR Level"].default_value=.1
+                shader.inputs["Emission Color"].default_value=(.019,.028,.011,1)
+                shader.inputs["Emission Strength"].default_value=.5
+            if key not in SURFACES:
+                continue
+            surface,_=SURFACES[key]
+            for i,(role,socket) in enumerate([("base","Base Color"),("rough","Roughness"),("normal","Normal")]):
+                if surface=="roof":
+                    code={"base":"diff","rough":"rough","normal":"nor_gl"}[role]
+                    path=self.roof/f"grey_roof_01_{code}_1k.jpg"
+                else:
+                    path=self.files/f"{surface}-{role}.jpg"
+                tex=tree.nodes.new("ShaderNodeTexImage")
+                tex.image=load(path,"sRGB" if i==0 else "Non-Color")
+                tex.location=(-850,460-375*i)
+                output=tex.outputs["Color"]
+                if role=="normal":
+                    normal=tree.nodes.new("ShaderNodeNormalMap")
+                    normal.location=(-450,-220)
+                    normal.inputs["Strength"].default_value=.64 if surface!="roof" else .94
+                    tree.links.new(output,normal.inputs["Color"])
+                    output=normal.outputs["Normal"]
+                tree.links.new(output,shader.inputs[socket])
+
+    def uv(self,mesh,key):
+        if key=="spray":
+            uv=mesh.uv_layers.new(name="Foliage")
+            coords=np.tile(np.array([0,0,1,0,1,1,0,1],np.float32),len(mesh.polygons))
+            uv.data.foreach_set("uv",coords)
+            return
+        if key not in SURFACES:
+            return
+        # Per-face wall projection and slope-aligned roof UVs. Blender Y is north.
+        size=SURFACES[key][1]*self.u
+        uv=mesh.uv_layers.new(name="Surface")
+        xyz=np.empty(len(mesh.vertices)*3,dtype=np.float32)
+        mesh.vertices.foreach_get("co",xyz)
+        idx=np.empty(len(mesh.loops),dtype=np.int32)
+        mesh.loops.foreach_get("vertex_index",idx)
+        xyz=xyz.reshape((-1,3))[idx]
+        ns=np.empty(len(mesh.polygons)*3,dtype=np.float32)
+        counts=np.empty(len(mesh.polygons),dtype=np.int32)
+        mesh.polygons.foreach_get("normal",ns)
+        mesh.polygons.foreach_get("loop_total",counts)
+        ns=np.repeat(ns.reshape((-1,3)),counts,axis=0)
+        axis=np.argmax(np.abs(ns),axis=1)
+        z=xyz[:,2]
+        uvdata=np.column_stack([np.where(axis==0,xyz[:,1],xyz[:,0]),np.where(axis==2,xyz[:,1],z)])
+        if key in ("tiles","slate"):
+            mask=(ns[:,2]>.4)&(ns[:,2]<.9999)
+            n=ns[mask]
+            tangent=np.column_stack([-n[:,1],n[:,0],np.zeros(len(n))])
+            tangent/=np.maximum(1e-7,np.linalg.norm(tangent,axis=1)[:,None])
+            uvdata[mask,0]=(xyz[mask]*tangent).sum(axis=1)
+            uvdata[mask,1]=(xyz[mask]*np.cross(n,tangent)).sum(axis=1)
+        uv.data.foreach_set("uv",(uvdata/size).astype(np.float32).ravel())
+
+    def lighting(self,scene,light,draft):
+        scene.cycles.samples=4 if draft else 24
+        scene.cycles.max_bounces=4
+        scene.cycles.ao_bounces=2
+        scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value=.77
+        scene.world.node_tree.nodes["Background"].inputs["Color"].default_value=(.68,.79,1,1)
+        light.data.energy=3.25
+        light.data.angle=math.radians(5.8)
+        light.data.color=(1,.874,.721)
+        scene.view_settings.exposure=.18
+        tree=scene.world.node_tree
+        sky=tree.nodes.new("ShaderNodeTexSky")
+        sky.sun_elevation=math.radians(40)
+        sky.sun_rotation=math.radians(112)
+        sky.sun_disc=False
+        env=tree.nodes.new("ShaderNodeBackground")
+        env.inputs["Strength"].default_value=.29
+        link=tree.links.new
+        link(sky.outputs[0],env.inputs[0])
+        paths=tree.nodes.new("ShaderNodeLightPath")
+        mix=tree.nodes.new("ShaderNodeMixShader")
+        link(paths.outputs["Is Camera Ray"],mix.inputs[0])
+        link(tree.nodes["Background"].outputs[0],mix.inputs[1])
+        link(env.outputs[0],mix.inputs[2])
+        link(mix.outputs[0],tree.nodes.get("World Output").inputs[0])
+        self.report["lighting"].update(samples=scene.cycles.samples,sunAngleDegrees=5.8,fastGI="AO after two bounces")
+
+    def block(self,x,z,w,d,y,h,key):
+        self.solid(box(x-w*.5,z-d*.5,x+w*.5,z+d*.5),y,h,key)
+
+    def rod(self,a,b,r,key,n=6,end=None):
+        a,b=Vector(a),Vector(b)
+        v=(b-a).normalized()
+        d=v.cross(Vector((0,0,1)) if abs(v.z)<.9 else Vector((0,1,0))).normalized()
+        e=v.cross(d)
+        ring=[d*cos(j*tau/n)+e*sin(j*tau/n) for j in range(n)]
+        p=[tuple(a+k*r) for k in ring]
+        q=[tuple(b+k*(r if end is None else end)) for k in ring]
+        for j in range(n):
+            self.face(key,[p[j-1],q[j-1],q[j],p[j]])
+        self.face(key,q[::-1])
+        self.face(key,p)
+
+    def circle(self,x,z,r,y,h,key,n=64):
+        self.solid(oval(x,z,r,n),y,h,key)
+
+    def rim(self,x,z,r,w,y,h,key,n=96):
+        self.solid(oval(x,z,r,n).difference(oval(x,z,r-w,n)),y,h,key)
+
+    def band(self,g,w,y,key):
+        self.flat(g.difference(g.buffer(-w)),y,key)
+
+    def arch_ring(self,x,z,r,h,R,H,key,n=128):
+        for j in range(n):
+            a,b=j*tau/n,(j+1)*tau/n
+            self.face(key,[(x+s*cos(t),z+s*sin(t),y) for t,s,y in [(a,r,h),(b,r,h),(b,R,H),(a,R,H)]])
+
+    def museum(self):
+        self.model.group="06 | Science Museum"
+        b,g=self.lookup["science-museum-main"]
+        H=b["height"]["renderHeightM"]*self.u
+        annex=Polygon([(-6.45,-25.32),(-6.55,-32.96),(4.75,-33.14),(4.9,-25.35),
+                       (3.61,-25.33),(3.49,-30.83),(-4.82,-30.70),(-4.82,-25.33)])
+        # Keep the main court open, and pull the entrance back behind the columns.
+        recess=box(-3.93,-23.05,2.84,-22.05)
+        void=box(-4.44,-30.62,3.17,-25.44)
+        front=g.intersection(box(-9,-25.41,7,-21))
+        self.solid(g.difference(void).difference(recess),.05,1.988,"gallery","felt")
+        self.solid(front,.08,.178,"basalt","floor")
+        self.solid(front,1.69,2.005,"gallery","felt")
+        self.solid(annex,.05,1.43,"gallery","felt")
+        for shell,y in [(front,2.005),(annex,1.43)]:
+            for i in range(2):
+                self.solid(shell.buffer(.05-i*.025).difference(shell.buffer(-.04)),y+i*.045,y+.045+i*.045,
+                           "redstone" if i else "sill")
+        for i in range(4):
+            self.block(-.84,-31.47-i*.36,10.4,.024,1.43,1.448,"seam")
+        # Continuous rear window ribbons and the latticed barrel skylight.
+        for side,x in [(-1,-6.54),(1,4.88)]:
+            for i in range(13):
+                for k in range(3):
+                    self.block(x,-25.71-i*.53,.22,.34,.22+k*.38,.45+k*.38,"mirror")
+                    self.block(x,-25.71-i*.53,.253,.018,.22+k*.38,.45+k*.38,"sill")
+        self.solid(void,.09,.39,"stone","moss")
+        self.block(-.75,-28.11,3.5,5.52,.38,1.61,"mirror")
+        for x in (-4.06,-3.04,1.58,2.64):
+            for j in range(4):
+                self.tree(x,-29.8+1.1*j,.55,.39)
+        def arch(x):
+            return 1.60+(H-1.60)*math.sqrt(max(0,1-((x+.75)/1.75)**2))
+        for j in range(30):
+            x0=-2.5+j*3.5/30
+            x1=x0+3.5/30
+            for k in range(16):
+                z=-25.36-k*.345
+                self.face("glass" if (j+k)%7 else "skylight",[(x0,z,arch(x0)),(x1,z,arch(x1)),
+                        (x1,z-.345,arch(x1)),(x0,z-.345,arch(x0))])
+                self.rod((x0,z,arch(x0)+.003),(x1,z,arch(x1)+.003),.012 if k%4 else .026,"steel",4)
+            self.rod((x0,-25.36,arch(x0)),(x0,-30.88,arch(x0)),.011,"steel",4)
+            for z in (-25.36,-30.88):
+                self.face("glass",[(x0,z,1.58),(x1,z,1.58),(x1,z,arch(x1)),(x0,z,arch(x0))])
+        # South curtain wall is recessed. The ten red columns are separate from the mullions.
+        self.block(-.54,-23.015,6.7,.106,.175,1.696,"mirror")
+        for i in range(46):
+            self.block(-3.84+i*.147,-22.952,.014,.018,.183,1.68,"ink" if i%5 else "steel")
+        for i in range(12):
+            self.block(-.54,-22.946,6.63,.024,.199+i*.133,.209+i*.133,"ink")
+        for i in range(10):
+            x=-3.63+i*.685
+            z=-22.344-.017*x
+            self.block(x,-22.90,.145,.16,.17,1.69,"gallery")
+            for low,high,r,mat in [(.17,.35,.102,"redstone"),(.35,.38,.11,"sill"),(.38,1.50,.091,"portico"),
+                                      (1.50,1.54,.095,"sill"),(1.54,1.63,.109,"porcelain"),
+                                      (1.63,1.665,.119,"sill"),(1.665,1.70,.13,"porcelain")]:
+                self.circle(x,z,r,low,high,mat,20)
+            for k in range(12):
+                t=tau*k/12
+                self.circle(x+.106*cos(t),z+.106*sin(t),.008,1.54,1.63,"rib",8)
+            self.stats["museumColumns"]+=1
+        for i in range(9):
+            mx=-3.2875+i*.685
+            for s in (-1,1):
+                self.block(mx+s*.096,-22.903,.177,.038,.183,.459,"glass")
+                self.block(mx+s*.023,-22.865,.008,.016,.251,.346,"brass")
+            self.block(mx,-22.864,.41,.091,.457,.484,"steel")
+        # Stone pilasters bookend each wing. Four tiers of punched steel sash windows.
+        for x in (-7.03,-4.16,3.06,5.79):
+            z=(-22.5 if abs(x)<5 else -22.71)-x*.017
+            self.block(x,z-.18,.47,.52,.09,2.126,"gallery")
+            self.block(x,z-.18,.485,.535,2.126,2.197,"redstone")
+            self.block(x,z-.18,.50,.55,.09,.24,"redstone")
+        def window(x,z,y,w,h):
+            self.block(x,z-.042,w+.05,.126,y-.021,y+h+.021,"sill")
+            self.block(x,z,w,.068,y,y+h,"mirror")
+            for f in (-.5,-.25,0,.25,.5):
+                self.block(x+w*f,z+.04,.010,.025,y,y+h,"sash")
+            for f in (0,.32,.66,1):
+                self.block(x,z+.041,w,.025,y+h*f,y+h*f+.009,"steel")
+            self.block(x,z+.041,w+.067,.066,y-.034,y,"sill")
+        for lo,hi,baseZ in [(-7.60,-4.06,-22.69),(-3.89,2.794,-22.364),(2.92,6.34,-22.77)]:
+            mid=(hi+lo)/2
+            central=lo>-4 and hi<3
+            for y,depth,ht,mat in [(1.649,.153,.042,"sill"),(1.693,.16,.05,"redstone"),
+                                   (1.744,.12,.017,"sill"),(2.008,.165,.041,"redstone")]:
+                self.block(mid,baseZ-mid*.017,hi-lo,depth+.14,y,y+ht,mat)
+            xs=[-3.622+i*.685+.3425 for i in range(9)] if central else [mid-.727,mid,mid+.727]
+            for x in xs:
+                z=baseZ-.017*x+.089
+                window(x,z,1.78,.434,.201)
+                if not central:
+                    for i in range(4):
+                        window(x,z,.263+i*.34,.32,.232)
+                    for shift in (-.333,.333):
+                        self.block(x+shift,z-.029,.057,.115,.16,1.65,"sill")
+        # Letter outlines from OFL Noto Sans SC, set in a neutral typeface.
+        for i,glyph in enumerate(json.loads((self.files/"museum-name.json").read_bytes())):
+            shape=Polygon()
+            for path in glyph:
+                shape=shape.symmetric_difference(Polygon(path).buffer(0))
+            x=-.54+(i-2)*.48-.172
+            for p in polys(shape):
+                for tri in constrained_delaunay_triangles(p).geoms:
+                    pts=list(tri.exterior.coords)[:-1]
+                    for z in (-22.64,-22.617):
+                        self.face("letter",[(x+.36*u,z,2.148+.36*v) for u,v in pts])
+                for ring in (p.exterior,*p.interiors):
+                    for (u,v),(a,c) in zip(ring.coords,list(ring.coords)[1:]):
+                        self.face("letter",[(x+.36*j,z,2.148+.36*k) for j,k,z in
+                                [(u,v,-22.64),(a,c,-22.64),(a,c,-22.617),(u,v,-22.617)]])
+            self.block(x+.172,-22.649,.013,.021,2.025,2.35,"rail")
+        self.block(-.54,-22.65,2.45,.014,2.128,2.147,"rail")
+        for j in range(9):
+            self.block(-.54,-22.31+j*.084,6.99,.09,.053,.181-j*.014,"basalt")
+        for j in range(6):
+            for k in range(3):
+                x,z=-3.39+j*.967,-21.49+k*.974
+                self.solid(box(x,z,x+.911,z+.921),.02,.032,"floor","limestone")
+                self.band(box(x,z,x+.911,z+.921),.016,.033,"seam")
+        for x in (-4.92,3.81):
+            self.block(x,-19.93,1.28,4.62,.06,.13,"moss")
+            for j in range(5):
+                self.tree(x,-21.9+j*.91,.76,.13)
+        for x in (-8.6,7.5):
+            for k in range(14):
+                self.tree(x, -31.8+k*1.13,.92,.04)
+        self.report["museum"]={"mainHeightEstimateM":23,"additionalWingAreaGameUnits2":round(annex.area,2)}
+
+    def spiral(self,x,z,y,scale):
+        # Generic helical fountain silhouette, without sculpted motifs or ornamental reliefs.
+        self.circle(x,z,.36*scale,y,y+.052,"patina")
+        self.circle(x,z,.123*scale,y,y+.87*scale,"patina",32)
+        self.circle(x,z,.044*scale,y+.84*scale,y+1.338*scale,"brass",24)
+        for i in range(14):
+            self.rim(x,z,.13*scale,.022,y+.05*i*scale,y+(.05*i+.017)*scale,"gilt",36)
+        for level in (.28,.85):
+            self.rod((x,z,y+(level-.095)*scale),(x,z,y+level*scale),.156*scale,"brass",48,.395*scale)
+            self.rim(x,z,.407*scale,.049,y+level*scale,y+(level+.028)*scale,"gilt",64)
+        def curve(t,v,dr=0):
+            r=(.455-.29*t+dr)*scale
+            a=1.7-t*tau*1.78
+            return (x+cos(a)*r,z+sin(a)*r,y+(.311+t*1.21+v)*scale)
+        for i in range(112):
+            t,u=i/112,(i+1)/112
+            self.face("brass",[curve(t,0),curve(t,.079),curve(u,.079),curve(u,0)])
+            self.face("gilt",[curve(t,.079),curve(t,.079,-.073),curve(u,.079,-.073),curve(u,.079)])
+            self.rod(curve(t,0),curve(u,0),.008,"gilt",4)
+        self.rod(curve(1,.015),(x,z,y+1.334*scale),.037,"gilt",9,.027)
+
+    def plaza(self):
+        self.model.group="05 | Tianfu Square"
+        h=.067
+        self.flat(self.square.difference(self.pit),h,"paving")
+        disk=oval(0,.18,7.1,192)
+        left=oval(-4.42,.18,3.18,144)
+        right=oval(4.42,-.18,3.18,144)
+        # Southern lobe wraps the west basin. The other lobe is a real opening in the ground mesh.
+        dark=disk.intersection(box(-10,0,10,10)).union(right).difference(left).difference(self.pit)
+        self.flat(dark,h+.005,"path")
+        self.flat(left,h+.005,"stone")
+        self.band(dark,.045,h+.007,"sill")
+        self.band(disk,.038,h+.007,"sill")
+        for i in range(1,16):
+            s=oval(0,.18,7.08*i/15,152)
+            self.flat(s.difference(s.buffer(-.012)).intersection(dark),h+.009,"seam")
+        for j in range(64):
+            a=tau*j/64
+            self.flat(LineString([(0,0),(7.2*cos(a),7.2*sin(a))]).buffer(.006).intersection(dark),h+.01,"seam")
+        x,z=4.42,-.18
+        self.circle(x,z,2.692,-.79,-.618,"paving",128)
+        self.rim(x,z,2.696,.074,-.62,.072,"redstone",128)
+        self.rim(x,z,2.627,.036,-.612,-.191,"mirror",128)
+        for r,y in [(2.605,-.18),(2.604,-.145),(2.615,.052),(2.63,.178)]:
+            self.rim(x,z,r,.022,y,y+.017,"brass" if y<0 else "rail",128)
+        for i in range(100):
+            a=tau*i/100
+            u,v=x+2.581*cos(a),z+2.581*sin(a)
+            self.circle(u,v,.012,-.617,-.184,"steel",8)
+            if not i%4:
+                self.circle(u,v,.034,-.617,-.17,"sill",8)
+            if not i%2:
+                self.circle(x+2.62*cos(a),z+2.62*sin(a),.01,.056,.18,"rail",6)
+        # Two sloping annular glazed belts divided by real radial and concentric frames.
+        self.arch_ring(x,z,.61,-.498,1.48,-.613,"glass")
+        self.arch_ring(x,z,1.88,-.612,2.35,-.612,"skylight")
+        for i in range(72):
+            a=tau*i/72
+            def pt(r,y):
+                return x+r*cos(a),z+r*sin(a),y
+            for r1,y1,r2,y2 in [(.61,-.49,1.48,-.606),(1.88,-.606,2.35,-.606)]:
+                self.rod(pt(r1,y1),pt(r2,y2),.0065,"steel",4)
+        for j in range(7):
+            self.rim(x,z,.61+.144*j,.015,-.51-.019*j,-.49-.019*j,"steel")
+        self.circle(x,z,.612,-.61,-.49,"mirror",72)
+        self.spiral(x,z,-.49,1.01)
+        x,z=-4.42,.18
+        self.circle(x,z,2.52,.073,.09,"basalt")
+        self.circle(x,z,2.36,.09,.104,"pool")
+        for j in range(5):
+            self.rim(x,z,2.39-.325*j,.042,.103,.121+.012*j,"steel" if j%2 else "basalt")
+        self.spiral(x,z,.114,.91)
+        for j in range(46):
+            a=tau*j/46
+            p=x+1.94*cos(a),z+1.94*sin(a)
+            self.rod((*p,.111),(*p,.25+.05*cos(6*a)),.013,"skylight",6,.006)
+        self.circle(0,0,.89,.077,.097,"basalt")
+        self.circle(0,0,.793,.095,.126,"pool")
+        self.circle(0,0,.64,.124,.176,"brass")
+        self.rim(0,0,.644,.032,.176,.19,"sill")
+        for j in range(24):
+            a=tau*j/24
+            self.circle(.727*cos(a),.727*sin(a),.012,.12,.169,"skylight",8)
+        for sign in (-1,1):
+            for end in (-1,1):
+                q=box(min(5.5*sign,9.65*sign),min(end*1.0,end*6.24),
+                      max(5.5*sign,9.65*sign),max(end*1.0,end*6.24))
+                q=q.difference(disk.buffer(.22)).difference(left.union(right).buffer(.14))
+                self.solid(q,h,.133,"stone","moss")
+                self.solid(q.difference(q.buffer(-.155)),.133,.172,"garden")
+                self.band(q,.066,.175,"bloom")
+                self.block(sign*6.35,8.085 if end>0 else -7.055,8.5,1.01 if end>0 else .67,h,.17,"moss")
+            for j in range(16):
+                u=sign*(2.18+.51*j)
+                self.block(u,-7.09,.49,.25,.17,.34,"glass")
+                self.block(u,-7.09,.5,.273,.335,.353,"steel")
+                self.block(u,-7.09,.025,.29,.124,.36,"rail")
+            self.block(sign*12.585,.715,3.53,13.23,h,.125,"moss")
+            for i in range(13):
+                for offset in [11.55,13.35]:
+                    self.tree(sign*offset,-5.35+i,self.rng.uniform(.88,1.34),.12)
+            for j in range(9):
+                self.block(13.52*sign,-11.43+j*.38,1.28,.16,.052,.057,"porcelain")
+            for j in range(7):
+                self.circle(sign*10.395,-5.6+j*1.84,.024,h,.8,"rail",10)
+                self.circle(sign*10.395,-5.6+j*1.84,.062,.79,.827,"cotton",12)
+        for b,g in self.lookup.values():
+            if self.square.covers(g.representative_point()) and g.centroid.y>8:
+                self.solid(g,.05,.41,"glass","metal")
+        self.report["plazaMotifs"]="Open eastern well with sunken gallery, western pool, central medallion"
+
+    def stadium(self):
+        self.model.group="07 | Sports Centre"
+        b,g=self.lookup["sports-center"]
+        H=b["height"]["renderHeightM"]*self.u
+        x,z=g.centroid.coords[0]
+        n=304
+        out=[g.exterior.interpolate(i/n,normalized=True).coords[0] for i in range(n)]
+        inner=Polygon([(x+(a-x)*.638,z+(d-z)*.815) for a,d in out])
+        def pt(i,t,y):
+            a,d=out[i%n]
+            return (a+(x-a)*.362*t,d+(z-d)*.185*t,H*y)
+        # Pale infill visible in the supplied overhead reference, no historic football pitch.
+        self.flat(g,.065,"stone")
+        self.band(g.buffer(.71),.2,.068,"limestone")
+        self.band(inner.buffer(-.23),.36,.068,"dust")
+        for j in range(8):
+            s=inner.buffer(-.057*j)
+            self.solid(s.difference(s.buffer(-.068)),.067,.48-.054*j,"floor" if j%2 else "basalt")
+        for j in range(4):
+            s=inner.buffer(-.48-.045*j)
+            self.band(s,.017,.070,"gravel")
+        profile=[(.69,.04),(.69,.315),(.27,.52),(.142,.54),(.142,.606),(.142,.62),(.142,.694),
+                 (.167,.697),(.167,.741),(.142,.743),(.142,.858),(.142,.878),(.142,.893),
+                 (-.053,.895),(-.053,.943),(.075,.953),(.864,1.024),(1,1.017),(1,.97),(.831,.953),
+                 (.831,.73),(1.18,.29),(1.18,.16)]
+        materials=["mirror","basalt","sill","cladding","sill","cladding","sill","frit",
+                   "shadow","cladding","sill","sill","gravel","steel","rib","rib","seam","steel",
+                   "shadow","ink","shutter","floor"]
+        for j in range(n):
+            for k,mat in enumerate(materials):
+                a,c=profile[k:k+2]
+                self.face(mat,[pt(j,*a),pt(j+1,*a),pt(j+1,*c),pt(j,*c)])
+            self.rod(pt(j,.863,1.028),pt(j+1,.863,1.028),.026,"steel",5)
+            self.rod(pt(j,-.053,.937),pt(j+1,-.053,.937),.012,"sill",5)
+            self.rod(pt(j,.113,.711),pt(j,.113,.747),.022,"truss",4)
+            self.rod(pt(j,.681,.035),pt(j,.681,.316),.016,"steel",4)
+            for ring in (.16,.27):
+                self.rod(pt(j,.68,ring),pt(j+1,.68,ring),.01,"steel",4)
+            if j%4==0:
+                self.stats["stadiumStruts"]+=1
+                # Inclined supports turn vertical at the concourse. Keep the light slot visible.
+                self.rod(pt(j,.56,.028),pt(j,.088,.542),.102,"truss",4,.085)
+                self.rod(pt(j,.088,.526),pt(j,.088,.896),.088,"truss",4,.067)
+                self.rod(pt(j,.57,.063),pt(j,.43,.248),.086,"cladding",4)
+                self.rod(pt(j,.025,.948),pt(j,.872,1.037),.042,"porcelain",4)
+                self.rod(pt(j,.008,.865),pt(j,.855,.977),.035,"steel",4)
+                self.rod(pt(j,.51,.05),pt(j,.808,.507),.056,"basalt",4)
+            else:
+                self.rod(pt(j,.116,.966),pt(j,.85,1.032),.011,"seam",4)
+            if j%19==0:
+                self.rod(pt(j,.55,.037),pt(j,1.09,.037),.031,"seam",4)
+        self.band(box(x-4.12,z-7.42,x+4.12,z+7.42),.027,.072,"floor")
+        self.flat(box(x-.013,z-7.42,x+.013,z+7.42),.074,"seam")
+        self.forecourt(g)
+        self.report["stadium"]={"ribs":n//4,"roofHeightEstimateM":20,"openAreaFraction":round(inner.area/g.area,3)}
+
+    def forecourt(self,outline):
+        # Recessed bronze entrance and grasses from the south apron reference.
+        # Exact gate span, planter outlines and lighting positions are interpretive.
+        zone=box(7.65,-54.0,19.95,-43.49)
+        self.clearings.append(zone)
+        self.flat(zone.difference(outline),.026,"paving")
+        for j in range(4):
+            self.block(13.44,-52.19-j*.092,7.42-j*.16,.103,.02,.073+j*.027,"limestone")
+        for j in range(32):
+            x=9.71+j*.237
+            self.block(x,-52.91,.232,.16,.386,.584,"weathered")
+            self.block(x,-52.79,.011,.08,.386,.584,"brass")
+            if not j%4:
+                self.block(x,-53.05,.061,.30,.066,.4,"rail")
+        for x in (12.61,16.0):
+            self.block(x,-53.155,.092,.95,.058,.909,"weathered")
+        self.block(14.305,-53.195,3.49,1.05,.879,.929,"weathered")
+        self.block(14.305,-52.646,3.49,.015,.879,.929,"brass")
+        for j in range(12):
+            x=12.76+j*.279
+            self.block(x,-53.58,.266,.024,.068,.873,"mirror")
+            self.block(x,-53.56,.016,.021,.068,.873,"steel")
+        for x,z in ((9.55,-49.73),(8.94,-45.29),(11.16,-50.81),(14.33,-49.50),
+                    (15.96,-47.79),(17.25,-50.74),(18.26,-47.89)):
+            self.block(x,z,.042,.042,.024,.617,"rail")
+            self.block(x,z,.074,.074,.022,.104,"basalt")
+            self.block(x,z,.068,.068,.361,.55,"cotton")
+            self.block(x,z,.08,.08,.552,.592,"rail")
+            for dx in (-.033,.033):
+                for dz in (-.033,.033):
+                    self.block(x+dx,z+dz,.008,.008,.36,.57,"ink")
+            self.block(x,z,.076,.076,.444,.454,"ink")
+        rng=random.Random(91)
+        for x,z,w,d in [(8.4,-47.98,.46,.39),(11.52,-49.28,.96,.61),(13.82,-46.5,1.97,.66),
+                        (17.13,-49.15,1.04,.54),(16.93,-46.76,.77,.36),(8.8,-50.93,.66,.32)]:
+            bed=scale_oval(x,z,w,d)
+            self.solid(bed,.026,.048,"floor","moss")
+            self.band(bed,.045,.05,"sill")
+            for j in range(int(190*w*d)):
+                a,r=rng.random()*tau,rng.uniform(.06,.88)**.5
+                u,v=x+cos(a)*w*r,z+sin(a)*d*r
+                h=rng.uniform(.088,.194)*(1.2-.52*r)
+                for i in range(7):
+                    b=i*tau/7+rng.random()
+                    dx,dz=cos(b)*.043,sin(b)*.043
+                    m=(u+dx*.41,v+dz*.41,.048+h*.6)
+                    end=(u+1.2*dx,v+1.2*dz,.048+h)
+                    self.face("reed" if i%3 else "ochre",[(u,v,.043),(m[0]+dz*.157,m[1]-dx*.157,m[2]),
+                              end,(m[0]-dz*.157,m[1]+dx*.157,m[2])])
+                    if i%4==0:
+                        self.rod(end,(u+dx*1.8,v+dz*1.8,.102+h),.006,"plume",4,.001)
+
+    def tree(self,x,z,size,base):
+        rng=self.rng
+        size*=rng.uniform(.79,1.13)
+        self.rod((x,z,base),(x+.05*size,z,base+.72*size),.058*size,"bark",6,.028*size)
+        phase=rng.random()*tau
+        color=rng.choice(["leaf","olive","jade","pine","garden","garden"])
+        for j in range(6):
+            angle=phase+j*tau/5
+            u=x+cos(angle)*.267*size if j<5 else x
+            v=z+sin(angle)*.267*size if j<5 else z
+            y=base+size*(rng.uniform(.63,1.05) if j<5 else 1.19)
+            r=size*rng.uniform(.223,.362)
+            if j<5:
+                self.rod((x+.02*size,z,base+.36*size),(u,v,y),.026*size,"bark",4,.007*size)
+            # Overlapping alpha-tested botanical sprays break the silhouette in all viewing directions.
+            for layer in range(11):
+                t=angle+layer*2.4+rng.uniform(-.34,.34)
+                a=Vector((cos(t),sin(t),0))
+                b=Vector((-sin(t),cos(t),0))
+                tilt=rng.uniform(-.8,1.51)
+                m=Vector((u,v,y))+b*(rng.uniform(.32,.84)*r)+Vector((0,0,rng.uniform(-.74,.73)*r))
+                q=Vector((0,0,sin(tilt)))-b*cos(tilt)
+                scale=rng.uniform(.46,.79)
+                self.face("spray",[tuple(m+(a*i+q*k)*r*scale) for i,k in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+            r*=.53
+            prev=None
+            for k,(h,factor) in enumerate([(-.91,.2),(-.33,.91),(.38,1),(.93,.43)]):
+                pts=[]
+                for t in range(7):
+                    a=t*tau/7+angle+.335*k
+                    rad=r*factor*rng.uniform(.77,1.21)
+                    pts.append((u+cos(a)*rad,v-sin(a)*rad,y+r*(h+rng.uniform(-.2,.2))))
+                if prev:
+                    for i in range(7):
+                        key="garden" if rng.random()<.45 else color
+                        self.face(key,[prev[i-1],prev[i],pts[i],pts[i-1]])
+                else:
+                    self.face("pine",pts[::-1])
+                prev=pts
+            self.face("garden",pts)
+
+    def lantern(self,x,z,y):
+        self.rod((x,z,y),(x,z,y-.043),.003,"rail",5)
+        y-=.082
+        self.circle(x,z,.024,y-.05,y+.049,"brass",10)
+        for j in range(6):
+            a,b=(j-3)*pi/6,(j-2)*pi/6
+            self.rod((x,z,y+.043*sin(a)),(x,z,y+.043*sin(b)),
+                     .021+.016*cos(a),"cerise",12,.021+.016*cos(b))
+        self.circle(x,z,.005,y-.082,y-.045,"ochre",6)
+
+    def courtyard(self,g,top,alley):
+        """Clip each range and transverse wing to its polygon. No displacement of street walls."""
+        for piece in polys(g):
+            rect=list(piece.minimum_rotated_rectangle.exterior.coords)
+            p,q=max(zip(rect,rect[1:]),key=lambda r:math.dist(*r))
+            theta=math.degrees(math.atan2(q[1]-p[1],q[0]-p[0]))
+            c=piece.centroid
+            local=rotate(piece,-theta,origin=c)
+            x0,z0,x1,z1=local.bounds
+            w,d=x1-x0,z1-z0
+            wall=top-min(.235,top*.325)
+            def world(a):
+                return rotate(a,theta,origin=c)
+            def xyz(x,z,h):
+                t=math.radians(theta)
+                return c.x+(x-c.x)*cos(t)-(z-c.y)*sin(t),c.y+(x-c.x)*sin(t)+(z-c.y)*cos(t),h
+            openings=[]
+            if w>2.01 and d>1.65:
+                bays=2 if w>4.55 and d>2.65 else 1
+                for j in range(bays):
+                    mid=x0+w*(j+.48)/bays
+                    win=box(mid-.176*w/bays,z0+.3*d,mid+.176*w/bays,z1-.3*d)
+                    if local.buffer(-.265).contains(win):
+                        openings.append(win)
+                        local=local.difference(win)
+                        self.flat(world(win),.033,"path")
+                        self.stats["courts"]+=1
+                        self.report["courtyards"]+=1
+                        if min(.35*w/bays,.4*d)>.83:
+                            tx,tz,_=xyz(mid-.066*w/bays,z0+.44*d,0)
+                            self.tree(tx,tz,.667,.034)
+            self.solid(world(local),.004,wall,"coalbrick","ink")
+            self.solid(world(local.buffer(.021,join_style="mitre")),.005,.114,"coalbrick")
+            self.solid(world(local.buffer(.025,join_style="mitre")),.111,.12,"stone")
+            self.solid(world(local.buffer(.062,join_style="mitre")),wall-.025,wall+.006,"timber")
+            edges=[]
+            for ring in (local.exterior,*local.interiors):
+                for a,b in zip(ring.coords,list(ring.coords)[1:]):
+                    length=math.dist(a,b)
+                    if length<.41:
+                        continue
+                    A,B=world(LineString([a,b])).coords
+                    dx,dz=(B[0]-A[0])/length,(B[1]-A[1])/length
+                    nx,nz=-dz,dx
+                    midx,midz=(A[0]+B[0])/2,(A[1]+B[1])/2
+                    if world(local).contains(Point(midx+nx*.02,midz+nz*.02)):
+                        nx,nz=-nx,-nz
+                    edges.append((A,dx,dz,nx,nz,length))
+            for a,dx,dz,nx,nz,length in edges:
+                def localpt(u,v,h):
+                    return a[0]+dx*u+nx*v,a[1]+dz*u+nz*v,h
+                def panel(lo,hi,b,t,depth,key):
+                    self.face(key,[localpt(lo,depth,b),localpt(hi,depth,b),localpt(hi,depth,t),localpt(lo,depth,t)])
+                bays=max(1,round(length/.362))
+                bay=length/bays
+                for i in range(bays):
+                    mid=(i+.5)*bay
+                    # Place one recessed timber door within the central bay.
+                    door=i==bays//2 and length>.88
+                    low=.097 if door else .159
+                    high=min(wall-.036,.361)
+                    for u in [mid-bay*.456,mid+bay*.456]:
+                        self.rod(localpt(u,.013,.081),localpt(u,.013,wall+.021),.014,"timber",6)
+                    if not door and (i+1)%4==0:
+                        continue
+                    half=min(.132,bay*.362)
+                    panel(mid-half,mid+half,low,high,.006,"cedarwood" if door else "mirror")
+                    for f in range(-3,4):
+                        center=mid+f*half/3
+                        panel(center-.004,center+.004,low,high,.009,"lacquer")
+                    for v in [low,low+.022,high-.073,high-.037,high]:
+                        panel(mid-half,mid+half,v,v+.007,.012,"sash")
+                    if wall>.425:
+                        panel(mid-half,mid+half,.38,wall-.02,.004,"timber")
+                        for j in range(-4,5):
+                            center=mid+half*j/5
+                            panel(center-.006,center+.006,.385,wall-.023,.009,"shutter")
+                    if door:
+                        for step in range(3):
+                            wstep=.147-step*.033
+                            base=Polygon([localpt(mid+u,v,0)[:2] for u,v in
+                                [(-.161,0),(.161,0),(.161,wstep),(-.161,wstep)]])
+                            self.solid(base,.021,.067+step*.018,"basalt","stone")
+                        for r in (-1,1):
+                            j=mid+r*half
+                            self.rod(localpt(j,.03,.085),localpt(j,.03,high+.042),.021,"cedarwood",8)
+                            self.rod(localpt(j,.0,high),localpt(j,.105,high+.038),.015,"timber",4)
+                        self.rod(localpt(mid-half-.06,.093,high+.04),localpt(mid+half+.06,.093,high+.04),.024,"coal",4)
+                        self.face("tiles",[localpt(mid+half*s,v,t) for s,v,t in
+                                  [(-1.46,.0,high+.102),(1.46,.0,high+.102),(1.46,.126,high+.05),(-1.46,.126,high+.05)]])
+                        if alley and length>1.26:
+                            for side in (-1,1):
+                                self.lantern(*localpt(mid+side*half,.079,high+.053))
+                                self.rod(localpt(mid+side*.021,.021,.203),localpt(mid+side*.021,.021,.251),.005,"brass",8)
+                            panel(mid-.112,mid+.112,high-.037,high+.015,.033,"ink")
+                            panel(mid-.112,mid+.112,high-.037,high-.034,.036,"brass")
+                            px,pz,_=localpt(mid+half+.132,.102,0)
+                            self.rod((px,pz,.03),(px,pz,.138),.051,"floor",12,.073)
+                            self.circle(px,pz,.076,.134,.146,"stone",12)
+                            self.shrub(px,pz,.154,.088)
+                    elif i%3==1:
+                        panel(mid-half+.008,mid+half-.008,low+.03,high-.006,.007,"amber")
+                    if i%2==0:
+                        self.rod(localpt(mid-.101,.041,.024),localpt(mid+.101,.041,.024),.019,"basalt",5)
+            # Cross wings flank the courtyard. Vary runs at the smaller eaves, retain the primary ridge.
+            ranges=[]
+            if openings:
+                front,back=openings[0].bounds[1::2]
+                ranges=[(x0,z0,x1,front,False),(x0,back,x1,z1,False)]
+                left=x0
+                for op in openings:
+                    ranges.append((left,front,op.bounds[0],back,True))
+                    left=op.bounds[2]
+                ranges.append((left,front,x1,back,True))
+            else:
+                count=max(1,math.ceil(d/1.68))
+                ranges=[(x0,z0+i*d/count,x1,z0+(i+1)*d/count,False) for i in range(count)]
+            for a,b,m,n,cross in ranges:
+                tile=local.intersection(box(a-.0002,b-.0002,m+.0002,n+.0002)).buffer(.066,join_style="mitre")
+                if cross:
+                    tile=rotate(tile,90,origin=c)
+                if tile.is_empty:
+                    continue
+                def roofpos(x,z,h):
+                    return xyz(c.x+z-c.y,c.y-x+c.x,h) if cross else xyz(x,z,h)
+                a,b,m,n=tile.bounds
+                mid=(n+b)/2
+                peak=top-.064 if cross else top
+                def roofh(x,z):
+                    ratio=min(1,abs(z-mid)/max(.001,(n-b)*.5))
+                    lift=max(0,1-min(x-a,m-x)/.26)**2
+                    return wall+.012+(peak-wall-.012)*(1-ratio)**1.38+lift*(.018+.02*ratio)
+                for k in range(8):
+                    lo,hi=b+(n-b)*k/8,b+(n-b)*(k+1)/8
+                    strip=tile.intersection(box(a-.01,lo,m+.01,hi))
+                    for sub in polys(strip):
+                        for tri in constrained_delaunay_triangles(sub).geoms:
+                            coords=list(tri.exterior.coords)[:-1]
+                            if tri.exterior.is_ccw:
+                                coords.reverse()
+                            self.face("tiles",[roofpos(x,z,roofh(x,z)) for x,z in coords])
+                        for ring in (sub.exterior,*sub.interiors):
+                            for (u,v),(r,t) in zip(ring.coords,list(ring.coords)[1:]):
+                                if abs(v-t)>.00001:
+                                    self.face("coalbrick",[roofpos(u,v,wall),roofpos(r,t,wall),
+                                                          roofpos(r,t,roofh(r,t)),roofpos(u,v,roofh(u,v))])
+                for off in (b+.009,mid,n-.009):
+                    line=LineString([(a-.01,off),(m+.01,off)]).intersection(tile)
+                    for span in (line.geoms if hasattr(line,"geoms") else [line]):
+                        if span.length<.09:
+                            continue
+                        l,r=span.bounds[0],span.bounds[2]
+                        for frac,frac2 in [(0,.09),(.09,.91),(.91,1)]:
+                            def pt(f):
+                                x=l+(r-l)*f
+                                return roofpos(x,off,roofh(x,off)+(.026 if f in (0,1) else .001))
+                            self.rod(pt(frac),pt(frac2),.025 if off==mid else .013,"coal",7)
+                self.report["ridges"]+=1
+
+    def footbridge(self,line):
+        self.stats["arches"]+=1
+        a,b=line.coords[0],line.coords[-1]
+        dx,dz=b[0]-a[0],b[1]-a[1]
+        span=math.hypot(dx,dz)
+        def pt(t,v,h):
+            return (a[0]+dx*t+dz*v/span,a[1]+dz*t-dx*v/span,.063+.281*sin(pi*t)+h)
+        for j in range(20):
+            t,u=j/20,(j+1)/20
+            for v in (-.169,.169):
+                self.face("limestone",[pt(t,v,0),pt(u,v,0),pt(u,v,-.094),pt(t,v,-.094)])
+                for h in (.046,.113):
+                    self.rod(pt(t,v,h),pt(u,v,h),.009,"stone",4)
+                if j%2==0:
+                    self.rod(pt(t,v,-.027),pt(t,v,.141),.017,"limestone",4)
+            self.face("stone" if j%2 else "dust",[pt(t,-.17,0),pt(t,.17,0),pt(u,.17,0),pt(u,-.17,0)])
+
+    def shrub(self,x,z,y,r):
+        for i in range(5):
+            a=i*2.39
+            u,v=r*cos(a),r*sin(a)
+            self.face("spray",[(x-u,z-v,y-.04),(x+u,z+v,y-.04),(x+u-.38*v,z+v+.38*u,y+1.4*r),
+                       (x-u-.38*v,z-v+.38*u,y+1.4*r)])
+
+    def lake(self,avoid):
+        x,z=-68.87,7.884
+        self.clearings.extend([box(-71,6.63,-66.08,9.945),box(-72.48,9.4,-70.75,13.4),
+                               box(-65.88,8.2,-62.37,11.47),box(-64.5,14,-61.6,17.3)])
+        # Gate and tea terrace. Placement follows the path beside the northern lake shore.
+        for sign in (-1,1):
+            for u in (.226,.482):
+                xx=x+sign*u
+                self.block(xx,z,.105,.112,.059,.151,"basalt")
+                self.block(xx,z,.048,.067,.145,.726 if u<.3 else .527,"timber")
+                self.block(xx,z,.071,.115,.419,.48,"lacquer")
+                self.lantern(xx,z+.073,.452)
+            self.rod((x+sign*.205,z,.43),(x+sign*.388,z,.526),.021,"timber",6)
+        for mid,y,w in [(x,.667,.704),(x-.393,.505,.379),(x+.393,.505,.379)]:
+            self.block(mid,z,w,.111,y-.042,y,"cedarwood")
+            for j in range(18):
+                t=j/18
+                def p(r,v):
+                    return mid+(r-.5)*w,z+v,y+.122-abs(v)*.585+.084*(abs(2*r-1)**4)
+                self.rod(p(t,0),p(t+1/18,0),.018,"ink",6)
+                for side in (-.162,.162):
+                    self.face("tiles",[p(t,0),p(t,side),p(t+1/18,side),p(t+1/18,0)])
+                    self.rod(p(t,0),p(t,side),.006,"coal",5)
+        self.block(x,z,.452,.045,.491,.651,"cedarwood")
+        self.block(x,z+.028,.32,.021,.503,.639,"ink")
+        self.solid(Polygon([(-68.55,7.57),(-66.12,8.031),(-66.22,9.35),(-68.55,8.55)]),.01,.046,"stone","path")
+        for j in range(2):
+            for k in range(7):
+                u=x+.63+.285*k
+                v=z+.063+.276*j+.095*k
+                self.circle(u,v,.078,.126,.138,"timber",18)
+                self.circle(u,v,.016,.042,.13,"timber",6)
+                self.circle(u,v,.017,.138,.157,"sill",9)
+                for s in (-1,1):
+                    self.block(u,v+s*.105,.082,.069,.087,.094,"sand")
+                    for f in (-1,1):
+                        for k in (.075,.137):
+                            self.circle(u+f*.036,v+s*k,.005,.038,.167 if k>.1 else .11,"ochre",6)
+                    for k in (.118,.141,.163):
+                        self.rod((u-.038,v+s*.136,k),(u+.038,v+s*.136,k),.005,"ochre",6)
+        for u,v in [(-68.09,7.83),(-67.10,8.13),(-66.38,8.59)]:
+            self.circle(u,v,.011,.046,.385,"timber",8)
+            self.circle(u,v,.041,.047,.063,"basalt",12)
+            for k in range(12):
+                a,b=k*tau/12,(k+1)*tau/12
+                p=(u+.27*cos(a),v+.27*sin(a),.284)
+                q=(u+.27*cos(b),v+.27*sin(b),.284)
+                self.face("cotton",[(u,v,.384),p,q])
+                self.rod((u,v,.382),p,.003,"sand",4)
+                self.face("sand",[p,q,(*q[:2],.265),(*p[:2],.265)])
+        for j in range(41):
+            u,v=-71.38+j*.147,8.085+j*.0536
+            if j%11<7:
+                self.shrub(u,v,.071,self.rng.uniform(.04,.109))
+            self.rod((u-.032,v,.048),(u+.127,v+.051,.05),self.rng.uniform(.039,.089),"gravel",7,.055)
+            if j%3==0:
+                self.block(u,v-.12,.052,.052,.048,.173,"stone")
+            if j<40:
+                self.rod((u,v-.12,.14),(u+.147,v-.0664,.14),.009,"rail",5)
+        for u,v in [(-71.56,7.11),(-69.55,7.681),(-66.36,7.53),(-65.7,8.81)]:
+            self.tree(u,v,.87,.035)
+        # Rowing boats on the western bank visible in the private plan.
+        for i in range(7):
+            a=-71.54+.078*sin(i*.74)
+            b=10.62+i*.183
+            self.block(a-.29,b,.106,.19,.042,.09,"timber")
+            hull=scale_oval(a,b,.179,.072)
+            self.solid(hull,.042,.083,["canoe","teal","ochre","sill"][i%4])
+            self.flat(hull.buffer(-.018),.085,"basalt")
+            for u in (-.092,.004,.086):
+                self.block(a+u,b,.044,.106,.086,.092,"cotton")
+            self.stats["lakeBoats"]+=1
+        for k in range(17):
+            for j in range(6):
+                x=-70.2+k*.226
+                z=7.29+j*.064+.046*k
+                if len(avoid.query(Point(x,z),predicate="dwithin",distance=.08)):
+                    continue
+                self.shrub(x,z,.073,.091)
+                self.circle(x,z,.027,.12,.137,"petal" if k%2 else "lavender",6)
+
+
+def scale_oval(x,z,a,b):
+    return Polygon([(x+a*cos(j*tau/24),z+b*sin(j*tau/24)) for j in range(24)])

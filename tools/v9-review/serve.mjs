@@ -1,10 +1,11 @@
 // Local-only review. No directory listing, Vite filesystem access or private reference routes.
 import { createServer } from 'node:http';
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync, existsSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
-const output = resolve(root, 'outputs/chengdu-v9-l1');
+const detailed = !process.argv.includes('--l1') && existsSync(resolve(root, 'outputs/chengdu-v9-detail/models/manifest.json'));
+const output = resolve(root, detailed?'outputs/chengdu-v9-detail':'outputs/chengdu-v9-l1');
 const data = resolve(root, 'data/processed/chengdu-core-v9');
 const three = resolve(root, 'apps/client/node_modules/three');
 const paths = new Map([['/', resolve(import.meta.dirname,'index.html')], ['/viewer.js',resolve(import.meta.dirname,'viewer.js')]]);
@@ -22,6 +23,7 @@ allow('/three/', three, [
     'libs/meshopt_decoder.module'].map(path=>'examples/jsm/'+path+'.js'),
 ]);
 allow('/',output,['v9-first-districts.jpg','v9-height-evidence.png','orthographic-overlay.jpg','l1-v9-city-overview.png']);
+if (detailed) allow('/',output,['v9-pairs.jpg']);
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.glb':'model/gltf-binary','.json':'application/json','.jpg':'image/jpeg','.png':'image/png'};
 createServer((req,res)=>{

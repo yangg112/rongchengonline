@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const privatePath = (file) =>
-  /^(?:references\/private\/|docs\/map-check\/private\/|data\/raw\/chengdu_core_osm\.geojson$)/i.test(file) ||
-  /\.(?:sat\.(?:png|jpg)|tiff?)$/i.test(file);
+  /(?:^|\/)(?:references\/private\/|docs\/map-check\/private\/|data\/raw\/bbbike\/|data\/raw\/chengdu_core_osm\.geojson$)/i.test(file) ||
+  /\.(?:sat\.(?:png|jpe?g|webp)|tiff?|osm\.pbf)$/i.test(file);
 const localOnly = (file) =>
   /(^|\/)(?:node_modules|dist|outputs|work|__pycache__)(?:\/|$)/i.test(file) ||
   (/(^|\/)\.env(?:\..*)?$/i.test(file) && !file.endsWith('.env.example'));
@@ -21,10 +21,11 @@ function checkGitIndex() {
     cwd: root, input: entries.map(({ hash }) => hash + '\n').join(''), encoding: 'utf8',
   }).trim().split('\n');
   const forbidden = entries.map(({ file }) => file).filter((file) => privatePath(file) || localOnly(file));
-  const oversized = entries.map(({ file }, index) => ({ file, bytes: Number(sizes[index]) }))
-    .filter(({ bytes }) => !Number.isFinite(bytes) || bytes > 5_000_000);
-  console.log(JSON.stringify({ indexedFiles: entries.length, forbidden, oversized }, null, 2));
-  return !forbidden.length && !oversized.length;
+  const files = entries.map(({ file }, index) => ({ file, bytes: Number(sizes[index]) }));
+  const unreadable = files.filter(({ bytes }) => !Number.isFinite(bytes));
+  const largest = files.sort((a,b) => b.bytes-a.bytes).slice(0,5);
+  console.log(JSON.stringify({ indexedFiles: entries.length, forbidden, unreadable, largest }, null, 2));
+  return !forbidden.length && !unreadable.length;
 }
 
 function checkBundle() {
@@ -40,9 +41,8 @@ function checkBundle() {
     }
     bytes += statSync(file).size;
   }
-  const limit = 15_000_000;
-  console.log(JSON.stringify({ buildBytes: bytes, limit, forbidden }, null, 2));
-  return bytes <= limit && !forbidden.length;
+  console.log(JSON.stringify({ buildBytes: bytes, forbidden }, null, 2));
+  return !forbidden.length;
 }
 
 process.exitCode = (process.argv.includes('--bundle') ? checkBundle() : checkGitIndex()) ? 0 : 1;

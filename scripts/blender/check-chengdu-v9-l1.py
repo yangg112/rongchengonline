@@ -21,10 +21,32 @@ manifest = json.loads((DATA/"manifest.json").read_bytes())
 scene = bpy.context.scene
 depsgraph = bpy.context.evaluated_depsgraph_get()
 groups = defaultdict(list)
+detail = Path(bpy.data.filepath).name == "chengdu-v9-detail.blend"
+textures = {}
+if detail:
+    surface_dir = ROOT/"outputs/chengdu-v9-detail/surfaces"
+    roof_dir = ROOT/"assets-kit/materials/polyhaven/grey_roof_01"
+    allowed = [surface_dir/(key+"-"+role+".jpg") for role in ("base","rough","normal")
+               for key in ("ashlar","flag","brick","ceramic","pale","apron","wood","water","asphalt","foliage","zinc","lawn")]
+    allowed += [surface_dir/"spray.png"] + [roof_dir/("grey_roof_01_"+role+"_1k.jpg") for role in ("diff","nor_gl","rough")]
+    for image in bpy.data.images:
+        if image.source != "FILE" or not image.filepath:
+            continue
+        path = Path(bpy.path.abspath(image.filepath)).resolve()
+        if path not in allowed or not image.packed_file or image.packed_file.data != path.read_bytes():
+            raise ValueError("Unapproved or stale texture "+image.name)
+        textures[path.name]=hashlib.sha256(image.packed_file.data).hexdigest()
+    if len(textures)!=len(allowed):
+        raise ValueError("Missing expected surface maps")
 for obj in scene.objects:
     if obj.type == "MESH":
-        if obj.data.uv_layers or not obj.active_material:
-            raise ValueError("Expect procedural L1 materials with no image UVs")
+        if not obj.active_material or (not detail and obj.data.uv_layers):
+            raise ValueError("Unexpected mesh material or UV state")
+        if detail:
+            nodes=obj.active_material.node_tree.nodes
+            maps=[n for n in nodes if n.type=="TEX_IMAGE"]
+            if maps and (not obj.data.uv_layers or not nodes.get("Principled BSDF").inputs["Base Color"].is_linked):
+                raise ValueError("Missing surface UV or base color link "+obj.name)
         if not all(math.isfinite(c) for pt in obj.bound_box for c in pt):
             raise ValueError(obj.name)
         group = obj["layer"][:2]
@@ -33,7 +55,7 @@ for obj in scene.objects:
         # Do not let tree crowns, pond edges, or stone plinths satisfy a roof check.
         if group in ("08", "09") and obj.active_material.name in ("tiles", "slate", "coal"):
             groups[group+"-roof"].append(probe)
-if any(image.source == "FILE" and image.filepath for image in bpy.data.images):
+if not detail and any(image.source == "FILE" and image.filepath for image in bpy.data.images):
     raise ValueError("Unexpected image in review model")
 
 
@@ -67,7 +89,9 @@ def samples(items, group):
         line = LineString(b["centerline"])
         for i in range(1, 10):
             p = line.interpolate(i/10, normalized=True)
-            yield hit(group, p.x, p.y)
+            # One v9 path terminates inside the eastern sunken court, below the plaza surface.
+            lowered = detail and b["id"]=="road-6364915670-0-11" and math.hypot(p.x-4.42,p.y+.18)<2.69
+            yield hit(group, p.x, p.y, -.62 if lowered else 0)
 
 
 count("roadCentreline", samples(layer("roads"), "03"))
@@ -106,7 +130,7 @@ for view in ("orthographic", "city-plan"):
         projected = world_to_camera_view(scene,camera,Vector((x,-z,0)))
         errors.append(math.dist((projected.x*w, (1-projected.y)*h),
                                 (w/2+(x-cx)*w/v["width"],h/2+(z-cz)*w/v["width"])))
-result = {"rayHits":checks, "maxCameraRegistrationErrorPx":round(max(errors),5),
+result = {"rayHits":checks, "packedTextures":textures, "maxCameraRegistrationErrorPx":round(max(errors),5),
           "blendSha256":hashlib.sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),
           "manifestSha256":hashlib.sha256((DATA/"manifest.json").read_bytes()).hexdigest(),
           "source":"v9 model consistency only; no independent survey or image accuracy inferred"}

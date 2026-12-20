@@ -8,6 +8,10 @@
 * {box-sizing:border-box}
 body {margin:0; color:#1c3838; font:14px/1.5 "Microsoft YaHei",sans-serif;background:#f6f5ef;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
 header,footer {display:flex;align-items:center;gap:18px;justify-content:space-between;padding:14px 22px}
+header div {flex-shrink:0}
+nav {justify-content:flex-end}
+nav button[data-near] {border:1px solid #98a9a0}
+nav button[data-near][aria-current=true] {background:#815437}
 h1 {font-size:18px;line-height:1.35;letter-spacing:.06em;margin:0}
 small {color:#637976;letter-spacing:.09em;font-size:11px}
 nav {display:flex;flex-wrap:wrap;gap:4px}
@@ -24,6 +28,7 @@ footer {font-size:12px;flex-wrap:wrap;gap:8px;padding-block:10px}
 a {color:inherit;text-underline-offset:3px}
 footer a+a {margin-left:16px}
 @media(max-width:900px) {
+ nav {justify-content:flex-start}
  header {align-items:flex-start;flex-direction:column;padding:10px 13px;gap:7px}
  header div {display:flex;align-items:center;gap:14px}
  button {font-size:13px;padding:6px 9px}

@@ -7,7 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"work/map-geometry"))
 from PIL import Image, ImageDraw, ImageFont
 
-OUT = ROOT/"outputs/chengdu-v9-l1"
+DETAIL = "--detail" in sys.argv
+BASE = ROOT/"outputs/chengdu-v9-l1"
+OUT = ROOT/"outputs/chengdu-v9-detail" if DETAIL else BASE
 DATA = ROOT/"data/processed/chengdu-core-v9"
 manifest = json.loads((DATA/"manifest.json").read_bytes())
 report = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
@@ -67,7 +69,7 @@ def overlay(name, use_private=False):
     board.paste(frame)
     draw=ImageDraw.Draw(board)
     title="本地影像与正交图复核 · 禁止分发" if use_private else "北向正交复核   /   V9 · L1"
-    draw.text((38,h+17),title,font=font(30,True),fill=ink)
+    draw.text((38,h+17),title.replace("L1","建筑细化") if DETAIL else title,font=font(30,True),fill=ink)
     draw.text((38,h+60),"道路中心线 · 朱红     水系 · 蓝     绿地 · 绿     建筑 · 金     重点轮廓 · 橙与深绿",font=font(24),fill=muted)
     draw.text((w-32,h+58),manifest["meta"]["attribution"],font=font(24),fill=muted,anchor="ra")
     board.save(OUT/(name+("-private.sat.jpg" if use_private else "-overlay.jpg")),quality=96,subsampling=0)
@@ -111,12 +113,16 @@ def heights():
 def sheet():
     im=Image.new("RGB",(2160,1730),paper)
     d=ImageDraw.Draw(im)
-    d.text((52,35),"成都核心区    /    首批城市体块",font=font(46,True),fill=ink)
-    d.text((2108,51),"L1    ·    V9      /      BLENDER",anchor="ra",font=font(26,True),fill=muted)
+    d.text((52,35),"成都核心区    /    建筑细化" if DETAIL else "成都核心区    /    首批城市体块",font=font(46,True),fill=ink)
+    d.text((2108,51),("V9      /      BLENDER" if DETAIL else "L1    ·    V9      /      BLENDER"),anchor="ra",font=font(26,True),fill=muted)
     d.line((52,116,2108,116),fill="#bbc6c1",width=2)
     shots=[("tianfu","01    天府广场","双环与铺装"),("museum","02    四川科技馆","柱廊与中庭"),
            ("stadium","03    成都体育中心","环顶与内场"),("kuanzhai","04    宽窄巷子","院落与坡屋面"),
            ("park","05    人民公园","湖岸与步道"),("four-zone-overview","06    片区总览","城市体块")]
+    if DETAIL:
+        shots=[("portico","01    四川科技馆","通高柱廊与后退的玻璃立面"),("sunken","02    天府广场","东侧下沉广场与环廊"),
+               ("rim","03    成都体育中心","外圈斜撑与挑檐"),("lane","04    宽窄巷子","青砖、木格窗与坡屋檐"),
+               ("lakeside","05    人民公园","临湖茶座与门楼"),("four-zone-overview","06    片区总览","保留 v9 平面")]
     for index,(file,name,note) in enumerate(shots):
         x,y=52+index%3*696,155+index//3*725
         scene=picture(file)
@@ -130,9 +136,30 @@ def sheet():
     im.save(OUT/"v9-first-districts.jpg",quality=95,subsampling=0)
 
 
+def pairs():
+    board=Image.new("RGB",(2400,3670),paper)
+    draw=ImageDraw.Draw(board)
+    draw.text((56,36),"成都核心区   /   同机位对照",font=font(48,True),fill=ink)
+    for x,label in ((56,"01    体量初稿"),(1220,"02    建筑细化")):
+        draw.text((x,132),label,font=font(33,True),fill=muted)
+    for j,(name,label) in enumerate(zip(["museum","tianfu","stadium","kuanzhai","park"],
+                                        ["四川科技馆","天府广场","成都体育中心","宽窄巷子","人民公园"])):
+        top=210+j*679
+        draw.text((56,top),label,font=font(30,True),fill=ink)
+        for x,folder in ((56,BASE),(1220,OUT)):
+            shot=Image.open(folder/("l1-v9-"+name+".png")).convert("RGB")
+            shot.thumbnail((1124,594),Image.Resampling.LANCZOS)
+            board.paste(shot,(x+(1124-shot.width)//2,top+51))
+    draw.text((56,3600),"影像未用于材质。屋脊、立面比例及植被含估算。",font=font(25),fill=muted)
+    draw.text((2344,3600),manifest["meta"]["attribution"],anchor="ra",font=font(25),fill=muted)
+    board.save(OUT/"v9-pairs.jpg",quality=94)
+
+
 if __name__ == "__main__":
     heights()
     sheet()
+    if DETAIL:
+        pairs()
     overlay("city-plan")
     overlay("orthographic")
     if "--local-tiff" in sys.argv:

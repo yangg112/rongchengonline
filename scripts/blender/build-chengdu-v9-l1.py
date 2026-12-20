@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data/processed/chengdu-core-v9"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--deps", type=Path, default=ROOT/"work/map-geometry")
-parser.add_argument("--output", type=Path, default=ROOT/"outputs/chengdu-v9-l1")
+parser.add_argument("--output", type=Path)
+parser.add_argument("--detail", action="store_true", help="Build the separate architectural review scene")
 parser.add_argument("--draft", action="store_true")
 parser.add_argument("--views", nargs="+")
 args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
@@ -26,7 +27,7 @@ from shapely import STRtree, constrained_delaunay_triangles, orient_polygons, un
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.affinity import rotate, scale, translate
 
-OUT = ROOT/args.output
+OUT = ROOT/(args.output or ("outputs/chengdu-v9-detail" if args.detail else "outputs/chengdu-v9-l1"))
 OUT.mkdir(parents=True, exist_ok=True)
 MANIFEST = json.loads((DATA/"manifest.json").read_bytes())
 UNIT = MANIFEST["meta"]["gameUnitsPerGroundMetre"]
@@ -112,6 +113,8 @@ class Model:
 
     def emit(self):
         mats = {k: mat_for(k) for k in COLORS}
+        if args.detail:
+            detail.materials(mats)
         groups = {}
         for (group, key), (verts, faces) in self.mesh.items():
             if group not in groups:
@@ -121,6 +124,8 @@ class Model:
             mesh.from_pydata(verts, [], faces)
             mesh.materials.append(mats[key])
             mesh.update()
+            if args.detail:
+                detail.uv(mesh, key)
             obj = bpy.data.objects.new(mesh.name, mesh)
             groups[group].objects.link(obj)
             obj["layer"] = group
@@ -149,11 +154,11 @@ def landscape():
     model.group = "01 | Terrain"
     b = MANIFEST["bounds"]
     ground = box(b["minX"]-4, b["minZ"]-4, b["maxX"]+4, b["maxZ"]+4)
-    solid(ground, -8, 0, "stone", "board")
+    solid(ground.difference(detail.pit) if args.detail else ground, -8, 0, "stone", "board")
     for g in green:
         flat(g, .012, "lawn")
     for space in districts["science-forecourt"], plaza, oldtown:
-        flat(space, .021, "paving")
+        flat(space.difference(detail.pit) if args.detail else space, .021, "paving")
     model.group = "02 | Water"
     # The reference polygons carry both banks. Only bridge actual gaps using centreline data.
     water = union_all(waters)
@@ -176,7 +181,15 @@ def landscape():
         if kind == "path":
             key = "path"
         surface = line.buffer(widths[kind]/2, quad_segs=3, join_style="round")
-        if b["grade"] == "bridge":
+        if args.detail and surface.intersects(detail.pit):
+            # The east well intersects the end of a mapped pedestrian path.
+            flat(surface.difference(detail.pit),.043,key)
+            flat(surface.intersection(detail.pit),-.616,key)
+        elif args.detail and b["grade"] == "bridge" and park.covers(line):
+            detail.footbridge(line)
+        elif args.detail and kind=="path" and b["grade"]!="bridge" and line.intersects(near):
+            solid(surface,.002,.043,"stone","path")
+        elif b["grade"] == "bridge":
             solid(surface, .11, .39, "bridge")
         else:
             flat(surface, {"path": .043, "street": .048, "primary": .052}[key], key)
@@ -211,6 +224,8 @@ def foliage(x, z, radius, h, key):
 
 
 def tree(x, z, size, base=BASE):
+    if args.detail:
+        return detail.tree(x,z,size,base)
     key = RNG.choice(["sage", "fern", "cedar", "celadon", "fern", "cedar"])
     solid(ellipse(x, z, .07*size, .07*size, 5), base, base+.7*size, "timber")
     for dx, dz, r, y in [(0, 0, .45, .87), (.2, -.17, .28, .68), (-.23, .13, .32, .70)]:
@@ -428,6 +443,8 @@ def stadium():
 
 def pitched(g, top, courtyard):
     """Clip gables to each source polygon, align their ridges with the longer wall."""
+    if args.detail:
+        return detail.courtyard(g,top,courtyard)
     for piece in parts(g):
         rect = list(piece.minimum_rotated_rectangle.exterior.coords)
         p,q = max(zip(rect,rect[1:]), key=lambda edge:math.dist(*edge))
@@ -558,9 +575,14 @@ def city():
     report["assignedFootprints"]=dict(counts)
     report["neighbourhoodEvidence"]=dict(evidence)
     assert sum(counts.values()) == len(buildings)
-    steps()
-    museum()
-    stadium()
+    if args.detail:
+        detail.plaza()
+        detail.museum()
+        detail.stadium()
+    else:
+        steps()
+        museum()
+        stadium()
 
 
 def planting(roads):
@@ -571,6 +593,9 @@ def planting(roads):
         if g.intersects(park):
             flat(g,.041,"pond")
             band(g,.09,.042,"pool")
+    if args.detail:
+        detail.lake(avoid)
+        avoid = STRtree(avoid.geometries.tolist()+detail.clearings)
     report["parkTreesEstimated"]=grove(park.buffer(-.26), .94, 1.15, avoid)
     model.group = "08 | Kuan Zhai"
     report["alleyTreesEstimated"]=grove(oldtown, 1.42, .77, avoid)
@@ -657,6 +682,8 @@ def setup():
     scene["height_notes"]="All heights unverified. See v9 evidence and build report."
     report["lighting"]={"engine":"Cycles","samples":scene.cycles.samples,
                         "sunAngleDegrees":13,"fastGI":"ambient occlusion after first bounce"}
+    if args.detail:
+        detail.lighting(scene,light,args.draft)
     return scene
 
 
@@ -676,6 +703,13 @@ def render(scene):
         a,e=math.radians(az),math.radians(el)
         cam.location=target+Vector((sin(a)*cos(e),-cos(a)*cos(e),sin(e)))*max(80,width*1.3)
         cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler() if el<90 else (0,0,0)
+        if args.detail and name in detail.near_views:
+            eye,look,lens=detail.near_views[name]
+            cam.location=(eye[0],-eye[1],eye[2])
+            cam.rotation_euler=(Vector((look[0],-look[1],look[2]))-cam.location).to_track_quat("-Z","Y").to_euler()
+            data.type="PERSP"
+            data.lens=lens
+            data.clip_start=.018
         if args.views and name not in args.views:
             continue
         scene.camera=cam
@@ -683,6 +717,8 @@ def render(scene):
         scene.render.filepath=str(OUT/("l1-v9-"+name+".png"))
         report["views"][name]={"targetXZ":[x,z],"width":width,"elevation":el,"azimuth":az,
                                "pixels":[int(v*scene.render.resolution_percentage/100) for v in res]}
+        if data.type=="PERSP":
+            report["views"][name]={"eye":eye,"look":look,"lens":lens,"pixels":report["views"][name]["pixels"]}
         bpy.ops.render.render(write_still=True)
     scene.camera=cameras["four-zone-overview"]
     scene.render.resolution_x,scene.render.resolution_y=VIEWS["four-zone-overview"][-1]
@@ -697,12 +733,21 @@ def render(scene):
             view.overlay.show_overlays=False
     report["triangles"]=dict(model.stats)
     if not args.draft and not args.views:
-        bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"chengdu-v9-l1.blend"),compress=True)
-    (OUT/"l1-v9-build-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
+        if args.detail:
+            for image in bpy.data.images:
+                if image.source=="FILE" and image.filepath:
+                    image.pack()
+        bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("chengdu-v9-detail.blend" if args.detail else "chengdu-v9-l1.blend")),compress=True)
+    filename = "preview-report.json" if args.views or args.draft else "l1-v9-build-report.json"
+    (OUT/filename).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
 
 
 if __name__=="__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    if args.detail:
+        sys.path.insert(0,str(Path(__file__).parent))
+        from chengdu_architecture import Architecture
+        detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
     roads=landscape()
     city()
     planting(roads)
