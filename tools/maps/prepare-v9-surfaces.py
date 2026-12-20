@@ -79,13 +79,14 @@ class Outline(BasePen):
 
 font=TTFont(ROOT/"apps/client/public/assets/fonts/noto-sans-sc-500.woff2")
 glyphs=font.getGlyphSet()
-text=[]
-for char in "四川科技馆":
-    pen=Outline(glyphs)
-    glyphs[font.getBestCmap()[ord(char)]].draw(pen)
-    text.append([[(round(u/font["head"].unitsPerEm,5),round(v/font["head"].unitsPerEm,5))
-                  for u,v in ring] for ring in pen.contours])
-(OUT/"museum-name.json").write_text(json.dumps(text),encoding="utf8")
+for name,label in (("museum-name","四川科技馆"),("park-name","湖畔茶座")):
+    text=[]
+    for char in label:
+        pen=Outline(glyphs)
+        glyphs[font.getBestCmap()[ord(char)]].draw(pen)
+        text.append([[(round(u/font["head"].unitsPerEm,5),round(v/font["head"].unitsPerEm,5))
+                      for u,v in ring] for ring in pen.contours])
+    (OUT/(name+".json")).write_text(json.dumps(text),encoding="utf8")
 
 # Alpha-tested sprays of compound leaves, built from strokes and individual leaf silhouettes.
 from PIL import ImageDraw

@@ -10,6 +10,9 @@ from mathutils import Vector
 from shapely import constrained_delaunay_triangles
 from shapely.geometry import Point, LineString, Polygon, box
 from shapely.affinity import rotate, translate
+from shapely.ops import nearest_points
+
+from chengdu_street_details import FRONTAGES, Frontage, tea_gate, tea_table
 
 
 def oval(x,z,r,n=72):
@@ -33,6 +36,7 @@ SURFACES = {
     "pond":("water",8), "pool":("water",4), "primary":("asphalt",6),
     "tiles":("roof",3.35), "slate":("roof",3.6), "rib":("zinc",4),
     "lawn":("lawn",6), "moss":("lawn",5), "garden":("foliage",2),
+    "wornstep":("apron",3.5), "darkwood":("wood",2.5), "stucco":("pale",6),
 }
 PALETTE = {
     "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
@@ -46,7 +50,9 @@ PALETTE = {
     "canoe":"779499", "teal":"4e8079", "ochre":"bf9053", "leaflight":"96a854",
     "dust":"b1ac9e","floor":"85817b","felt":"545754","seam":"798389",
     "reed":"a98b5d","plume":"d7c39d","cladding":"d3c5a8","frit":"495758",
-    "weathered":"9a7253","truss":"e6d8ba"
+    "weathered":"9a7253","truss":"e6d8ba",
+    "darkwood":"352c23","wornstep":"bab2a2","stucco":"d0c7b4","laneglass":"46534d",
+    "bamboo":"b69860","wicker":"86714b"
 }
 
 
@@ -62,6 +68,9 @@ class Architecture:
         self.clearings=[]
         self.stats={"courts":0,"lakeBoats":0,"arches":0,"museumColumns":0,"stadiumStruts":0}
         self.report=report
+        report["streetFrontages"]=[]
+        report["teaSets"]=0
+        report["streetProbes"]={"doorDepths":[], "gateClearance":[]}
         report["architecture"]=self.stats
         colors.update(PALETTE, spray="597833")
         views.update({
@@ -69,7 +78,9 @@ class Architecture:
             "sunken":(4.42,-.18,7.5,30,29,(1960,1250)),
             "lakeside":(-69.2,9.15,10.4,14,29,(1900,1250)),
             "lane":(-112.1,-62.7,8.7,-47,27,(1900,1250)),
-            "rim":(13.2,-52.9,17,15,19,(1920,1120))
+            "rim":(13.2,-52.9,17,15,19,(1920,1120)),
+            "stone-gate":(-121.5,-68.2,3,0,10,(1800,1150)),
+            "tea-gate":(-68.8,8.1,3,0,10,(1800,1150))
         })
         self.near_views={
             "portico":((-.61,-17.95,.326),(-.58,-22.42,1.245),18),
@@ -618,7 +629,18 @@ class Architecture:
                 prev=pts
             self.face("garden",pts)
 
-    def lantern(self,x,z,y):
+    def lantern(self,x,z,y,scale=1):
+        if scale!=1:
+            self.rod((x,z,y),(x,z,y-.034*scale),.004*scale,"rail",6)
+            center=y-.068*scale
+            for j in range(7):
+                a,b=(j/7-.5)*pi,((j+1)/7-.5)*pi
+                self.rod((x,z,center+.038*sin(a)*scale),(x,z,center+.038*sin(b)*scale),
+                         (.019+.016*cos(a))*scale,"cerise",14,(.019+.016*cos(b))*scale)
+            for t in (-1,1):
+                self.circle(x,z,.015*scale,center+t*.038*scale,center+(t*.038+.007)*scale,"brass",12)
+            self.rod((x,z,center-.038*scale),(x,z,center-.072*scale),.004*scale,"ochre",5)
+            return
         self.rod((x,z,y),(x,z,y-.043),.003,"rail",5)
         y-=.082
         self.circle(x,z,.024,y-.05,y+.049,"brass",10)
@@ -628,7 +650,48 @@ class Architecture:
                      .021+.016*cos(a),"cerise",12,.021+.016*cos(b))
         self.circle(x,z,.005,y-.082,y-.045,"ochre",6)
 
-    def courtyard(self,g,top,alley):
+    def lettering(self,name,position,material,reverse=False):
+        for i,glyph in enumerate(json.loads((self.files/(name+".json")).read_bytes())):
+            poly=Polygon()
+            for ring in glyph:
+                poly=poly.symmetric_difference(Polygon(ring).buffer(0))
+            for p in polys(poly):
+                for tri in constrained_delaunay_triangles(p).geoms:
+                    coords=list(tri.exterior.coords)[:-1]
+                    if reverse:
+                        coords.reverse()
+                    self.face(material,[position(x+i,y) for x,y in coords])
+
+    def eaves(self,p,center,wide,base,rise,depth,lift,tiles,outer,inner):
+        # A shallow, concave tile slope with pitched sides and a lifted ridge.
+        def surface(t,v,offset=0):
+            sweep=abs(t*2)**4
+            half=outer if v>=0 else -inner
+            grade=abs(v)/half
+            return p(center+t*wide,v,base+rise*max(0,1-grade)**1.38+lift*sweep*(.65+.35*grade)+offset)
+        steps=max(16,tiles)
+        for i in range(steps):
+            l,r=i/steps-.5,(i+1)/steps-.5
+            for edge in (inner,outer):
+                slopes=[0,edge*.33,edge*.70,edge]
+                for a,b in zip(slopes,slopes[1:]):
+                    pts=[surface(l,a),surface(r,a),surface(r,b),surface(l,b)]
+                    self.face("tiles",pts if edge<0 else pts[::-1])
+                pts=[surface(l,edge),surface(r,edge),surface(r,edge,-depth*.40),surface(l,edge,-depth*.40)]
+                self.face("darkwood",pts)
+                self.rod(surface(l,edge,.003),surface(r,edge,.003),.004,"coal",5)
+            self.rod(surface(l,0,.007),surface(r,0,.007),.009,"coal",6)
+        for j in range(tiles+1):
+            t=j/tiles-.5
+            for edge in (inner,outer):
+                slopes=[0,edge*.36,edge*.75,edge,edge*1.015]
+                for a,b in zip(slopes,slopes[1:]):
+                    self.rod(surface(t,a,.004),surface(t,b,.004),.0035,"tiles",5)
+        for t in (-.5,.5):
+            for edge in (inner,outer):
+                self.rod(surface(t,0,-.004),surface(t,edge,-.004),.006,"coal",6)
+
+    def courtyard(self,g,top,alley,building_id=None):
         """Clip each range and transverse wing to its polygon. No displacement of street walls."""
         for piece in polys(g):
             rect=list(piece.minimum_rotated_rectangle.exterior.coords)
@@ -659,9 +722,20 @@ class Architecture:
                         if min(.35*w/bays,.4*d)>.83:
                             tx,tz,_=xyz(mid-.066*w/bays,z0+.44*d,0)
                             self.tree(tx,tz,.667,.034)
-            self.solid(world(local),.004,wall,"coalbrick","ink")
-            self.solid(world(local.buffer(.021,join_style="mitre")),.005,.114,"coalbrick")
-            self.solid(world(local.buffer(.025,join_style="mitre")),.111,.12,"stone")
+            facade=None
+            footprint=world(local)
+            if alley and building_id in FRONTAGES and piece.distance(Point(FRONTAGES[building_id][1]))<.01:
+                facade=Frontage(self,footprint,building_id,wall)
+                edge=LineString(facade.edge)
+                if edge.distance(Point(FRONTAGES[building_id][1]))>.012:
+                    raise ValueError(f"Cannot locate registered footprint edge for {building_id}")
+                self.report["streetFrontages"].append({"id":building_id,"type":facade.style,
+                                                       "recess":facade.recess if facade.is_entry else 0})
+            def recessed(body):
+                return body.difference(facade.cut) if facade and facade.is_entry else body
+            self.solid(recessed(footprint),.004,wall,"coalbrick","ink")
+            self.solid(recessed(world(local.buffer(.021,join_style="mitre"))),.005,.114,"coalbrick")
+            self.solid(recessed(world(local.buffer(.025,join_style="mitre"))),.111,.12,"stone")
             self.solid(world(local.buffer(.062,join_style="mitre")),wall-.025,wall+.006,"timber")
             edges=[]
             for ring in (local.exterior,*local.interiors):
@@ -681,6 +755,18 @@ class Architecture:
                     return a[0]+dx*u+nx*v,a[1]+dz*u+nz*v,h
                 def panel(lo,hi,b,t,depth,key):
                     self.face(key,[localpt(lo,depth,b),localpt(hi,depth,b),localpt(hi,depth,t),localpt(lo,depth,t)])
+                if facade and math.dist(a,facade.edge[0])<.0001 and math.isclose(length,facade.length,abs_tol=.0001):
+                    facade.build()
+                    if facade.is_entry:
+                        # Aim between the raised door battens, at the panel itself.
+                        u=facade.mid+facade.half*.37
+                        self.report["streetProbes"]["doorDepths"].append(
+                            {"id":building_id,"ray":[facade.pt(u,.096,.26),facade.pt(u,-.079,.26)],
+                             "depth":facade.recess})
+                    if building_id=="building-66051970-0-1445":
+                        self.near_views["stone-gate"]=(facade.pt(facade.mid+.386,.86,.202),
+                                                        facade.pt(facade.mid,0,.316),24)
+                    continue
                 bays=max(1,round(length/.362))
                 bay=length/bays
                 for i in range(bays):
@@ -720,7 +806,7 @@ class Architecture:
                                   [(-1.46,.0,high+.102),(1.46,.0,high+.102),(1.46,.126,high+.05),(-1.46,.126,high+.05)]])
                         if alley and length>1.26:
                             for side in (-1,1):
-                                self.lantern(*localpt(mid+side*half,.079,high+.053))
+                                self.lantern(*localpt(mid+side*half,.079,high+.053),scale=.75 if alley else 1)
                                 self.rod(localpt(mid+side*.021,.021,.203),localpt(mid+side*.021,.021,.251),.005,"brass",8)
                             panel(mid-.112,mid+.112,high-.037,high+.015,.033,"ink")
                             panel(mid-.112,mid+.112,high-.037,high-.034,.036,"brass")
@@ -811,46 +897,28 @@ class Architecture:
             self.face("spray",[(x-u,z-v,y-.04),(x+u,z+v,y-.04),(x+u-.38*v,z+v+.38*u,y+1.4*r),
                        (x-u-.38*v,z-v+.38*u,y+1.4*r)])
 
-    def lake(self,avoid):
+    def lake(self,avoid,tea_path,water):
         x,z=-68.87,7.884
         self.clearings.extend([box(-71,6.63,-66.08,9.945),box(-72.48,9.4,-70.75,13.4),
                                box(-65.88,8.2,-62.37,11.47),box(-64.5,14,-61.6,17.3)])
-        # Gate and tea terrace. Placement follows the path beside the northern lake shore.
-        for sign in (-1,1):
-            for u in (.226,.482):
-                xx=x+sign*u
-                self.block(xx,z,.105,.112,.059,.151,"basalt")
-                self.block(xx,z,.048,.067,.145,.726 if u<.3 else .527,"timber")
-                self.block(xx,z,.071,.115,.419,.48,"lacquer")
-                self.lantern(xx,z+.073,.452)
-            self.rod((x+sign*.205,z,.43),(x+sign*.388,z,.526),.021,"timber",6)
-        for mid,y,w in [(x,.667,.704),(x-.393,.505,.379),(x+.393,.505,.379)]:
-            self.block(mid,z,w,.111,y-.042,y,"cedarwood")
-            for j in range(18):
-                t=j/18
-                def p(r,v):
-                    return mid+(r-.5)*w,z+v,y+.122-abs(v)*.585+.084*(abs(2*r-1)**4)
-                self.rod(p(t,0),p(t+1/18,0),.018,"ink",6)
-                for side in (-.162,.162):
-                    self.face("tiles",[p(t,0),p(t,side),p(t+1/18,side),p(t+1/18,0)])
-                    self.rod(p(t,0),p(t,side),.006,"coal",5)
-        self.block(x,z,.452,.045,.491,.651,"cedarwood")
-        self.block(x,z+.028,.32,.021,.503,.639,"ink")
-        self.solid(Polygon([(-68.55,7.57),(-66.12,8.031),(-66.22,9.35),(-68.55,8.55)]),.01,.046,"stone","path")
-        for j in range(2):
-            for k in range(7):
-                u=x+.63+.285*k
-                v=z+.063+.276*j+.095*k
-                self.circle(u,v,.078,.126,.138,"timber",18)
-                self.circle(u,v,.016,.042,.13,"timber",6)
-                self.circle(u,v,.017,.138,.157,"sill",9)
-                for s in (-1,1):
-                    self.block(u,v+s*.105,.082,.069,.087,.094,"sand")
-                    for f in (-1,1):
-                        for k in (.075,.137):
-                            self.circle(u+f*.036,v+s*k,.005,.038,.167 if k>.1 else .11,"ochre",6)
-                    for k in (.118,.141,.163):
-                        self.rod((u-.038,v+s*.136,k),(u+.038,v+s*.136,k),.005,"ochre",6)
+        apron=tea_gate(self,tea_path)
+        self.clearings.append(apron.buffer(.12))
+        terrace=Polygon([(-68.65,7.54),(-66.11,7.87),(-66.20,9.34),(-68.59,8.57)]).difference(water)
+        self.solid(terrace,.002,.044,"stone","path")
+        aisle=tea_path.buffer(.21)
+        furniture=[]
+        for j in range(4):
+            for k in range(11):
+                u=x+.39+.212*k
+                v=z-.397+.244*j+.071*k+self.rng.uniform(-.026,.026)
+                seat=Point(u,v).buffer(.139)
+                if not terrace.buffer(-.021).covers(seat) or seat.intersects(aisle):
+                    continue
+                if len(avoid.query(seat,predicate="intersects")) or any(seat.centroid.distance(pt)<.223 for pt in furniture):
+                    continue
+                tea_table(self,u,v,self.rng.uniform(-.3,.3)+(j%2)*1.50)
+                furniture.append(seat.centroid)
+                self.report["teaSets"]+=1
         for u,v in [(-68.09,7.83),(-67.10,8.13),(-66.38,8.59)]:
             self.circle(u,v,.011,.046,.385,"timber",8)
             self.circle(u,v,.041,.047,.063,"basalt",12)
@@ -861,15 +929,20 @@ class Architecture:
                 self.face("cotton",[(u,v,.384),p,q])
                 self.rod((u,v,.382),p,.003,"sand",4)
                 self.face("sand",[p,q,(*q[:2],.265),(*p[:2],.265)])
-        for j in range(41):
-            u,v=-71.38+j*.147,8.085+j*.0536
-            if j%11<7:
-                self.shrub(u,v,.071,self.rng.uniform(.04,.109))
-            self.rod((u-.032,v,.048),(u+.127,v+.051,.05),self.rng.uniform(.039,.089),"gravel",7,.055)
-            if j%3==0:
-                self.block(u,v-.12,.052,.052,.048,.173,"stone")
-            if j<40:
-                self.rod((u,v-.12,.14),(u+.147,v-.0664,.14),.009,"rail",5)
+        for j in range(49):
+            xx,zz=-71.65+j*.127,8.02+j*.049
+            _, bank=nearest_points(Point(xx,zz),water.boundary)
+            u,v=bank.x,bank.y
+            if j%7<4:
+                # Coarse sandstone facing is drawn along the plan edge, close to the water.
+                self.rod((u-.052,v-.011,.038),(u+.045,v+.015,.043),
+                         self.rng.uniform(.023,.044),"wornstep",7,.034)
+            if j%3==0 and not len(avoid.query(Point(u,v-.13),predicate="dwithin",distance=.06)):
+                self.block(u,v-.13,.045,.046,.051,.151,"stone")
+                self.rod((u,v-.13,.133),(u+.314,v-.010,.133),.006,"rail",5)
+            cx,cz=u,v-.091
+            if j%5==0 and not len(avoid.query(Point(cx,cz),predicate="dwithin",distance=.06)):
+                self.shrub(cx,cz,.068,self.rng.uniform(.041,.083))
         for u,v in [(-71.56,7.11),(-69.55,7.681),(-66.36,7.53),(-65.7,8.81)]:
             self.tree(u,v,.87,.035)
         # Rowing boats on the western bank visible in the private plan.
@@ -883,14 +956,16 @@ class Architecture:
             for u in (-.092,.004,.086):
                 self.block(a+u,b,.044,.106,.086,.092,"cotton")
             self.stats["lakeBoats"]+=1
-        for k in range(17):
-            for j in range(6):
-                x=-70.2+k*.226
-                z=7.29+j*.064+.046*k
-                if len(avoid.query(Point(x,z),predicate="dwithin",distance=.08)):
+        for k in range(25):
+            for j in range(2):
+                x=-70.46+k*.176+j*.055
+                z=6.93+j*.076+.048*k
+                if len(avoid.query(Point(x,z),predicate="dwithin",distance=.12)):
                     continue
-                self.shrub(x,z,.073,.091)
-                self.circle(x,z,.027,.12,.137,"petal" if k%2 else "lavender",6)
+                size=self.rng.uniform(.033,.072)
+                if (k+j)%4==0:
+                    self.circle(x,z,.019,.047,.077,"petal" if k%2 else "lavender",7)
+                self.shrub(x,z,.067,size)
 
 
 def scale_oval(x,z,a,b):

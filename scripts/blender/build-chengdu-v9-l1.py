@@ -27,7 +27,7 @@ from shapely import STRtree, constrained_delaunay_triangles, orient_polygons, un
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.affinity import rotate, scale, translate
 
-OUT = ROOT/(args.output or ("outputs/chengdu-v9-detail" if args.detail else "outputs/chengdu-v9-l1"))
+OUT = ROOT/(args.output or ("outputs/chengdu-v9-detail-r2" if args.detail else "outputs/chengdu-v9-l1"))
 OUT.mkdir(parents=True, exist_ok=True)
 MANIFEST = json.loads((DATA/"manifest.json").read_bytes())
 UNIT = MANIFEST["meta"]["gameUnitsPerGroundMetre"]
@@ -441,10 +441,10 @@ def stadium():
                          "openAreaFraction":round(inner.area/g.area,3)}
 
 
-def pitched(g, top, courtyard):
+def pitched(g, top, courtyard, building_id=None):
     """Clip gables to each source polygon, align their ridges with the longer wall."""
     if args.detail:
-        return detail.courtyard(g,top,courtyard)
+        return detail.courtyard(g,top,courtyard,building_id)
     for piece in parts(g):
         rect = list(piece.minimum_rotated_rectangle.exterior.coords)
         p,q = max(zip(rect,rect[1:]), key=lambda edge:math.dist(*edge))
@@ -545,7 +545,7 @@ def city():
         if oldtown.covers(p) or park.covers(p):
             row = oldtown.covers(p)
             model.group = "08 | Kuan Zhai" if row else "09 | People's Park"
-            pitched(g,top,row)
+            pitched(g,top,row,b["id"])
             counts["kuanzhai" if row else "renmin-park"]+=1
             continue
         if not near.intersects(g):
@@ -594,7 +594,8 @@ def planting(roads):
             flat(g,.041,"pond")
             band(g,.09,.042,"pool")
     if args.detail:
-        detail.lake(avoid)
+        tea_walk=next(r for r in layer("roads") if r["id"]=="road-2779410900-0-139")
+        detail.lake(avoid,LineString(tea_walk["centerline"]),union_all([g for g in waters if g.intersects(park)]))
         avoid = STRtree(avoid.geometries.tolist()+detail.clearings)
     report["parkTreesEstimated"]=grove(park.buffer(-.26), .94, 1.15, avoid)
     model.group = "08 | Kuan Zhai"

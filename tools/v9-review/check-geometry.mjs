@@ -4,7 +4,8 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {MeshoptDecoder} from '../../apps/client/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js';
 
-const dir=resolve(import.meta.dirname,'../../outputs/chengdu-v9-detail/models');
+const dir=process.argv[2] ? resolve(process.argv[2], 'models') :
+  resolve(import.meta.dirname,'../../outputs/chengdu-v9-detail/models');
 const {chunks}=JSON.parse(readFileSync(resolve(dir,'manifest.json')));
 await MeshoptDecoder.ready;
 const results={};

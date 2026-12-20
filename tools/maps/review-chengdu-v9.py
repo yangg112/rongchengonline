@@ -1,15 +1,22 @@
 """Build review figures locally. Never write imagery to the game or repository."""
 from pathlib import Path
 import json
+from argparse import ArgumentParser
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"work/map-geometry"))
 from PIL import Image, ImageDraw, ImageFont
 
-DETAIL = "--detail" in sys.argv
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--detail", action="store_true")
+parser.add_argument("--local-tiff", action="store_true")
+parser.add_argument("--output", type=Path)
+parser.add_argument("--previous-detail", type=Path)
+args = parser.parse_args()
+DETAIL = args.detail
 BASE = ROOT/"outputs/chengdu-v9-l1"
-OUT = ROOT/"outputs/chengdu-v9-detail" if DETAIL else BASE
+OUT = args.output.resolve() if args.output else ROOT/"outputs/chengdu-v9-detail-r2" if DETAIL else BASE
 DATA = ROOT/"data/processed/chengdu-core-v9"
 manifest = json.loads((DATA/"manifest.json").read_bytes())
 report = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
@@ -155,12 +162,43 @@ def pairs():
     board.save(OUT/"v9-pairs.jpg",quality=94)
 
 
+def street_pairs(previous):
+    name="v9-street-corrections.jpg"
+    board=Image.new("RGB",(2256,1990),paper)
+    d=ImageDraw.Draw(board)
+    d.text((48,29),"成都核心区   /   街景细节纠错",font=font(47,True),fill=ink)
+    d.text((2208,46),"V9  /  第二轮",font=font(29,True),fill=muted,anchor="ra")
+    def pic(folder,file,x,y,w,h):
+        im=Image.open(folder/("l1-v9-"+file+".png")).convert("RGB")
+        im.thumbnail((w,h),Image.Resampling.LANCZOS)
+        board.paste(im,(x+(w-im.width)//2,y+(h-im.height)//2))
+    for idx,(file,label,note) in enumerate([
+        ("lane","宽窄巷子","沿原占地选择八段临街墙面，区分砖拱、木门楼、格窗和灰泥墙。"),
+        ("lakeside","人民公园","调整茶社三段檐口与桌椅比例，清出入口步行空间。"),
+    ]):
+        top=114+idx*648
+        d.line((48,top,2208,top),fill="#b5c1b8",width=2)
+        d.text((48,top+15),label,font=font(29,True),fill=ink)
+        d.text((48,top+60),"上一版   ·   固定机位",font=font(22),fill=muted)
+        d.text((1138,top+60),"第二轮   ·   同机位",font=font(22),fill=muted)
+        pic(previous,file,48,top+96,1070,486)
+        pic(OUT,file,1138,top+96,1070,486)
+        d.text((48,top+598),note,font=font(24),fill=muted)
+    for file,x,label in [("stone-gate",48,"砖券门与内退木门"),("tea-gate",1138,"茶社门楼与步行入口")]:
+        pic(OUT,file,x,1462,1070,440)
+        d.text((x,1914),label,font=font(25,True),fill=ink)
+    d.text((2208,1952),manifest["meta"]["attribution"],font=font(21),fill=muted,anchor="ra")
+    board.save(OUT/name,quality=94,subsampling=0)
+
+
 if __name__ == "__main__":
     heights()
     sheet()
     if DETAIL:
         pairs()
+    if args.previous_detail:
+        street_pairs(args.previous_detail)
     overlay("city-plan")
     overlay("orthographic")
-    if "--local-tiff" in sys.argv:
+    if args.local_tiff:
         overlay("orthographic",True)

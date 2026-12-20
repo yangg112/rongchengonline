@@ -116,8 +116,33 @@ for label, group, p in [("sports-centre","07",footprints["sports-center"]),
     edge = p.buffer(-.10).exterior
     count(label, (hit(group,*edge.interpolate(i/128, normalized=True).coords[0], .06) for i in range(128)))
 
+build = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
+street_checks = {}
+if "streetProbes" in build:
+    def nearest_hit(group, ray):
+        origin, end = [Vector((x,-z,y)) for x,z,y in ray]
+        direction = end-origin
+        distance = direction.length
+        hits = [tree.ray_cast(inv @ origin, inv.to_3x3() @ direction.normalized(), distance)[3]
+                for tree, inv in groups[group]]
+        return min((v for v in hits if v is not None),default=None)
+
+    ids = {row["id"] for row in build["streetFrontages"]}
+    types = {row["type"] for row in build["streetFrontages"]}
+    if len(ids)!=8 or len(types)!=4:
+        raise ValueError("Incomplete row of street frontages")
+    for row in build["streetProbes"]["doorDepths"]:
+        hit_at = nearest_hit("08",row["ray"])
+        if hit_at is None or abs(hit_at-(.096+row["depth"]-.003))>.006:
+            raise ValueError("Door recess is missing or obstructed: "+row["id"]+f" at {hit_at}")
+        street_checks[row["id"]] = round(hit_at-.096,5)
+    gates=build["streetProbes"]["gateClearance"]
+    if len(street_checks)!=4 or len(gates)!=6 or any(nearest_hit("09",probe) is not None for probe in gates):
+        raise ValueError("Missing recesses or obstructed tea gate")
+    street_checks["unobstructedGateRays"] = len(gates)
+
 # Verify that actual camera projection is north-up and coincides with the intended review frame.
-views = json.loads((OUT/"l1-v9-build-report.json").read_bytes())["views"]
+views = build["views"]
 errors = []
 for view in ("orthographic", "city-plan"):
     v = views[view]
@@ -134,6 +159,8 @@ result = {"rayHits":checks, "packedTextures":textures, "maxCameraRegistrationErr
           "blendSha256":hashlib.sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),
           "manifestSha256":hashlib.sha256((DATA/"manifest.json").read_bytes()).hexdigest(),
           "source":"v9 model consistency only; no independent survey or image accuracy inferred"}
+if street_checks:
+    result["streetDetails"] = street_checks
 result["pass"] = max(errors)<.1 and all(row["hits"]==row["samples"]>0 for row in checks.values())
 print(json.dumps(result,indent=2))
 (OUT/"orthographic-audit.json").write_text(json.dumps(result,indent=2), encoding="utf8")

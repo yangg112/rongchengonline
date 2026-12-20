@@ -32,7 +32,8 @@ orbit.maxPolarAngle = Math.PI*.47;
 orbit.minZoom = .045;
 orbit.maxZoom = 10;
 orbit.screenSpacePanning = false;
-const nearNames={'广场下沉区':'sunken','科技馆柱廊':'portico','体育中心外环':'rim','巷内':'lane','湖畔茶座':'lakeside'};
+const nearNames={'广场下沉区':'sunken','科技馆柱廊':'portico','体育中心外环':'rim',
+  '巷内':'lane','青砖拱门':'stone-gate','湖畔茶座':'lakeside','茶社门楼':'tea-gate'};
 let near={};
 const farSky=new T.Color(0xe8e6de);
 // A small, locally generated daylight environment for the glass and metals.
@@ -69,6 +70,8 @@ const data = async url => {
   return response.json();
 };
 const chunks = new Map();
+const measureDraws = new URLSearchParams(location.search).has('perf');
+let draws = 0;
 let frame = 0;
 function draw() {
   if (frame) return;
@@ -86,6 +89,12 @@ function draw() {
     sun.shadow.normalBias = Math.min(.32,span*.00032);
     renderer.render(scene,camera);
     canvas.dataset.drawCalls=String(renderer.info.render.calls);
+    if (measureDraws) {
+      // Headless rAF can outrun the display and GPU queue. Measure completed
+      // draws only in the diagnostic URL, with an explicit GPU synchronization.
+      renderer.getContext().finish();
+      canvas.dataset.drawCount=String(++draws);
+    }
   });
 }
 let current = '四区总览';
@@ -212,17 +221,21 @@ async function start(){
   new ResizeObserver(resize).observe(canvas.parentElement);
   canvas.addEventListener('webglcontextlost',()=>{output.hidden=false;output.textContent='正在恢复 WebGL…';});
   canvas.addEventListener('webglcontextrestored',()=>{output.hidden=true;draw();});
-  const {chunks:assets,nearViews}=await data('/models/manifest.json');
+  const {chunks:assets,nearViews,detailRevision}=await data('/models/manifest.json');
   if(nearViews){
     near=nearViews;
-    document.querySelector('small').textContent='蓉城 Online　V9 · 建筑细化';
+    document.querySelector('small').textContent=detailRevision===2 ? '蓉城 Online　V9 · 街景细化' : '蓉城 Online　V9 · 建筑细化';
     const pairs=document.createElement('a');
     pairs.href='/v9-pairs.jpg';
     pairs.target='_blank';
     pairs.textContent='同机位对比';
     document.querySelector('footer div').prepend(pairs);
+    if(detailRevision===2){
+      pairs.href='/v9-street-corrections.jpg';
+      pairs.textContent='街景前后对比';
+    }
   }
-  for(const name of [...Object.keys(views),...(nearViews?Object.keys(nearNames):[])]){
+  for(const name of [...Object.keys(views),...Object.keys(nearNames).filter(label=>near[nearNames[label]])]){
     const button=document.createElement('button');
     button.textContent=name;
     if(nearNames[name]) button.dataset.near=nearNames[name];
@@ -231,7 +244,7 @@ async function start(){
   }
   const fragment=location.hash.slice(1);
   const requested=Object.keys(nearNames).find(key=>nearNames[key]===fragment);
-  focus(nearViews && requested?requested:current);
+  focus(requested && near[nearNames[requested]]?requested:current);
   const textures=new Map();
   await Promise.all(Object.entries(assets).map(async ([name,expected])=>{
     const url='/models/'+name+'.glb';

@@ -60,7 +60,10 @@ report = {"chunks":files, "attribution":bpy.context.scene["attribution"],
           "purpose":"Local model inspection, Y up, all origins at Tianfu Square"}
 if detail:
     report["meshoptExpBits"]=meshopt.EXP_FILTER_BITS
-    views=json.loads((output/"l1-v9-build-report.json").read_bytes())["views"]
+    build=json.loads((output/"l1-v9-build-report.json").read_bytes())
+    views=build["views"]
+    if build.get("teaGate") and "stone-gate" in views:
+        report["detailRevision"]=2
     report["nearViews"]={name:v for name,v in views.items() if "lens" in v}
 (out/"manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
 print(report)
