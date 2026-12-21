@@ -104,7 +104,13 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   } : tianfuCamera;
   const groundHeight = playable?.navigation.groundHeight ?? (slice ? () => .061 : tianfuGroundHeight);
   const soloLayout = playable ? 'chengdu-v9' : slice ? 'chengdu-v8' : 'tianfu';
-  const renderer = new THREE.WebGLRenderer({ antialias: !playable });
+  // Smooth small silhouettes and distant road paint on desktops. Software
+  // WebGL and touch devices keep the single-sample fallback.
+  const canvas=document.createElement('canvas');
+  const context=playable && !mobile ? canvas.getContext('webgl2',{
+    antialias:true,alpha:true,failIfMajorPerformanceCaveat:true,
+  }) : null;
+  const renderer = new THREE.WebGLRenderer({ canvas, ...(context && {context}), antialias: !playable });
   const baseRatio = mobile ? 1 : clampRenderPixelRatio(window.devicePixelRatio);
   let renderRatio = baseRatio;
   let slowSamples = 0;
@@ -159,7 +165,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let pendingMount: { mounted: boolean; timeout: ReturnType<typeof setTimeout> } | undefined;
   let wardrobeOpen = false;
   const routing=playable?.routing();
-  const routeGuide=routing && createRouteGuidance(routing.request);
+  const routeGuide=routing && createRouteGuidance(routing.request,playable?.navigation.canTraverse);
   const phone = createCityPhone(container, {
     canOpen:()=>!wardrobeOpen,
     onToggle(open) {
@@ -321,7 +327,9 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
 
   function sendDelivery(command: DeliveryCommand): void {
     if (local) {
-      applyDeliveryUpdate(local.dispatch(command, phone.open));
+      const result=local.dispatch(command, phone.open);
+      if (!result.error && (command.action==='accept' || command.action==='pickup')) routeGuide?.select(undefined);
+      applyDeliveryUpdate(result);
       updateDeliveryHud();
       return;
     }
@@ -517,11 +525,13 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
     const guide=routeGuide?.update(player.position,target && {...target.point,name:target.name},nearby);
+    const turn=guide?.turn;
+    const turnHint=turn && turn.meters<=80 ? `${turn.meters} 米后${turn.direction}` : '';
     if (guide?.manual && !nearby && guide.goal) {
       const angle=guide.next ? getDeliveryNavigation(player.position,cameraForward,guide.next).angle : undefined;
       const detail=guide.status==='arrived' ? '已抵达'
         : guide.status==='unavailable' ? '暂无可通行路线' : guide.meters===undefined ? '正在规划' : `约 ${Math.ceil(guide.meters)} 米`;
-      hud.updateObjective(`${guide.goal.name} · ${detail}`,angle,deliveryNotice);
+      hud.updateObjective(`${guide.goal.name} · ${detail}`,angle,deliveryNotice || turnHint);
     } else if (target) {
       camera.getWorldDirection(cameraForward);
       cameraForward.y = 0;
@@ -534,7 +544,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
           ? `${playable && mobile ? '点交互' : '按 E'} ${target.action === 'pickup' ? '取餐' : '送达'} · ${target.name}`
           : `${target.name} · ${amount} 米${guide?.status==='unavailable'?'（直线）':''}`,
         nearby || guide?.status==='searching' ? undefined : navigation.angle,
-        deliveryNotice,
+        deliveryNotice || (nearby?'':turnHint),
       );
     } else {
       const order = deliveryProfile?.order;

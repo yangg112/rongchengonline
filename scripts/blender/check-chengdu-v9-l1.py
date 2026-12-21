@@ -129,6 +129,18 @@ if build.get("groundRevision")==1:
     count("surfaceMeshes",(bool(road_faces[key]) for key in ("primary","street","path","sidewalk","curb")))
     curbs=[v.co.z for obj in road_faces["curb"] for v in obj.data.vertices]
     count("roadFoundation", (min(curbs)<-.0119, max(curbs)>.03))
+    if build.get("markings"):
+        count("noFloatingPlazaStripes", (not hit("05",s*13.52,-11.43+j*.38,.05)
+                                          for s in (-1,1) for j in range(9)))
+        # Test the saved paint triangles against only the underlying asphalt.
+        # A sidewalk, a crossing overlay or a bridge cannot satisfy this ray.
+        asphalt=BVHTree.FromObject(road_faces["primary"][0],depsgraph)
+        down=Vector((0,0,-1))
+        def seated_mark(center):
+            point=asphalt.ray_cast(center+Vector((0,0,.005)),down,.01)[0]
+            return point is not None and .0001 < center.z-point.z < .0003
+        count("seatedPaint",(seated_mark(face.center) for obj in scene.objects if obj.type=="MESH"
+                             and obj.active_material.name=="roadpaint" for face in obj.data.polygons))
     def rooted(record):
         group,x,z,base,support,_=record
         origin=Vector((x,-z,base-.015))

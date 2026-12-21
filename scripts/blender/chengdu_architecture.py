@@ -55,7 +55,7 @@ PALETTE = {
     "reed":"a98b5d","plume":"d7c39d","cladding":"d3c5a8","frit":"495758",
     "weathered":"9a7253","truss":"e6d8ba",
     "darkwood":"352c23","wornstep":"bab2a2","stucco":"d0c7b4","laneglass":"46534d",
-    "bamboo":"b69860","wicker":"86714b","sidewalk":"cfc9ba","curb":"b0ab9e"
+    "bamboo":"b69860","wicker":"86714b","sidewalk":"cfc9ba","curb":"b0ab9e","roadpaint":"ece7d9"
 }
 
 
@@ -537,8 +537,8 @@ class Architecture:
             for i in range(13):
                 for offset in [11.55,13.35]:
                     self.tree(sign*offset,-5.35+i,self.rng.uniform(.88,1.34),.12)
-            for j in range(9):
-                self.block(13.52*sign,-11.43+j*.38,1.28,.16,.052,.057,"porcelain")
+            # Pedestrian crossings are part of the street mesh. Do not add
+            # separate elevated white slabs in the plaza landmark chunk.
             for j in range(7):
                 self.circle(sign*10.395,-5.6+j*1.84,.024,h,.8,"rail",10)
                 self.circle(sign*10.395,-5.6+j*1.84,.062,.79,.827,"cotton",12)

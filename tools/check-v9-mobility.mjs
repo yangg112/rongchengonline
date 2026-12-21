@@ -58,6 +58,10 @@ try {
   const actor=await page.evaluate(()=>window.playerAudits.find(a=>a.url.endsWith('/v9/courier.glb')));
   assert.ok(actor?.textureSlots===1 && actor.meshCount>=38,JSON.stringify(actor));
   assert.ok(Math.abs(actor.size[1]-1.4)<.015);
+  const scooter=await page.evaluate(()=>window.playerAudits.find(a=>a.url.endsWith('/v9/scooter.glb')));
+  assert.ok(scooter?.textureSlots===1 && scooter.meshCount===4,JSON.stringify(scooter));
+  assert.ok(Math.abs(scooter.size[1]-1)<.01 && Math.abs(scooter.size[2]-1.8)<.01);
+  report.scooter=scooter;
   await shot(page,'stairs-before-walk');
   await held(page,'w',low=>{
     const v=JSON.parse(document.querySelector('#app').dataset.runtime);
@@ -92,7 +96,7 @@ try {
   await page.keyboard.press('v');
   await page.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime).mounted);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(180);
+  await page.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime).presentation.seat>.999,null,{timeout});
   assert.equal((await state(page)).airborne,false);
   const seated=(await state(page)).presentation;
   await held(page,'d',previous=>{
@@ -100,10 +104,11 @@ try {
     return presentation.wheelSpin!==previous && Math.abs(presentation.lean)>.018;
   },seated.wheelSpin);
   const turning=(await state(page)).presentation;
+  assert.ok(turning.gripError!==null && turning.gripError<.007,JSON.stringify(turning));
   await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#app').dataset.runtime).presentation.lean)<.015,null,{timeout});
   await page.keyboard.press('v');
   report.jump={apex,takeoffs,blockedWhileMounted:true};
-  report.riding={wheelSpin:turning.wheelSpin,lean:turning.lean,settlesAfterStopping:true};
+  report.riding={wheelSpin:turning.wheelSpin,lean:turning.lean,gripError:turning.gripError,settlesAfterStopping:true};
   await page.close();
 
   const closet=await fixture(null,0,0);

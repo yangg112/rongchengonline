@@ -82,12 +82,39 @@ export function routeLength(points:readonly Point[]):number {
   return length;
 }
 
-export function followRoute(position:Point,points:readonly Point[],active=1) {
-  let next=Math.max(1,active);
-  while (next<points.length-1 && distance(position,points[next]!)<1.4) next++;
-  const a=points[next-1]!, b=points[next]!;
+function project(position:Point,a:Point,b:Point) {
   const x=b.x-a.x,z=b.z-a.z;
   const t=Math.min(1,Math.max(0,((position.x-a.x)*x+(position.z-a.z)*z)/(x*x+z*z || 1)));
-  const offRoute=distance(position,{x:a.x+x*t,z:a.z+z*t});
-  return {next,offRoute,remaining:distance(position,b)+routeLength(points.slice(next))};
+  const point={x:a.x+x*t,z:a.z+z*t};
+  return {t,point,gap:distance(position,point)};
+}
+
+export function followRoute(position:Point,points:readonly Point[],active=1,canTraverse?:Nav['canTraverse']) {
+  let next=Math.max(1,active);
+  let segment=project(position,points[next-1]!,points[next]!);
+  // Match adjacent segments only. At a hairpin a more distant leg of the
+  // same route can be close in plan but separated by a wall.
+  while (next<points.length-1) {
+    const corner=points[next]!, end=points[next+1]!;
+    const ahead=project(position,corner,end);
+    const passed=ahead.t>0 && ahead.gap<1.4 && ahead.gap<segment.gap;
+    if ((!passed && distance(position,corner)>=1.4) || (canTraverse && !canTraverse(position,end))) break;
+    segment=ahead;
+    next++;
+  }
+  const remaining=distance(position,points[next]!)+routeLength(points.slice(next));
+  return {next,offRoute:segment.gap,remaining,projection:segment.point};
+}
+
+export function nextTurn(points:readonly Point[]) {
+  let meters=0;
+  for (let i=1;i<points.length-1;i++) {
+    const a=points[i-1]!, b=points[i]!, c=points[i+1]!;
+    const dx=b.x-a.x, dz=b.z-a.z, ex=c.x-b.x, ez=c.z-b.z;
+    meters+=distance(a,b);
+    const angle=Math.atan2(dx*ez-dz*ex,dx*ex+dz*ez);
+    if (Math.abs(angle)<Math.PI/7) continue;
+    const direction=Math.abs(angle)>Math.PI*.8?'掉头':angle>0?'右转':'左转';
+    return {meters:Math.ceil(meters),direction};
+  }
 }

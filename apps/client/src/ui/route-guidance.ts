@@ -1,5 +1,5 @@
 import type { CityMovementInput as Point } from '@rongcheng/shared';
-import { followRoute } from '../simulation/v9-route.js';
+import { followRoute, nextTurn } from '../simulation/v9-route.ts';
 
 export type Place = Point & { name:string };
 export type RouteView = {
@@ -9,14 +9,16 @@ export type RouteView = {
   points: readonly Point[];
   next?:Point;
   meters?:number;
+  turn?:ReturnType<typeof nextTurn>;
 };
 type Plan = (a:Point,b:Point,cb:(points:Point[]|undefined)=>void)=>void;
 const idle:RouteView={manual:false,status:'idle',points:[]};
 
-export function createRouteGuidance(plan:Plan) {
+export function createRouteGuidance(plan:Plan,canTraverse?:(a:Point,b:Point)=>boolean) {
   let manual:Place|undefined, view=idle, key='', revision=0;
   let next=1, lastAttempt=-Infinity;
   let attemptedAt:Point|undefined;
+  let path:Point[]=[], lastPosition:Point|undefined, drift=0;
   return {
     select(place:Place|undefined) { manual=place; },
     update(position:Point, delivery:Place|undefined, nearDelivery:boolean, now=performance.now()):RouteView {
@@ -32,12 +34,18 @@ export function createRouteGuidance(plan:Plan) {
         if (view.status!=='arrived') { revision++;view={goal,manual:Boolean(manual),status:'arrived',points:[],meters:0}; }
         return view;
       }
-      if (view.status==='arrived') {view={...view,status:'searching'}; lastAttempt=-Infinity;}
-      let drift=Infinity;
+      if (view.status==='arrived') {
+        view={goal,manual:Boolean(manual),status:'searching',points:[]};
+        lastAttempt=-Infinity;
+        attemptedAt=undefined;
+      }
       if (view.status==='ready') {
-        const result=followRoute(position,view.points,next);
+        if (lastPosition?.x===position.x && lastPosition.z===position.z && (drift<=4 || now-lastAttempt<=1000)) return view;
+        const result=followRoute(position,path,next,canTraverse);
         next=result.next; drift=result.offRoute;
-        view={...view,meters:result.remaining,next:view.points[next]!};
+        lastPosition={x:position.x,z:position.z};
+        const points=[result.projection,...path.slice(next)];
+        view={...view,meters:result.remaining,next:path[next]!,points,turn:nextTurn(points)};
       }
       const useDirect = view.status==='unavailable' && !manual;
       if (useDirect) view={...view,meters:straight,next:goal};
@@ -51,6 +59,8 @@ export function createRouteGuidance(plan:Plan) {
         plan(lastStart,goal,points=>{
           if (request!==revision) return;
           next=1;
+          path=points ?? [];
+          lastPosition=undefined;
           view=points && points.length>=2 ? {goal,manual:Boolean(manual),status:'ready',points,next:points[1]!} :
             {goal,manual:Boolean(manual),status:'unavailable',points:[]};
         });

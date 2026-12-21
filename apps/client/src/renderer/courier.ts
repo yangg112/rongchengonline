@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { defaultOutfit, type Outfit, type Slot, slots, wardrobe } from '../simulation/outfit.js';
+import { defaultOutfit, type Outfit, type Slot, slots, wardrobe } from '../simulation/outfit.ts';
 import type { Locomotion } from '../simulation/v9-locomotion.js';
 
 export function dressCourier(rider:THREE.Object3D, outfit:Outfit) {
@@ -23,7 +23,33 @@ export function walkFoot(cycle:number,stride:number) {
     y:Math.sin(Math.PI*swing)**2*.115*stride };
 }
 
-export function createCourier(rider:THREE.Group) {
+// Solve the two bone lengths in chest space. The grip anchors are on the
+// rotating handlebar, and the glove centre is relative to the elbow joint.
+const palm=new THREE.Vector3(0,-.182,.02);
+function armSolver(arm:THREE.Object3D,elbow:THREE.Object3D,grip:THREE.Object3D) {
+  const a=elbow.position.length(), b=palm.length();
+  const upper=elbow.position.clone().normalize(), lower=palm.clone().normalize();
+  const axis=new THREE.Vector3(), bend=new THREE.Vector3(), reach=new THREE.Vector3();
+  const shoulder=new THREE.Quaternion(), forearm=new THREE.Quaternion();
+  return (blend:number)=>{
+    grip.getWorldPosition(reach);
+    arm.parent!.worldToLocal(reach).sub(arm.position);
+    const d=THREE.MathUtils.clamp(reach.length(),Math.abs(a-b)+.00001,a+b-.00001);
+    const along=(a*a-b*b+d*d)/(2*d);
+    axis.copy(reach).normalize();
+    bend.set(Math.sign(arm.position.x)*.42,-1,0);
+    bend.addScaledVector(axis,-axis.dot(bend)).normalize()
+      .multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along);
+    reach.sub(bend).normalize();
+    shoulder.setFromUnitVectors(upper,bend.normalize());
+    forearm.copy(shoulder).invert();
+    forearm.setFromUnitVectors(lower,reach.applyQuaternion(forearm));
+    arm.quaternion.slerp(shoulder,blend);
+    elbow.quaternion.slerp(forearm,blend);
+  };
+}
+
+export function createCourier(rider:THREE.Group, scooter:THREE.Group) {
   const joint=(name:string)=>{
     const part=rider.getObjectByName(name);
     if (!part) throw new Error('骑手缺少关节 '+name);
@@ -43,16 +69,35 @@ export function createCourier(rider:THREE.Group) {
     }
   }
   const chest=joint('chest'), head=joint('head');
-  const limbs=['left','right'].map(side=>({
-    arm:joint(side+'Arm'), elbow:joint(side+'Elbow'), hip:joint(side+'Leg'),
-    knee:joint(side+'Knee'), ankle:joint(side+'Ankle'),
-  }));
+  const limbs=['left','right'].map(side=>{
+    const arm=joint(side+'Arm'), elbow=joint(side+'Elbow');
+    const grip=scooter.getObjectByName(side+'Grip');
+    if (!grip) throw Error('电摩缺少握把 '+side);
+    return {arm,elbow,hip:joint(side+'Leg'),knee:joint(side+'Knee'),ankle:joint(side+'Ankle'),
+      grip,solve:armSolver(arm,elbow,grip)};
+  });
   dressCourier(rider,defaultOutfit);
   const fittingModel = rider.clone(true);
+  const cheeks=joint('cheeks') as THREE.Mesh;
+  const openUV=cheeks.geometry.getAttribute('uv');
+  let eyesClosed=false;
+  // Both expressions share the existing atlas. Keep the fitting copy smiling
+  // even when the in-world courier blinks during a wardrobe change.
+  cheeks.geometry=cheeks.geometry.clone();
+  const liveUV=cheeks.geometry.getAttribute('uv');
+  const contactPoint=new THREE.Vector3(),handle=new THREE.Vector3();
   let stride=0, phase=0, time=0, seat=0, jump=0, settle=0;
   let worn={...defaultOutfit};
   return {
     fittingModel,
+    gripError() {
+      let error=0;
+      for (const {elbow,grip} of limbs) {
+        elbow.localToWorld(contactPoint.copy(palm));
+        error=Math.max(error,contactPoint.distanceTo(grip.getWorldPosition(handle)));
+      }
+      return error;
+    },
     get outfit() { return worn; },
     wear(outfit:Outfit) { worn={...outfit}; dressCourier(rider,worn); },
     pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion,ridingLean=0) {
@@ -65,13 +110,22 @@ export function createCourier(rider:THREE.Group) {
       jump=damp(jump,air?1:0,20,dt);
       settle=damp(settle,landing,18,dt);
       time+=dt;
-      phase=(phase+dt*(.92+2.17*stride)*stride)%1;
+      const blink=time%4.7;
+      const closed=(blink>2.55 && blink<2.68) || (blink>4.48 && blink<4.59);
+      if (eyesClosed!==closed) {
+        eyesClosed=closed;
+        const offset=closed ? .75 : 0;
+        for (let i=0;i<liveUV.count;i++) liveUV.setXY(i,openUV.getX(i)+offset,openUV.getY(i)+offset);
+        liveUV.needsUpdate=true;
+      }
+      phase=(phase+dt*(.92+2.40*stride)*stride)%1;
       const strideWave=Math.sin(phase*tau)*stride;
       const bodyDrop=.094*stride+.047*settle;
       const bob=.007*(1-Math.cos(phase*tau*2))*stride;
-      chest.rotation.set(.092*stride+.30*seat+.18*settle+.085*jump,
+      rider.position.set(0,.134*seat,-.158*seat);
+      chest.rotation.set(.092*stride+.22*seat+.18*settle+.085*jump,
         -.105*strideWave,Math.sin(time*1.9)*.018*(1-stride)-.031*strideWave);
-      chest.position.set(0,.545-bodyDrop+bob+.004*Math.sin(time*3.15)*(1-stride),.09*seat);
+      chest.position.set(0,.545-bodyDrop+bob+.004*Math.sin(time*3.15)*(1-stride),.036*seat);
       head.rotation.set(-.83*chest.rotation.x+.023*Math.sin(time*2.4),.07*strideWave,
         .036*Math.sin(time*1.52)*(1-stride)+.035*strideWave-.31*ridingLean);
       for (const [i,side] of limbs.entries()) {
@@ -85,16 +139,16 @@ export function createCourier(rider:THREE.Group) {
         const extension=Math.min(Math.hypot(y,z),upper+lower-.00015);
         const kneeWalk=Math.acos(THREE.MathUtils.clamp((extension**2-upper**2-lower**2)/(2*upper*lower),-1,1));
         const hipWalk=-Math.atan2(z,y)-Math.atan2(lower*Math.sin(kneeWalk),upper+lower*Math.cos(kneeWalk));
-        const knee=kneeWalk*(1-seat)*(1-jump)+1.62*seat+(.97-.19*sign)*jump;
-        const hip=hipWalk*(1-seat)*(1-jump)-1.43*seat-(.73-.29*sign)*jump;
-        side.hip.rotation.set(hip,0,sign*(.025+.13*seat+.08*jump));
+        const knee=kneeWalk*(1-seat)*(1-jump)+1.215*seat+(.97-.19*sign)*jump;
+        const hip=hipWalk*(1-seat)*(1-jump)-1.215*seat-(.73-.29*sign)*jump;
+        side.hip.rotation.set(hip,0,sign*(.025*(1-seat)+.08*jump));
         side.knee.rotation.x=knee;
-        side.ankle.rotation.x=-(hip+knee)+.24*jump+.14*seat;
-        side.arm.rotation.set(.41*forward+.11*stride-1.27*seat+(.10+.37*sign)*jump,
+        side.ankle.rotation.x=-(hip+knee)+.24*jump;
+        side.arm.rotation.set(.41*forward+.11*stride+(.10+.37*sign)*jump,
           0,sign*(.055+.10*seat+.21*jump+.10*stride));
-        side.elbow.rotation.x=-.10-.38*stride-.55*seat-.57*jump;
+        side.elbow.rotation.set(-.10-.38*stride-.57*jump,0,0);
+        if (seat>.001) side.solve(seat);
       }
-      rider.position.set(0,.103*seat,-.125*seat);
       return seat;
     },
   };
@@ -132,6 +186,10 @@ export function createFittingView(model:THREE.Group, canvas:HTMLCanvasElement) {
     turn(delta:number) { yaw+=delta; draw(); },
     face(back:boolean) { yaw=(back?Math.PI:0)-.23; draw(); },
     wear(outfit:Outfit) { dressCourier(model,outfit); draw(); },
-    dispose() { stage.remove(model); renderer.dispose(); },
+    dispose() {
+      (model.getObjectByName('cheeks') as THREE.Mesh).geometry.dispose();
+      stage.remove(model);
+      renderer.dispose();
+    },
   };
 }

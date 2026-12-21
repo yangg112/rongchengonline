@@ -225,15 +225,55 @@
 .phone-route-overlay polyline { fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke; }
 .phone-route-overlay .route-casing { stroke:white;stroke-width:7px; }
 .phone-route-overlay .route-stroke { stroke:#176dce;stroke-width:3.4px; }
-.phone-nav-summary { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 11px; background:#eaf1ed; border:1px solid #d8e6df; border-radius:11px; }
+/* v9 navigation. Keep the map, guidance and five shortcuts together. */
+.street-page .phone-page-heading { margin-bottom: 6px; }
+.street-toolbar { display:flex; align-items:center; justify-content:space-between; gap:4px; margin-bottom:8px; }
+.street-toolbar .phone-map-location { margin:0; font-size:12px; color:#355c57; }
+.street-modes { display:flex; gap:1px; flex-shrink:0; padding:3px; border-radius:10px; background:#e8ede7; }
+.street-modes button {
+  background:none; border:none; font-size:12px; color:#3f5b57; padding:6px 9px;
+  border-radius:8px; line-height:16px; min-height:29px;
+}
+.street-modes button[aria-pressed="true"] { background:#fffef9; color:#164641; font-weight:750; box-shadow:0 1px 4px #18342e1c; }
+.rphone-streets .phone-map { isolation:isolate; background:#f0efe6; }
+.rphone-streets .phone-pin.you { width:23px; height:23px; background:#1769ca; box-shadow:0 0 0 5px #1769ca2b,0 2px 5px #11294755; }
+.street-leaders,.street-labels { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.street-leaders line { stroke:#607873; stroke-width:1px; }
+.street-leaders circle { fill:#20524c; stroke:white; stroke-width:1.6px; }
+.street-leaders .destination { fill:#1769ca; }
+.street-leaders .pickup { fill:#d98c2c; }
+.street-leaders .delivery { fill:#148365; }
+.street-label {
+  display:flex; align-items:center; gap:4px; position:absolute; transform:translate(-50%,-50%);
+  background:#fffefaed; box-shadow:0 1px 4px #29443826; border:1px solid #bacbc3;
+  color:#1b4540; border-radius:8px; padding:5px 7px; font-weight:650; line-height:14px;
+  font-size:11px; white-space:nowrap;
+}
+.street-label[hidden] { display:none; }
+button.street-label { pointer-events:auto; }
+button.street-label:hover,.phone-place:hover { border-color:#548c84; background:#e6f4eb; }
+.street-label b { display:grid; place-items:center; width:17px; height:17px; border-radius:5px; color:white; background:#177a66; }
+.street-label.pickup b { background:#f3b056; color:#4c3216; }
+.street-label.destination,.street-label.destination b { background:#2065b8; color:white; border-color:white; }
+.street-label:not(button) { padding:4px 7px 4px 4px; }
+.phone-nav-summary { display:flex; align-items:center; gap:9px; padding:10px; background:#eaf1ed; border:1px solid #d8e6df; border-radius:12px; }
 .phone-nav-summary[data-status="ready"] { background:#e8f2fa; border-color:#d7e8f7; }
-.phone-nav-text { display:grid; gap:4px; min-width:0; }
+.street-symbol { flex-shrink:0; display:grid; place-items:center; background:#235d52; width:34px; height:34px; border-radius:11px; color:white; font:700 22px/1 'Segoe UI Symbol',sans-serif; }
+.phone-nav-summary[data-status="ready"] .street-symbol { background:#1769ca; }
+.phone-nav-text { flex:1; display:grid; gap:4px; min-width:0; }
 .phone-nav-text strong { font-size:13px; }
-.phone-nav-text span { font-size:11px; line-height:1.35; color:#455d62; }
-.phone-nav-action { flex-shrink:0; margin:0!important; }
+.phone-nav-text span { font-size:11px; line-height:1.35; color:#405b61; }
+.phone-nav-summary .phone-nav-action { flex-shrink:0; margin:0; padding:8px; border-radius:8px; background:#ffffffb5; border-color:#c7d9da; font-size:12px; }
 .phone-nav-action[hidden] { display:none; }
-.phone-places { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0 6px; }
-.phone-place { color:#234b46; background:#f3f6ef; justify-content:center; border:1px solid #d8e5da; border-radius:22px; font-size:11px; padding:6px 10px; min-height:30px; }
+.phone-places { display:flex; gap:5px; flex-wrap:wrap; margin:9px 0 6px; }
+.phone-place { color:#234b46; background:#f3f6ef; border:1px solid #d8e5da; border-radius:22px; font-size:11px; padding:6px 8px; min-height:30px; }
+.phone-place[aria-pressed="true"] { color:#fff; background:#1e534d; border-color:#1e534d; }
+@media(max-width:370px) {
+  .street-toolbar .phone-map-location { font-size:11px; }
+  .street-modes button { padding:5px 6px; }
+  .street-label { font-size:10px; padding:4px; }
+  .street-symbol { display:none; }
+}
 .phone-map-location {
   margin: 0 0 8px;
   color: #164f94;
@@ -345,7 +385,6 @@
 .phone-pin.delivery { background: #a3deb6; }
 .phone-pin.wayfinding { width: 18px; height: 18px; border-radius: 4px; background: #405552; color: white; }
 .phone-pin.active { box-shadow:0 0 0 3px #fffbefd9; z-index:1; }
-.phone-pin.manual-goal { background:#275fba;color:white; }
 .phone-pin.you { z-index: 2; width: 20px; height: 20px; background: #1858af; border: 2px solid white; box-shadow:0 1px 5px #11294760; pointer-events:none; }
 .phone-pin.you svg { width:13px;height:13px;fill:white;transform:rotate(var(--marker-angle,0deg)); }
 .phone-pin[hidden] { display: none; }

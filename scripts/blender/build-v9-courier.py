@@ -1,6 +1,6 @@
 """Original articulated courier and interchangeable clothing. Blender Z up, face -Y."""
 from pathlib import Path
-import importlib.util
+import runpy
 import json, sys, math
 from math import sin, cos, pi, tau
 import bpy
@@ -169,9 +169,14 @@ finish(13)
 tile(14,"#27353b")
 band(140,48,"#f5dfb5")
 finish(14)
-tile(15,"#3d2c2b")
-band(285,226,"#ffbe91")
-finish(15)
+# Tile 15 is the blink frame. The hair and ears sample constant patches
+# shared by both frames so the entire face can switch in one UV update.
+im=atlas.crop((0,0,N,N))
+d=ImageDraw.Draw(im)
+for x in (219,293):
+    d.rectangle((x-16,252,x+16,334),fill="#ffcea5")
+    d.arc((x-14,284,x+14,312),10,170,fill="#492e2b",width=6)
+atlas.paste(im,(3*N,3*N))
 atlas.save(OUT/"courier.png",optimize=True)
 
 material=bpy.data.materials.new("RongchengCourier")
@@ -248,9 +253,9 @@ face.section(0,[(.889,.061,.074,.034,0,.997),(.915,.138,.139,.041,0,.89),
                 (1.152,.212,.206,.013,0,.414),(1.244,.18,.181,.007,0,.17),
                 (1.29,.099,.091,0,0,.02)],20,.95)
 for s in (-1,1):
-    face.section(15,[(.985,.018,.02,.011,s*.20),(1.033,.038,.033,.011,s*.20),
-                     (1.083,.017,.02,.011,s*.20)],6,uv=(.2,.82))
-    face.section(15,[(.943,.016,.05,-.02,s*.174),(1.05,.034,.075,-.023,s*.174),
+    face.section(0,[(.985,.018,.02,.011,s*.20),(1.033,.038,.033,.011,s*.20),
+                     (1.083,.017,.02,.011,s*.20)],6,uv=(.42,.78))
+    face.section(0,[(.943,.016,.05,-.02,s*.174),(1.05,.034,.075,-.023,s*.174),
                      (1.185,.026,.118,-.018,s*.166)],6,uv=(.5,.15))
 face.emit()
 for key,mat in [("jade",1),("maple",2),("panda",3)]:
@@ -356,19 +361,5 @@ bpy.ops.export_scene.gltf(filepath=str(MODEL),export_format="GLB",export_yup=Tru
                           export_meshopt_compression_enable=True,export_meshopt_extension="EXT_meshopt_compression",
                           export_copyright="RongchengOnline original courier and outfit atlas")
 
-# Retain the existing scooter silhouette. Export each wheel around its axle
-# for animation, on the v9 path only.
-spec=importlib.util.spec_from_file_location("chengdu_scooter",Path(__file__).with_name("build-chengdu-slice.py"))
-source=importlib.util.module_from_spec(spec)
-spec.loader.exec_module(source)
-from shapely import constrained_delaunay_triangles
-from shapely.geometry import box
-from shapely.geometry.polygon import orient
-source.box,source.orient,source.triangulate=box,orient,constrained_delaunay_triangles
-bpy.ops.wm.read_factory_settings(use_empty=True)
-from io_scene_gltf2.io.exp import meshopt
-meshopt.EXP_FILTER_BITS=24
-tris=source.scooter(source.materials(),MODEL.parent,OUT,articulated=True)
-assert tris<=3000
-report["scooterTriangles"]=tris
+report.update(runpy.run_path(str(Path(__file__).with_name("build-v9-scooter.py")))["audit"])
 (OUT/"audit.json").write_text(json.dumps(report,indent=2),encoding="utf8")

@@ -35,6 +35,17 @@ async function shot(page,name) {
   const buffer=await page.screenshot({path:`${out}/${name}.png`});
   assert(buffer.byteLength>40000,`${name} has no rendered scene`);
 }
+async function checkLabels(page,minimum) {
+  const labels=await page.locator('.rphone-streets .phone-map').evaluate(map=>{
+    const parent=map.getBoundingClientRect();
+    const boxes=[...map.querySelectorAll('.street-label:not([hidden]), .phone-pin.you')].map(node=>node.getBoundingClientRect());
+    const inside=boxes.every(r=>r.left>=parent.left && r.right<=parent.right && r.top>=parent.top && r.bottom<=parent.bottom);
+    const overlap=boxes.some((a,i)=>boxes.slice(i+1).some(b=>
+      a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top));
+    return {inside,overlap,count:boxes.length};
+  });
+  assert.ok(labels.inside && !labels.overlap && labels.count>=minimum,JSON.stringify(labels));
+}
 async function waitForPosition(page,from,distance,axis,direction) {
   await page.waitForFunction(({from,distance,axis,direction})=>{
     const state=JSON.parse(document.querySelector('#app').dataset.runtime);
@@ -122,10 +133,15 @@ try {
   await page.locator('img.phone-v9-map').evaluate(image=>image.decode());
   await page.locator('.phone-nav-summary[data-status="ready"]').waitFor();
   assert.match(await page.locator('.route-stroke').getAttribute('points'),/ /);
+  await checkLabels(page,3);
   await page.getByRole('button',{name:'查看城西总览'}).click();
   assert.equal(await page.locator('img.phone-v9-map').getAttribute('style'),null);
+  await checkLabels(page,7);
+  await shot(page,'phone-overview');
   await page.getByRole('button',{name:'四川科技馆',exact:true}).click();
   await page.locator('.phone-nav-summary[data-status="ready"]').getByText('导航至 · 四川科技馆').waitFor();
+  await checkLabels(page,2);
+  assert.equal(await page.locator('.street-label.pickup').count(),0);
   assert.match(await page.locator('.route-stroke').getAttribute('points'),/ /);
   await shot(page,'phone-navigation');
   await page.getByRole('button',{name:'结束导航'}).click();
@@ -211,7 +227,16 @@ try {
   await touch.locator('img.phone-v9-map').evaluate(image=>image.decode());
   const phoneBox=await touch.getByRole('dialog',{name:'RPhone'}).boundingBox();
   assert(phoneBox.x>=0 && phoneBox.x+phoneBox.width<=390 && phoneBox.y>=0 && phoneBox.y+phoneBox.height<=844);
+  await checkLabels(touch,6);
   await shot(touch,'phone-touch');
+  await touch.getByRole('button',{name:'查看我的附近'}).tap();
+  assert.match(await touch.locator('img.phone-v9-map').getAttribute('style'),/width:/);
+  await checkLabels(touch,2);
+  await touch.getByRole('button',{name:'查看城西总览'}).tap();
+  await touch.getByRole('button',{name:'导航至四川科技馆',exact:true}).tap();
+  await touch.locator('.phone-nav-summary[data-status="ready"]').waitFor();
+  await checkLabels(touch,2);
+  await shot(touch,'phone-route-touch');
   await touch.close();
 
   const stream=await browser.newPage({viewport:{width:390,height:844}});

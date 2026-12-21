@@ -21,7 +21,7 @@
         "scripts/blender/build-v9-courier.py",
         "apps/client/public/assets/models/v9/courier.glb"
       ],
-      "sha256": "e3930420e2adee8fd1d5b86eac972eec737dffb0d5f051351bd90f1e4bdfb05f",
+      "sha256": "f14ffd56292ac1652e47646499a60451bc3cac82402053ca69d5007e7706020e",
       "status": "generated-and-used",
       "access": "Generated locally with Blender; no third-party imagery or mesh used."
     },
@@ -29,15 +29,15 @@
       "id": "rongcheng-v9-scooter",
       "category": "original-asset",
       "name": "Original v9 articulated electric scooter",
-      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-courier.py",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-scooter.py",
       "author": "RongchengOnline project",
       "license": "Original project asset. No separate third-party license or redistribution grant.",
-      "intendedUse": "Single-player scooter with independent wheels and steering.",
+      "intendedUse": "Metric scooter with circular wheels, rotating handlebars, grip targets and a shared paint atlas.",
       "downloadPath": [
-        "scripts/blender/build-chengdu-slice.py",
+        "scripts/blender/build-v9-scooter.py",
         "apps/client/public/assets/models/v9/scooter.glb"
       ],
-      "sha256": "a43d832c4cb5f8dd2309b87ddd6aeae7540c04907454e1e1fe69b1a1c72e0817",
+      "sha256": "0c8f92e5c32384c5f6a5bf619fc3e4c7892b7829df15da58d82e1a7cc9f62112",
       "status": "generated-and-used",
       "access": "Generated locally from original project geometry."
     },

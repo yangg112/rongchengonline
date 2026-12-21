@@ -25,7 +25,7 @@ parser.add_argument("--entry-review", action="store_true", help="Keep all audit 
 parser.add_argument("--views", nargs="+")
 args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
 sys.path.insert(0, str(ROOT/args.deps))
-from shapely import STRtree, constrained_delaunay_triangles, orient_polygons, union_all
+from shapely import STRtree, constrained_delaunay_triangles, orient_polygons, prepare, union_all
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.affinity import rotate, scale, translate
 
@@ -191,6 +191,67 @@ report = {"source": MANIFEST["meta"]["attribution"], "localOrigin": "tianfu",
 BASE = .067
 
 
+def paint_crossings(main, feeders, paths, region):
+    """Estimated markings on existing at-grade corridors, in local plan units."""
+    # The v9 primary corridor is ~15.6 m wide. Use only unambiguous road
+    # segments. Exclude shared junctions, overlapping carriageways and bridges.
+    road_index = STRtree([g for g,_ in main]+feeders)
+    walk_index = STRtree(paths)
+    stripes, dashes, crossings = [], [], []
+    prepare(region)
+    def tangent(line,p):
+        t=line.project(p)
+        a=line.interpolate(max(0,t-.16))
+        b=line.interpolate(t+.16)
+        length=max(a.distance(b),1e-6)
+        return (b.x-a.x)/length,(b.y-a.y)/length
+    for index,(road,width) in enumerate(main):
+        junctions, avoid = [], []
+        for i in road_index.query(road,predicate="dwithin",distance=width):
+            if i==index: continue
+            other=road_index.geometries[i]
+            avoid.append(other.buffer(.83,quad_segs=3))
+            shared=road.intersection(other)
+            for p in getattr(shared,"geoms",[shared]):
+                if p.geom_type!="Point" or p.is_empty: continue
+                ax,az=tangent(road,p)
+                bx,bz=tangent(other,p)
+                if abs(ax*bz-az*bx)>.48: junctions.append(p)
+        for i in walk_index.query(road,predicate="intersects"):
+            walk=walk_index.geometries[i]
+            hits=road.intersection(walk)
+            for p in getattr(hits,"geoms",[hits]):
+                if p.geom_type!="Point" or p.is_empty: continue
+                if not any(.89<j.distance(p)<2.5 for j in junctions): continue
+                if any(p.distance(q)<.62 for q in crossings): continue
+                dx,dz=tangent(road,p)
+                ax,az=tangent(walk,p)
+                if abs(dx*az-dz*ax)<.89: continue
+                bars=[]
+                for k in range(-6,7):
+                    x,z=p.x-k*.115*dz,p.y+k*.115*dx
+                    bars.append(LineString([(x-.18*dx,z-.18*dz),(x+.18*dx,z+.18*dz)])
+                                .buffer(.024,cap_style="flat"))
+                strip=union_all(bars)
+                if not region.covers(strip) or not road.buffer(width/2).covers(strip): continue
+                stripes.append(strip)
+                crossings.append(p)
+                avoid.append(p.buffer(1.02))
+        clear=road.buffer(width/2-.08,cap_style="flat").difference(union_all(avoid))
+        prepare(clear)
+        for offset in (-.34,0,.34):
+            line=road.offset_curve(offset)
+            for k in range(int(line.length/.65)):
+                a,b=line.interpolate(k*.65+.14),line.interpolate(k*.65+.44)
+                if a.distance(b)>.303: continue
+                mark=LineString([a,b]).buffer(.007,cap_style="flat")
+                if clear.covers(mark) and region.covers(mark): dashes.append(mark)
+    paint=union_all(stripes+dashes)
+    flat(paint,.0202,"roadpaint")
+    report["markings"]={"crossings":len(crossings),"dashes":len(dashes),
+                        "estimated":True,"atGradeOnly":True}
+
+
 def landscape():
     model.group = "01 | Terrain"
     b = MANIFEST["bounds"]
@@ -215,6 +276,7 @@ def landscape():
     masks = []
     ground_sections = defaultdict(list)
     sidewalk_candidates=[]
+    main,feeders,paths,bridges=[],[],[],[]
     widths = {"minor": .80, "service": .53, "path": .27, "primary": 1.52,
               "trunk": 1.55, "motorway": 1.6, "tertiary": 1.02, "secondary": 1.25}
     for b in layer("roads"):
@@ -224,6 +286,13 @@ def landscape():
         if kind == "path":
             key = "path"
         surface = line.buffer(widths[kind]/2, quad_segs=3, join_style="round")
+        if args.detail and line.intersects(near):
+            if b["grade"]=="bridge":
+                bridges.append(surface)
+            elif b["grade"]=="surface":
+                if key=="primary": main.append((line,widths[kind]))
+                elif key=="path": paths.append(line)
+                else: feeders.append(line)
         if args.detail and surface.intersects(detail.pit):
             # The east well intersects the end of a mapped pedestrian path.
             flat(surface.difference(detail.pit),.043,key)
@@ -244,11 +313,13 @@ def landscape():
         counts["bridges"] += int(b["grade"] == "bridge")
     if args.detail:
         deck = Polygon()
-        for key,height in (("path",.024),("primary",.020),("street",.019)):
+        for key,height in (("primary",.020),("street",.019),("path",.024)):
             footprint=union_all(ground_sections[key])
             solid(footprint.difference(deck),-.012,height,"curb",key)
             deck=deck.union(footprint)
         frontage=union_all([g for b,g in buildings if g.intersects(near)])
+        paint_crossings(main,feeders,paths,near.difference(union_all([*bridges,water,frontage,plaza,park,
+                                                                     oldtown,districts["science-forecourt"]])))
         walks=union_all(sidewalk_candidates).intersection(near).difference(union_all([deck,water,frontage,detail.pit]))
         solid(walks,-.012,.034,"curb","sidewalk")
         report["groundRevision"]=1

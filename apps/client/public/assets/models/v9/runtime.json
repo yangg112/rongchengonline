@@ -265,19 +265,19 @@
         508.0,
         434.0
       ],
-      "bytes": 787164,
-      "meshes": 14,
-      "triangles": 22735
+      "bytes": 771528,
+      "meshes": 15,
+      "triangles": 24246
     },
     "tianfu": {
-      "bytes": 1896680,
-      "meshes": 28,
-      "triangles": 71103,
+      "bytes": 1892504,
+      "meshes": 27,
+      "triangles": 70923,
       "normalMappedMaterials": 7,
       "textureMaps": 22,
       "bounds": [
         -15.0,
-        -11.510000228881836,
+        -7.949999809265137,
         14.699999809265137,
         10.199999809265137
       ]

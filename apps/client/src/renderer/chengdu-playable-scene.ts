@@ -135,9 +135,12 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   const frontWheel=scooter.getObjectByName('frontWheel');
   const steering=scooter.getObjectByName('steering');
   if(!rearWheel || !frontWheel || !steering) throw Error('电摩缺少可动画的车轮或方向把');
+  const radius=frontWheel.position.y, wheelbase=frontWheel.position.z-rearWheel.position.z;
+  if (Math.abs(radius-.235)>.001 || Math.abs(rearWheel.position.y-radius)>.001 || Math.abs(wheelbase-1.33)>.001)
+    throw Error('电摩轮轴尺寸不匹配，请刷新模型资源');
   frontWheel.rotation.order='YXZ';
   scooter.visible=false;
-  const courier=createCourier(rider);
+  const courier=createCourier(rider,scooter);
   let motion:Locomotion|undefined;
   const falloff=document.createElement('canvas');
   falloff.width=falloff.height=96;
@@ -151,7 +154,12 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(falloff),opacity:.6,transparent:true,
       depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   contact.rotation.x=-Math.PI/2;
-  scene.add(contact);
+  const tireContacts=[contact.clone(),contact.clone()];
+  for (const shadow of tireContacts) {
+    shadow.scale.set(.38,.72,1);
+    shadow.visible=false;
+  }
+  scene.add(contact,...tireContacts);
 
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const chunks=new Map<string,THREE.Group>();
@@ -205,6 +213,11 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           const materials=Array.isArray(object.material)?object.material:[object.material];
           object.castShadow=!mobile && (landmark.has(id) || materials.some(material=>material.name==='bark' || material.name==='spray'));
           for (const mat of materials) {
+            if (mat.name==='roadpaint') {
+              mat.polygonOffset=true;
+              mat.polygonOffsetFactor=-1;
+              mat.polygonOffsetUnits=-1;
+            }
             for (const texture of Object.values(mat)) if (texture instanceof THREE.Texture) texture.anisotropy=4;
             // Keep the alpha cutout on vegetation. Skip double-sided shadow
             // passes on planar tiles, which otherwise amplify thin edges.
@@ -232,7 +245,14 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   function select(x:number,z:number) {
     const sorted=nearest(x,z);
     const choose=(models:typeof sorted,max:number,range:number)=>models.filter(v=>v.distance<range).slice(0,max);
-    const close=choose(sorted.filter(v=>landmark.has(v.id)),mobile?1:2,mobile?17:24);
+    const landmarks=sorted.filter(v=>landmark.has(v.id));
+    const close=choose(landmarks,mobile?1:2,mobile?17:24);
+    // The plaza bounds exclude the old elevated crosswalks. Bridge the
+    // narrow gap at the park handover without loading two mobile landmarks.
+    if (mobile && !close.length) {
+      const nearest=landmarks.sort((a,b)=>a.distance-b.distance)[0];
+      if (nearest && nearest.distance<18.5) close.push(nearest);
+    }
     const context=choose(sorted.filter(v=>!landmark.has(v.id)),mobile?2:4,mobile?13:22);
     wanted=new Set(['ground',...close.map(v=>v.id),...context.map(v=>v.id)]);
     for (const [id,model] of chunks) {
@@ -282,12 +302,33 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       player.position.y=renderY;
       const targetLean=mounted && distance>.0001 ? THREE.MathUtils.clamp(-deltaYaw/Math.max(delta,.001)*.033,-.19,.19) : 0;
       lean+=(targetLean-lean)*-Math.expm1(-delta*9);
-      seat=courier.pose(delta,distance,mounted,motion,lean);
       vehicleRig.rotation.z=lean;
       steering.rotation.y=frontWheel.rotation.y=-lean*1.65;
+      seat=courier.pose(delta,distance,mounted,motion,lean);
       scooter.visible=mounted || seat>.15;
+      for (const shadow of tireContacts) shadow.visible=scooter.visible;
+      // Sample each wheel separately at curbs and stair treads. Missing or
+      // discontinuous ground beside a pit must not pitch the rig over a wall.
+      if (scooter.visible) {
+        const dx=Math.sin(player.rotation.y)*wheelbase/2, dz=Math.cos(player.rotation.y)*wheelbase/2;
+        const axleFloor=(x:number,z:number)=>{
+          const h=navigation.groundHeight(x,z);
+          return Math.abs(h-ground)<.55 && navigation.canStand(x,z) ? h : ground;
+        };
+        const front=axleFloor(px+dx,pz+dz), rear=axleFloor(px-dx,pz-dz);
+        tireContacts[0]!.position.set(px+dx,front+.009,pz+dz);
+        tireContacts[1]!.position.set(px-dx,rear+.009,pz-dz);
+        tireContacts[0]!.rotation.z=player.rotation.y+steering.rotation.y;
+        tireContacts[1]!.rotation.z=player.rotation.y;
+        const pitch=THREE.MathUtils.clamp(Math.atan2(rear-front,wheelbase),-.32,.32);
+        const response=-Math.expm1(-delta*39);
+        vehicleRig.rotation.x+=(pitch-vehicleRig.rotation.x)*response;
+        vehicleRig.position.y+=((front+rear)/2-renderY-vehicleRig.position.y)*response;
+      } else {
+        vehicleRig.rotation.x=vehicleRig.position.y=0;
+      }
       if (mounted) {
-        wheelSpin=(wheelSpin+distance/.172)%(Math.PI*2);
+        wheelSpin=(wheelSpin+distance/radius)%(Math.PI*2);
         rearWheel.rotation.x=frontWheel.rotation.x=wheelSpin;
       }
       timer-=delta;
@@ -305,7 +346,8 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     syncRemotePlayers() {},
     updateRemotePlayers() {},
     withVehicleWarmup(draw) { draw(); },
-    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],presentation:{height:renderY,seat,lean,wheelSpin} }; },
+    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],
+      presentation:{height:renderY,seat,lean,wheelSpin,pitch:vehicleRig.rotation.x,gripError:seat>.99?courier.gripError():null} }; },
     dispose() { disposed=true; release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
   };
 }

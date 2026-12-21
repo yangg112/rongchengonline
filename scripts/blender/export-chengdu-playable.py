@@ -74,7 +74,7 @@ def save_crop(obj, polygons, tag):
     bpy.context.scene.collection.objects.link(patch)
     tiles[tag].append(patch)
 
-skip = {"spray", "foliage", "cedar", "celadon", "fern", "gold", "cotton", "sand"}
+skip = {"spray", "foliage", "cedar", "celadon", "fern", "gold", "cotton", "sand", "roadpaint"}
 for obj in list(bpy.context.scene.objects):
     if obj.type != "MESH":
         continue
@@ -231,6 +231,23 @@ for size,kind,color in [(.21,"lane","#fdfcf5"),(.49,"secondary","#fffaf1"),(.84,
     if kind!="lane":
         map_parts.append(f'<path d="{d}" fill="none" stroke="#a4aba0" stroke-width="{size+.16:.2f}" stroke-linejoin="round"/>')
     map_parts.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{size}" stroke-linejoin="round"/>')
+# Keep the RPhone close view aligned with Architecture.plaza, including the
+# three unwalkable centres and four planted corners. No image underlay.
+map_parts.append('''<g id="plaza">
+<path d="M-9.65 -6.24H9.65V6.24H-9.65Z" fill="#b8d3b0"/>
+<path d="M-10 0H10" stroke="#f4eddc" stroke-width="2"/>
+<circle cy=".18" r="7.32" fill="#f4eddc"/>
+<g fill="#ebe3d1" stroke="#d1c6af" stroke-width=".055">
+<circle cy=".18" r="7.1"/><circle cx="-4.42" cy=".18" r="3.18"/>
+<circle cx="4.42" cy="-.18" r="3.18"/></g>
+<g fill="none" stroke="#fffaf0" stroke-width=".105">
+<circle cy=".18" r="6.8"/><path d="M0 -7V7 M-7 0H7"/></g>
+<circle cx="-4.42" cy=".18" r="2.52" fill="#95cbd1" stroke="#6cabad" stroke-width=".09"/>
+<circle cx="4.42" cy="-.18" r="2.69" fill="#bac9ca" stroke="#978f80" stroke-width=".12"/>
+<circle cx="4.42" cy="-.18" r="2.15" fill="none" stroke="#eef3ef" stroke-width=".36"/>
+<circle r=".89" fill="#88bdc8" stroke="#588e9b" stroke-width=".07"/>
+<circle r=".62" fill="#d9b36f"/>
+</g>''')
 map_parts.append("</svg>")
 (out/"map.svg").write_text("".join(map_parts),encoding="utf8")
 
