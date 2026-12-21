@@ -17,7 +17,10 @@ const saveKey='rongcheng.solo.v1';
 // while limiting its pixels and allowing more wall time for real key travel.
 const softwareCI=process.env.CI==='true';
 const viewport=softwareCI?{width:960,height:720}:{width:1440,height:960};
-const driveTimeout=softwareCI?70_000:22_000;
+// SwiftShader can spend most of a frame decoding a newly entered chunk. Keep
+// the player behavior unchanged, but give a mounted regression drive enough
+// wall time to cross the compressed v9 route on hosted runners.
+const driveTimeout=softwareCI?140_000:22_000;
 function monitor(page) {
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{if (message.type()==='error') errors.push(message.text());});
@@ -60,6 +63,10 @@ async function waitForPosition(page,from,distance,axis,direction) {
   },{from,distance,axis,direction},{timeout:15_000});
 }
 async function driveToTarget(page,hint) {
+  // The check starts mounted for both delivery legs. Use the highest bicycle
+  // gear so the browser test measures the route and interaction, rather than
+  // timing out while crawling at the default cruise limit on SwiftShader.
+  await page.keyboard.press('3');
   await page.keyboard.down('w');
   try {
     await page.locator('.objective-destination').getByText(hint,{exact:false}).waitFor({timeout:driveTimeout});
