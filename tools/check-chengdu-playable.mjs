@@ -17,9 +17,7 @@ const saveKey='rongcheng.solo.v1';
 // while limiting its pixels and allowing more wall time for real key travel.
 const softwareCI=process.env.CI==='true';
 const viewport=softwareCI?{width:960,height:720}:{width:1440,height:960};
-// SwiftShader can spend most of a frame decoding a newly entered chunk. Keep
-// the player behavior unchanged, but give a mounted regression drive enough
-// wall time to cross the compressed v9 route on hosted runners.
+// Hosted SwiftShader drives advance fewer simulation steps per wall second.
 const driveTimeout=softwareCI?140_000:22_000;
 function monitor(page) {
   page.on('pageerror',error=>errors.push(error.message));
@@ -98,6 +96,10 @@ async function profile(page) {
 try {
   const page=await browser.newPage({viewport});
   monitor(page);
+  // The order lifecycle uses Date.now. Hold that clock across reloads on the
+  // software runner while leaving frame timing, input and Playwright timeouts
+  // real. Order expiry and its one-time penalty are covered by the unit suite.
+  if (softwareCI) await page.addInitScript(epoch=>{ Date.now=()=>epoch; },Date.now());
   await page.goto(url);
   await ready(page);
   const manifest=await (await page.request.get(new URL('assets/models/v9/runtime.json',base).href)).json();

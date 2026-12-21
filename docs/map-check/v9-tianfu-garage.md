@@ -30,6 +30,8 @@ Blender 5.2.2 保存后复开检查通过，涵盖四区铺装高度、立面几
 
 首帧为本地预览采样，当前按已解除的文件大小限制如实记录传输量。手机真机、弱网及长时间运行仍待验证。GitHub Actions 将固定机位、配送、移动和车库分步执行，便于分别定位失败步骤。
 
+[旧版远端日志](https://github.com/yangg112/rongchengonline/actions/runs/50746037229)记录了配送失败时的「订单已超时」提示。当时自行车按键有效，角色最终骑到取餐点附近，订单已无法取餐。配送回归现在只在 CI 浏览器测试页固定 `Date.now()`，保持真实帧时钟、按键和碰撞。本机用 SwiftShader 和 `CI=true` 复测通过，刷新续单后仍结算一次。正式五分钟订单时限和过期扣罚测试保留。
+
 ## 文件与复查
 
 - 建模与导出见 `scripts/blender/chengdu_architecture.py`、`build-chengdu-v9-l1.py`、`check-chengdu-v9-l1.py`、`export-chengdu-playable.py` 和 `tools/maps/prepare-v9-surfaces.py`。新车辆见 `scripts/blender/build-v9-bicycle.py` 与 `vehicle_mesh.py`。
