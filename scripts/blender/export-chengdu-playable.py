@@ -93,7 +93,7 @@ for obj in list(bpy.context.scene.objects):
             tx = math.floor((sum(xs)/len(xs)-clip[0])/55)
             tz = math.floor((sum(zs)/len(zs)-clip[1])/51)
             crop[f"block-{tx}-{tz}"].append(p.index)
-        if material not in skip and overlaps(xs,zs,bounds):
+        if material not in skip and obj["layer"]!="04 | Tianfu facade" and overlaps(xs,zs,bounds):
             start=len(nav_verts)
             nav_verts.extend(points)
             nav_faces.append(tuple(range(start,len(nav_verts))))
@@ -142,7 +142,8 @@ gate_x,gate_z=(gate_a[0]+gate_b[0])*.5,(gate_a[1]+gate_b[1])*.5
 gate_len=math.hypot(gate_b[0]-gate_a[0],gate_b[1]-gate_a[1])
 gate_dx,gate_dz=(gate_b[0]-gate_a[0])/gate_len,(gate_b[1]-gate_a[1])/gate_len
 floor_names = {"board","lawn","paving","inlay","stone","path","street","primary","bridge","limestone",
-               "porcelain","wornstep","dust","floor","gravel","sill","seam","basalt","warm","slate","sidewalk"}
+               "porcelain","wornstep","dust","floor","gravel","sill","seam","basalt","warm","slate","sidewalk",
+               "plaza-inlay","plaza-border"}
 void=-32768
 def sample_grid(x0,z0,spacing,cols,rows):
     result=array("h")
@@ -305,7 +306,7 @@ for name,chunk in expected.items():
 (out/"runtime.json").write_text(json.dumps({
     "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,"entry":entry,
     "start":start,"stops":stops,"chunks":expected,"attribution":model_info["meta"]["attribution"],
-    "modelEvidence":"v9 detail with rooted trees, road foundations and revised museum stairs",
+    "modelEvidence":"v9 rooted streets, museum stairs, flush Tianfu plaza and estimated street elevations",
     "textureBytes":sum((surfaces/f).stat().st_size for f in used_images)
 },ensure_ascii=False,indent=2),encoding="utf8")
 print("Runtime asset bytes:",sum(m["bytes"] for m in expected.values()),"nav bytes:",(out/"navigation.bin").stat().st_size)

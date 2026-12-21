@@ -8,6 +8,7 @@ import { decodeV9Navigation, districtForV9, type V9Stage } from '../simulation/v
 import type { Locomotion } from '../simulation/v9-locomotion.js';
 import { createCourier } from './courier.js';
 import type { CityMovementInput } from '@rongcheng/shared';
+import type { VehicleId } from '../simulation/garage.js';
 
 const root = import.meta.env.BASE_URL + 'assets/models/v9/';
 type Point = { x: number; z: number; name: string };
@@ -101,7 +102,7 @@ export const playableCamera = { ...chengduCamera, distance:9.6,height:4.0,lookHe
 
 export async function createPlayableScene(stage: LoadedStage, mobile: boolean, onAssetError: (error:unknown)=>void):
   Promise<SliceScene & { diagnostics(): { chunks:string[]; pending:string[] };
-    bindMotion(value:Locomotion):void; courier: ReturnType<typeof createCourier> }> {
+    bindMotion(value:Locomotion):void; selectRide(value:VehicleId):void; courier: ReturnType<typeof createCourier> }> {
   const { meta, navigation }=stage;
   const scene=new THREE.Scene();
   const sky=skyTexture();
@@ -124,23 +125,31 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   const player=new THREE.Group();
   scene.add(player);
   const loadPlayer=createAssetLoader(root);
-  const [rider,scooter]=await Promise.all([
+  const [rider,scooter,bicycle]=await Promise.all([
     loadPlayer('courier.glb',[0,0,0],riderDimensions).then(v=>v.scene),
     loadPlayer('scooter.glb',[0,0,0],scooterDimensions).then(v=>v.scene),
+    loadPlayer('bicycle.glb',[0,0,0],[.49,.91,1.752]).then(v=>v.scene),
   ]);
   const vehicleRig=new THREE.Group();
-  vehicleRig.add(rider,scooter);
+  vehicleRig.add(rider,scooter,bicycle);
   player.add(vehicleRig);
-  const rearWheel=scooter.getObjectByName('rearWheel');
-  const frontWheel=scooter.getObjectByName('frontWheel');
-  const steering=scooter.getObjectByName('steering');
-  if(!rearWheel || !frontWheel || !steering) throw Error('电摩缺少可动画的车轮或方向把');
-  const radius=frontWheel.position.y, wheelbase=frontWheel.position.z-rearWheel.position.z;
-  if (Math.abs(radius-.235)>.001 || Math.abs(rearWheel.position.y-radius)>.001 || Math.abs(wheelbase-1.33)>.001)
-    throw Error('电摩轮轴尺寸不匹配，请刷新模型资源');
-  frontWheel.rotation.order='YXZ';
-  scooter.visible=false;
-  const courier=createCourier(rider,scooter);
+  function rig(model:THREE.Group, expectedRadius:number, expectedWheelbase:number) {
+    const rearWheel=model.getObjectByName('rearWheel');
+    const frontWheel=model.getObjectByName('frontWheel');
+    const steering=model.getObjectByName('steering');
+    if(!rearWheel || !frontWheel || !steering) throw Error('载具缺少可动画的车轮或方向把');
+    const radius=frontWheel.position.y, wheelbase=frontWheel.position.z-rearWheel.position.z;
+    if (Math.abs(radius-expectedRadius)>.001 || Math.abs(rearWheel.position.y-radius)>.001
+      || Math.abs(wheelbase-expectedWheelbase)>.001) throw Error('载具轮轴尺寸不匹配');
+    frontWheel.rotation.order='YXZ';
+    model.visible=false;
+    return {model,rearWheel,frontWheel,steering,radius,wheelbase};
+  }
+  const rides={scooter:rig(scooter,.235,1.33),bicycle:rig(bicycle,.326,1.1)};
+  const crank=bicycle.getObjectByName('crank')!;
+  const pedals=['leftPedal','rightPedal'].map(name=>bicycle.getObjectByName(name)!);
+  let selectedRide:VehicleId='bicycle', crankAngle=0;
+  const courier=createCourier(rider,scooter,bicycle);
   let motion:Locomotion|undefined;
   const falloff=document.createElement('canvas');
   falloff.width=falloff.height=96;
@@ -268,6 +277,12 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   return {
     scene, player, courier,
     bindMotion(value) { motion=value; },
+    selectRide(value) {
+      if (value===selectedRide) return;
+      rides[selectedRide].model.visible=false;
+      selectedRide=value;
+      wheelSpin=crankAngle=0;
+    },
     async prepareAt(x,z) {
       const {close,context}=select(x,z);
       await Promise.all(['ground',...close.slice(0,1).map(v=>v.id),...context.slice(0,1).map(v=>v.id)].map(read));
@@ -303,13 +318,23 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       const targetLean=mounted && distance>.0001 ? THREE.MathUtils.clamp(-deltaYaw/Math.max(delta,.001)*.033,-.19,.19) : 0;
       lean+=(targetLean-lean)*-Math.expm1(-delta*9);
       vehicleRig.rotation.z=lean;
+      const {model,rearWheel,frontWheel,steering,radius,wheelbase}=rides[selectedRide];
       steering.rotation.y=frontWheel.rotation.y=-lean*1.65;
-      seat=courier.pose(delta,distance,mounted,motion,lean);
-      scooter.visible=mounted || seat>.15;
-      for (const shadow of tireContacts) shadow.visible=scooter.visible;
+      if (mounted) {
+        wheelSpin=(wheelSpin+distance/radius)%(Math.PI*2);
+        rearWheel.rotation.x=frontWheel.rotation.x=wheelSpin;
+        if (selectedRide==='bicycle') {
+          crankAngle=(crankAngle+distance*1.37)%(Math.PI*2);
+          crank.rotation.x=crankAngle;
+          for (const pedal of pedals) pedal.rotation.x=-crankAngle;
+        }
+      }
+      seat=courier.pose(delta,distance,mounted,motion,lean,selectedRide==='bicycle');
+      model.visible=mounted || seat>.15;
+      for (const shadow of tireContacts) shadow.visible=model.visible;
       // Sample each wheel separately at curbs and stair treads. Missing or
       // discontinuous ground beside a pit must not pitch the rig over a wall.
-      if (scooter.visible) {
+      if (model.visible) {
         const dx=Math.sin(player.rotation.y)*wheelbase/2, dz=Math.cos(player.rotation.y)*wheelbase/2;
         const axleFloor=(x:number,z:number)=>{
           const h=navigation.groundHeight(x,z);
@@ -327,10 +352,6 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       } else {
         vehicleRig.rotation.x=vehicleRig.position.y=0;
       }
-      if (mounted) {
-        wheelSpin=(wheelSpin+distance/radius)%(Math.PI*2);
-        rearWheel.rotation.x=frontWheel.rotation.x=wheelSpin;
-      }
       timer-=delta;
       if (timer<=0) {
         timer=.34;
@@ -347,7 +368,8 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     updateRemotePlayers() {},
     withVehicleWarmup(draw) { draw(); },
     diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],
-      presentation:{height:renderY,seat,lean,wheelSpin,pitch:vehicleRig.rotation.x,gripError:seat>.99?courier.gripError():null} }; },
+      presentation:{height:renderY,seat,lean,wheelSpin,ride:selectedRide,crankAngle,
+        pitch:vehicleRig.rotation.x,gripError:seat>.99?courier.gripError():null} }; },
     dispose() { disposed=true; release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
   };
 }

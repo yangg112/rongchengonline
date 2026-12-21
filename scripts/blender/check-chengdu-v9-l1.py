@@ -22,12 +22,15 @@ scene = bpy.context.scene
 depsgraph = bpy.context.evaluated_depsgraph_get()
 groups = defaultdict(list)
 detail = Path(bpy.data.filepath).name == "chengdu-v9-detail.blend"
+build = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
 textures = {}
 if detail:
     surface_dir = ROOT/"outputs/chengdu-v9-detail/surfaces"
     roof_dir = ROOT/"assets-kit/materials/polyhaven/grey_roof_01"
-    allowed = [surface_dir/(key+"-"+role+".jpg") for role in ("base","rough","normal")
-               for key in ("ashlar","flag","brick","ceramic","pale","apron","wood","water","asphalt","foliage","zinc","lawn")]
+    surfaces=["ashlar","flag","brick","ceramic","pale","apron","wood","water","asphalt","foliage","zinc","lawn"]
+    if "plazaDeck" in build:
+        surfaces.extend(("ashlar-inlay","ashlar-border"))
+    allowed = [surface_dir/(key+"-"+role+".jpg") for role in ("base","rough","normal") for key in surfaces]
     allowed += [surface_dir/"spray.png"] + [roof_dir/("grey_roof_01_"+role+"_1k.jpg") for role in ("diff","nor_gl","rough")]
     for image in bpy.data.images:
         if image.source != "FILE" or not image.filepath:
@@ -116,7 +119,21 @@ for label, group, p in [("sports-centre","07",footprints["sports-center"]),
     edge = p.buffer(-.10).exterior
     count(label, (hit(group,*edge.interpolate(i/128, normalized=True).coords[0], .06) for i in range(128)))
 
-build = json.loads((OUT/"l1-v9-build-report.json").read_bytes())
+if deck:=build.get("plazaDeck"):
+    def faces(layer):
+        return [(obj,face) for obj in scene.objects if obj.type=="MESH" and obj["layer"]==layer
+                for face in obj.data.polygons]
+    horizontal=defaultdict(float)
+    y=deck["height"]
+    for obj,face in faces("05 | Tianfu Square"):
+        if face.normal.z>.99 and all(abs(obj.data.vertices[i].co.z-y)<1e-6 for i in face.vertices):
+            horizontal[obj.active_material.name]+=face.area
+    count("flushPlazaDeck",(all(horizontal[name]>.05 for name in deck["surfaces"]),
+                          abs(sum(horizontal[name] for name in deck["surfaces"])-deck["area"])<.001,
+                          not any(o.active_material.name=="seam" for o,_ in faces("05 | Tianfu Square"))))
+    frontage=faces("04 | Tianfu facade")
+    count("tianfuFrontages",(len(build["tianfuFrontages"]["buildings"])>0,len(frontage)>0,
+                            all(abs(f.normal.z)<.0001 and f.area>0 for _,f in frontage)))
 if build.get("groundRevision")==1:
     road_faces=defaultdict(list)
     bark_faces=defaultdict(list)

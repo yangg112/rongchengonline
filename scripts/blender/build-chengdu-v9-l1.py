@@ -657,6 +657,11 @@ def city():
     counts = Counter()
     evidence = Counter()
     report.update(courtyards=0,ridges=0)
+    facade_area=box(-27,-62,29,17)
+    facade_group=[(b["id"],g) for b,g in buildings if g.intersects(facade_area)
+                  and "representedByParts" not in b]
+    facade_index=STRtree([g for _,g in facade_group])
+    facades=[]
     for b, g in buildings:
         h = b["height"]
         top = h["renderHeightM"]*UNIT+.052
@@ -704,10 +709,24 @@ def city():
             solid(g,-.006 if args.detail else .02,top,h["tier"],"porcelain")
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
+        if args.detail and facade_area.covers(p) and top>=.84 and g.area>=.55:
+            def exposed(x,z):
+                sample=Point(x,z)
+                return not any(facade_group[i][0]!=b["id"]
+                               for i in facade_index.query(sample,predicate="within"))
+            if terrace is not None and terrace.area>g.area*.42:
+                bays=(detail.tianfu_frontage(g,-.006,top*.25,exposed) or 0)
+                bays+=detail.tianfu_frontage(terrace,top*.25,top,exposed) or 0
+            else:
+                bays=detail.tianfu_frontage(g,-.006,top,exposed) or 0
+            if bays:
+                facades.append({"id":b["id"],"heightEvidence":h["evidence"],"bays":bays})
     report["assignedFootprints"]=dict(counts)
     report["neighbourhoodEvidence"]=dict(evidence)
     assert sum(counts.values()) == len(buildings)
     if args.detail:
+        report["tianfuFrontages"]={"bounds":facade_area.bounds,"buildings":facades,
+                                   "facadeEvidence":"estimated, traced footprints and existing v9 height classes"}
         detail.plaza()
         detail.museum()
         detail.stadium()

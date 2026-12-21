@@ -14,14 +14,16 @@ import { SLICE_BOUNDS, SLICE_ROUTES, type SliceData } from '../simulation/chengd
 import type { PlayableMap } from '../renderer/chengdu-playable-scene.js';
 import { createStreetMap } from './rphone-map.js';
 import type { Place, RouteView } from './route-guidance.js';
+import { gears, vehicles, type GarageState, type RideGear, type VehicleId } from '../simulation/garage.js';
 
-type Page = 'orders' | 'map' | 'wallet' | 'inbox';
+type Page = 'orders' | 'map' | 'wallet' | 'inbox' | 'garage';
 type JobRoute = { pickup: CityMovementInput & { name: string }; delivery: CityMovementInput & { name: string }; reward: number };
 const apps: { id: Page; icon: string; title: string }[] = [
   { id: 'orders', icon: 'M5 8h14l1 12H4L5 8Zm4 2V7a3 3 0 0 1 6 0v3', title: '订单' },
   { id: 'map', icon: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15', title: '地图' },
   { id: 'wallet', icon: 'M3 7a2 2 0 0 1 2-2h12v4m1 10H5a2 2 0 0 1-2-2V7m0 2h16a2 2 0 0 1 2 2v1m0 0h-5a2 2 0 1 0 0 4h5v-4Zm0 4v1a2 2 0 0 1-2 2h-1', title: '钱包' },
   { id: 'inbox', icon: 'M4 4h16v13H9l-5 4V4Zm4 5h8m-8 4h5', title: '消息' },
+  { id: 'garage', icon: 'M2 10 12 4l10 6v10H2V10Zm5 10v-8h10v8m-10-4h10', title: '车库' },
 ];
 
 const number = new Intl.NumberFormat('zh-CN');
@@ -72,6 +74,8 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   onToggle(open: boolean): void;
   onCommand(command: DeliveryCommand): void;
   onNavigate?(goal:Place|undefined):void;
+  onSelectVehicle?(id:VehicleId,buy:boolean):void;
+  onSelectGear?(gear:RideGear):void;
 }, layout?: 'tianfu', slice?: SliceData, playable?: PlayableMap) {
   const isTianfu = layout === 'tianfu';
   const districtName = playable ? '天府广场 · 城西' : slice ? '天府广场 · 春熙路' : isTianfu ? TIANFU_NAME : '春熙路';
@@ -117,6 +121,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   const inboxBadge = element('span', 'phone-badge');
   inboxBadge.hidden = true;
   for (const app of apps) {
+    if (app.id==='garage' && !playable) continue;
     const item = button('phone-app', '', () => { page = app.id; render(); });
     const symbol=element('span','phone-app-icon');symbol.append(glyph(app.icon));
     item.append(symbol, element('span', '', app.title));
@@ -124,6 +129,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
     appButtons.set(app.id, item);
     tabs.append(item);
   }
+  if (playable) tabs.classList.add('has-garage');
 
   const content = element('section', 'phone-content');
   const feedback = element('p', 'phone-feedback');
@@ -136,6 +142,9 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   let profile: DeliveryUpdate['profile'];
   let nextRoute: JobRoute = defaultRoute;
   let vehicle: VehicleState | undefined;
+  let garage: GarageState | undefined;
+  let category: '全部' | '自行车' | '电摩' = '全部';
+  let highFirst = false;
   let online = false;
   let pending = false;
   let nearby = false;
@@ -192,7 +201,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   }
 
   function updateFeedback() {
-    const label = (page === 'wallet' ? vehicleNotice : notice)
+    const label = (page === 'garage' || page === 'wallet' && !playable ? vehicleNotice : notice)
       || (online && !profile ? '正在同步游客资料' : !online ? '联机恢复后可继续操作' : '');
     if (feedback.textContent !== label) feedback.textContent = label;
   }
@@ -213,7 +222,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
 
     content.classList.toggle('street-page',Boolean(playable && page==='map'));
     content.scrollTop=0;
-    const subordinate={orders:'本地配送',map:playable?'城西街区　↑ 北':'北向地图',wallet:'街区账户',inbox:'服务通知'};
+    const subordinate={orders:'本地配送',map:playable?'城西街区　↑ 北':'北向地图',wallet:'街区账户',inbox:'服务通知',garage:'本地车辆'};
     const appHeading=element('div','phone-page-heading');
     appHeading.append(element('h2','',apps.find((app) => app.id === page)!.title),element('span','',subordinate[page]));
     content.replaceChildren(appHeading);
@@ -468,6 +477,12 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         element('strong', '', profile ? number.format(BigInt(profile.balance)) : '—'),
         element('span', '', '蓉币'),
       );
+      content.append(wallet, element('p', 'phone-note', '订单结算和扣罚记录可在消息中查看。'));
+      if (playable) {
+        content.append(button('phone-read','前往车库',()=>{ page='garage';render(); }));
+        updateFeedback();
+        return;
+      }
       const scooter = element('article', 'phone-card');
       const speed = vehicle?.upgraded ? CITY_VEHICLE_UPGRADED_SPEED : CITY_VEHICLE_SPEED;
       scooter.append(
@@ -481,7 +496,46 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         : `提速升级 · ${CITY_VEHICLE_UPGRADE_COST} 蓉币`, () => callbacks.onCommand({ action: 'upgrade_vehicle' }));
       upgrade.disabled = !online || !profile || !vehicle || pending || vehicle.upgraded;
       scooter.append(upgrade);
-      content.append(wallet, scooter, element('p', 'phone-note', '订单结算和扣罚记录可在消息中查看。'));
+      content.append(scooter);
+    } else if (page === 'garage' && garage) {
+      const balance=profile ? Number(profile.balance) : 0;
+      const current=vehicles[garage.selected];
+      const active=element('article','phone-card garage-current');
+      active.append(element('p','phone-eyebrow','当前车辆 · '+current.kind),element('strong','',current.name),
+        element('p','phone-note',vehicle?.mounted?'已上车 · 下车后可换车':'收起后按 V 上车，按 1 / 2 / 3 调速'));
+      const speeds=element('div','garage-filters');
+      speeds.setAttribute('aria-label','骑行速度档位');
+      gears.forEach((label,i)=>{
+        const item=button('phone-read',label,()=>callbacks.onSelectGear?.(i as RideGear));
+        item.setAttribute('aria-pressed',String(i===garage!.gear));
+        speeds.append(item);
+      });
+      active.append(speeds);
+      const filters=element('div','garage-filters');
+      filters.setAttribute('aria-label','载具分类');
+      for (const kind of ['全部','自行车','电摩'] as const) {
+        const item=button('phone-read',kind,()=>{category=kind;render();content.querySelector<HTMLElement>('.garage-filters[aria-label="载具分类"] [aria-pressed="true"]')?.focus();});
+        item.setAttribute('aria-pressed',String(kind===category));
+        filters.append(item);
+      }
+      filters.append(button('phone-read garage-sort',highFirst?'价格 ↓':'价格 ↑',()=>{
+        highFirst=!highFirst;render();content.querySelector<HTMLElement>('.garage-sort')?.focus();
+      }));
+      content.append(active,element('p','phone-eyebrow garage-balance','车辆目录 · 余额 '+number.format(balance)+' 蓉币'),filters);
+      for (const [id,model] of (Object.entries(vehicles) as [VehicleId,(typeof vehicles)[VehicleId]][])
+        .sort((a,b)=>(a[1].price-b[1].price)*(highFirst?-1:1))) {
+        if (category!=='全部' && category!==model.kind) continue;
+        const owned=garage.owned.includes(id), selected=garage.selected===id;
+        const card=element('article','phone-card garage-vehicle');
+        const action=button('phone-action',selected?'已选用':owned?'选用':balance<model.price?'蓉币不足':'购买并选用',
+          ()=>callbacks.onSelectVehicle?.(id,!owned));
+        action.disabled=selected || Boolean(vehicle?.mounted) || !owned && balance<model.price;
+        action.setAttribute('aria-label',action.textContent+' · '+model.name);
+        card.append(element('p','phone-eyebrow',model.kind+' · '+(model.price?model.price+' 蓉币':'免费')),
+          element('strong','',model.name),element('p','phone-note',
+            `${owned?'已拥有 · ':''}游戏最高 ${Math.round(model.speeds[2]*3.6)} km/h`),action);
+        content.append(card);
+      }
     } else {
       const messages = profile?.messages ?? [];
       if (!messages.length) content.append(element('p', 'phone-note', '暂无系统消息'));
@@ -515,11 +569,13 @@ export function createCityPhone(container: HTMLElement, callbacks: {
 
   return {
     get open() { return dialog.open; },
+    showMap() { page='map'; if (dialog.open) render(); else setOpen(true); },
     update(next: DeliveryUpdate['profile'], isOnline: boolean, isPending: boolean, status: string,
-      nextVehicle?: VehicleState, nextVehicleNotice = '', availableRoute: JobRoute = defaultRoute) {
+      nextVehicle?: VehicleState, nextVehicleNotice = '', availableRoute: JobRoute = defaultRoute, nextGarage?:GarageState) {
       profile = next;
       nextRoute = availableRoute;
       vehicle = nextVehicle;
+      garage = nextGarage;
       vehicleNotice = nextVehicleNotice;
       online = isOnline;
       pending = isPending;

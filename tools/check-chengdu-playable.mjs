@@ -27,7 +27,14 @@ const app=page=>page.locator('#app');
 const state=async page=>JSON.parse(await app(page).getAttribute('data-runtime'));
 const save=async page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
 async function ready(page) {
-  await page.locator('#app[data-city-layout="chengdu-v9"][data-runtime]').waitFor({timeout:60_000});
+  const app=page.locator('#app[data-city-layout="chengdu-v9"][data-runtime]');
+  const blocker=page.locator('#app[data-city-layout="startup-error"], .asset-error').first();
+  try {
+    await app.or(blocker).first().waitFor({timeout:90_000});
+  } catch (cause) {
+    throw new Error('v9 failed to reach its first frame. Browser events: '+JSON.stringify(errors),{cause});
+  }
+  assert.equal(await app.count(),1,'v9 boot error: '+await blocker.allTextContents()+' '+JSON.stringify(errors));
   assert.equal(await page.locator('.asset-error').count(),0);
   assert.doesNotMatch(await page.locator('.connection-status').textContent(),/存档不可用/);
 }

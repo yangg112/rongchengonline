@@ -42,6 +42,23 @@
       "access": "Generated locally from original project geometry."
     },
     {
+      "id": "rongcheng-v9-bicycle",
+      "category": "original-asset",
+      "name": "Original v9 step-through city bicycle",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-bicycle.py",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Free starter bicycle with circular wheels, steering, a pedal crank and an illustrated enamel and steel atlas.",
+      "downloadPath": [
+        "scripts/blender/build-v9-bicycle.py",
+        "scripts/blender/vehicle_mesh.py",
+        "apps/client/public/assets/models/v9/bicycle.glb"
+      ],
+      "sha256": "8808cec9cca6b481168795951b3b9887543f342723f35ca096ca2ebcbde586cb",
+      "status": "generated-and-used",
+      "access": "Generated locally in Blender; no third-party imagery or mesh used."
+    },
+    {
       "id": "osm-openfreemap-v8",
       "category": "map-data",
       "name": "OpenStreetMap vector data through OpenFreeMap/OpenMapTiles",

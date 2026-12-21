@@ -25,15 +25,30 @@ jobs:
       - run: pnpm build
       - run: pnpm run check:bundle
       - run: pnpm exec playwright-core install --with-deps chromium
-      - name: Capture browser review
+      - name: Start browser preview
+        id: preview
         run: |
-          pnpm --filter @rongcheng/client exec vite preview --host 127.0.0.1 --port 5181 --strictPort &
-          preview=$!
-          trap 'kill "$preview" 2>/dev/null || true' EXIT
-          curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:5181/ >/dev/null
-          node tools/capture-chengdu-review.mjs
-          CHENGDU_PLAYABLE_OUTPUT=outputs/chengdu-review/v9-playable node tools/check-chengdu-playable.mjs
-          CHENGDU_MOBILITY_OUTPUT=outputs/chengdu-review/v9-mobility node tools/check-v9-mobility.mjs
+          mkdir -p outputs/chengdu-review
+          nohup pnpm --filter @rongcheng/client exec vite preview --host 127.0.0.1 --port 5181 --strictPort > outputs/chengdu-review/preview.log 2>&1 </dev/null &
+          curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:5181/ >/dev/null ||
+            { cat outputs/chengdu-review/preview.log; exit 1; }
+      - name: Capture fixed camera views
+        run: node tools/capture-chengdu-review.mjs
+      - name: Verify v9 delivery and RPhone
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        env:
+          CHENGDU_PLAYABLE_OUTPUT: outputs/chengdu-review/v9-playable
+        run: node tools/check-chengdu-playable.mjs
+      - name: Verify v9 movement and wardrobe
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        env:
+          CHENGDU_MOBILITY_OUTPUT: outputs/chengdu-review/v9-mobility
+        run: node tools/check-v9-mobility.mjs
+      - name: Verify v9 garage and driving HUD
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        env:
+          CHENGDU_GARAGE_OUTPUT: outputs/chengdu-review/v9-garage
+        run: node tools/check-v9-garage.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

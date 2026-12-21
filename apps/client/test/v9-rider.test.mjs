@@ -67,3 +67,43 @@ test('animated courier holds both grips, stands on the floorboard and blinks ind
     assert.ok(Math.abs(bounds.min.y-.29)<.005,'sole at '+bounds.min.y);
   }
 });
+
+test('bicycle wheels keep contact and the courier follows the real grips and spinning pedals',async()=>{
+  const [rider,scooter,bicycle]=await Promise.all(['courier','scooter','bicycle'].map(actor));
+  const stage=new THREE.Group();
+  stage.add(rider,scooter,bicycle);
+  const courier=createCourier(rider,scooter,bicycle);
+  const crank=bicycle.getObjectByName('crank'), bars=bicycle.getObjectByName('steering');
+  const wheels=['frontWheel','rearWheel'].map(name=>bicycle.getObjectByName(name));
+  const pedals=['left','right'].map(s=>bicycle.getObjectByName(s+'Pedal'));
+  const sneakers=['left','right'].map(s=>rider.getObjectByName(s+'Sneaker'));
+  const localOffsets=sneakers.map(mesh=>{
+    mesh.geometry.computeBoundingBox();
+    const box=mesh.geometry.boundingBox;
+    return new THREE.Vector3((box.min.x+box.max.x)/2,box.min.y,(box.min.z+box.max.z)/2);
+  });
+  let triangles=0,gripError=0,footGap=0,footOffset=0;
+  bicycle.traverse(mesh=>{if(mesh.isMesh) triangles+=mesh.geometry.index.count/3;});
+  assert.ok(triangles>0 && triangles<=3000);
+  for (let i=0;i<192;i++) {
+    const angle=i*Math.PI/64;
+    crank.rotation.x=angle;
+    wheels.forEach(w=>{w.rotation.x=angle;});
+    pedals.forEach(p=>{p.rotation.x=-angle;});
+    bars.rotation.y=.26*Math.sin(angle);
+    courier.pose(1/60,8/60,true,undefined,0,true);
+    stage.updateMatrixWorld(true);
+    assert.ok(wheels.every(w=>Math.abs(new THREE.Box3().setFromObject(w,true).min.y)<.002));
+    if (i<80) continue;
+    gripError=Math.max(gripError,courier.gripError());
+    for (const [j,pedal] of pedals.entries()) {
+      const shoe=sneakers[j].localToWorld(localOffsets[j].clone());
+      const target=pedal.getWorldPosition(new THREE.Vector3());
+      const pedalTop=new THREE.Box3().setFromObject(pedal,true).max.y;
+      footGap=Math.max(footGap,Math.abs(shoe.y-pedalTop));
+      footOffset=Math.max(footOffset,Math.hypot(shoe.x-target.x,shoe.z-target.z));
+    }
+  }
+  assert.ok(gripError<.007,'peak grip error '+gripError);
+  assert.ok(footGap<.025 && footOffset<.045,JSON.stringify({footGap,footOffset}));
+});

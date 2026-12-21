@@ -199,9 +199,9 @@
         8.0,
         -53.74187469482422
       ],
-      "bytes": 2638572,
-      "meshes": 21,
-      "triangles": 90305
+      "bytes": 2663784,
+      "meshes": 25,
+      "triangles": 91877
     },
     "block-2-1": {
       "bounds": [
@@ -210,9 +210,9 @@
         5.949999809265137,
         -1.3899999856948853
       ],
-      "bytes": 2847576,
-      "meshes": 28,
-      "triangles": 93660
+      "bytes": 3156332,
+      "meshes": 34,
+      "triangles": 117234
     },
     "block-2-2": {
       "bounds": [
@@ -221,9 +221,9 @@
         6.150000095367432,
         49.540000915527344
       ],
-      "bytes": 1073344,
-      "meshes": 29,
-      "triangles": 34906
+      "bytes": 1423060,
+      "meshes": 35,
+      "triangles": 62414
     },
     "block-3-0": {
       "bounds": [
@@ -243,9 +243,9 @@
         54.54999923706055,
         1.940000057220459
       ],
-      "bytes": 2544884,
-      "meshes": 27,
-      "triangles": 84807
+      "bytes": 2998232,
+      "meshes": 31,
+      "triangles": 120631
     },
     "block-3-2": {
       "bounds": [
@@ -254,9 +254,9 @@
         56.150001525878906,
         50.290000915527344
       ],
-      "bytes": 292060,
-      "meshes": 24,
-      "triangles": 8319
+      "bytes": 531512,
+      "meshes": 30,
+      "triangles": 27179
     },
     "ground": {
       "bounds": [
@@ -270,11 +270,11 @@
       "triangles": 24246
     },
     "tianfu": {
-      "bytes": 1892504,
+      "bytes": 1858480,
       "meshes": 27,
-      "triangles": 70923,
-      "normalMappedMaterials": 7,
-      "textureMaps": 22,
+      "triangles": 67482,
+      "normalMappedMaterials": 8,
+      "textureMaps": 25,
       "bounds": [
         -15.0,
         -7.949999809265137,
@@ -336,6 +336,6 @@
     }
   },
   "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
-  "modelEvidence": "v9 detail with rooted trees, road foundations and revised museum stairs",
-  "textureBytes": 15621186
+  "modelEvidence": "v9 rooted streets, museum stairs, flush Tianfu plaza and estimated street elevations",
+  "textureBytes": 16158302
 }

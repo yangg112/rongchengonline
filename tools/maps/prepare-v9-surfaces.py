@@ -47,8 +47,14 @@ for key,color,m,n,d,stagger in [
     seam=N*np.minimum(abs((a+.5)%1-.5)/m,abs((b+.5)%1-.5)/n)
     edge=np.clip(1-seam/(d+2),0,1)
     cells=rng.normal(size=(n,m))[b.astype(int),a.astype(int)%m]
-    save(key,color,1+.045*grain+.035*fine+(.105 if stagger else .037)*cells-.41*edge,
-         .035*fine+.04*grain-.89*edge,.76+.035*grain+.08*edge)
+    value=1+.045*grain+.035*fine+(.105 if stagger else .037)*cells-.41*edge
+    height=.035*fine+.04*grain-.89*edge
+    roughness=.76+.035*grain+.08*edge
+    save(key,color,value,height,roughness)
+    if key=="ashlar":
+        # Same grid and shallow joints across the divided plazas.
+        save("ashlar-inlay",(140,135,128),.56+.44*value,height*.45,roughness)
+        save("ashlar-border",(150,145,136),.56+.44*value,height*.45,roughness)
 fibre=noise(125,4)*.75+noise(400,7)*.35
 save("wood",(87,58,40),1+.09*fibre+.03*fine,.06*fibre+.02*fine,.58+.06*fibre)
 waves=noise(12,37)+noise(39,150)*.51+noise(76,303)*.19

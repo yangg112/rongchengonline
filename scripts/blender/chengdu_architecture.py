@@ -7,7 +7,7 @@ import random
 import bpy
 import numpy as np
 from mathutils import Vector
-from shapely import constrained_delaunay_triangles
+from shapely import constrained_delaunay_triangles, orient_polygons, union_all
 from shapely.geometry import Point, LineString, Polygon, box
 from shapely.affinity import rotate, translate
 from shapely.ops import nearest_points
@@ -32,6 +32,7 @@ def polys(g):
 # Physical repeat size in ground metres. The two roof materials use Poly Haven's CC0 texture.
 SURFACES = {
     "paving":("ashlar",6), "path":("flag",4), "limestone":("pale",5), "stone":("apron",6),
+    "plaza-inlay":("ashlar-inlay",6), "plaza-border":("ashlar-border",6),
     "coalbrick":("brick",1.85), "gallery":("ceramic",2.5), "timber":("wood",2.1),
     "pond":("water",8), "pool":("water",4), "primary":("asphalt",6),
     "tiles":("roof",3.35), "slate":("roof",3.6), "rib":("zinc",4),
@@ -55,7 +56,8 @@ PALETTE = {
     "reed":"a98b5d","plume":"d7c39d","cladding":"d3c5a8","frit":"495758",
     "weathered":"9a7253","truss":"e6d8ba",
     "darkwood":"352c23","wornstep":"bab2a2","stucco":"d0c7b4","laneglass":"46534d",
-    "bamboo":"b69860","wicker":"86714b","sidewalk":"cfc9ba","curb":"b0ab9e","roadpaint":"ece7d9"
+    "bamboo":"b69860","wicker":"86714b","sidewalk":"cfc9ba","curb":"b0ab9e","roadpaint":"ece7d9",
+    "plaza-inlay":"aaa69d","plaza-border":"b4aea3",
 }
 
 
@@ -459,22 +461,22 @@ class Architecture:
     def plaza(self):
         self.model.group="05 | Tianfu Square"
         h=.067
-        self.flat(self.square.difference(self.pit),h,"paving")
         disk=oval(0,.18,7.1,192)
         left=oval(-4.42,.18,3.18,144)
         right=oval(4.42,-.18,3.18,144)
-        # Southern lobe wraps the west basin. The other lobe is a real opening in the ground mesh.
-        dark=disk.intersection(box(-10,0,10,10)).union(right).difference(left).difference(self.pit)
-        self.flat(dark,h+.005,"path")
-        self.flat(left,h+.005,"stone")
-        self.band(dark,.045,h+.007,"sill")
-        self.band(disk,.038,h+.007,"sill")
-        for i in range(1,16):
-            s=oval(0,.18,7.08*i/15,152)
-            self.flat(s.difference(s.buffer(-.012)).intersection(dark),h+.009,"seam")
-        for j in range(64):
-            a=tau*j/64
-            self.flat(LineString([(0,0),(7.2*cos(a),7.2*sin(a))]).buffer(.006).intersection(dark),h+.01,"seam")
+        # Partition a single flush deck. The repeating stone joints are sampled
+        # in the texture mip chain, with no separate radial triangles to shimmer.
+        deck=self.square.difference(self.pit)
+        dark=disk.intersection(box(-10,0,10,10)).union(right).difference(left).intersection(deck)
+        border=union_all([s.difference(s.buffer(-.035)) for s in (dark,disk)]).intersection(deck)
+        regions={"plaza-border":border, "plaza-inlay":dark.difference(border),
+                 "stone":left.intersection(deck).difference(border)}
+        regions["paving"]=deck.difference(union_all(list(regions.values())))
+        assert abs(sum(g.area for g in regions.values())-deck.area)<1e-7
+        for key,shape in regions.items():
+            self.flat(shape,h,key)
+        self.report["plazaDeck"]={"height":h,"regions":len(regions),"area":round(deck.area,5),
+                                  "radialGeometry":False,"surfaces":list(regions)}
         x,z=4.42,-.18
         self.circle(x,z,2.692,-.79,-.618,"paving",128)
         self.rim(x,z,2.696,.074,-.62,.072,"redstone",128)
@@ -546,6 +548,52 @@ class Architecture:
             if self.square.covers(g.representative_point()) and g.centroid.y>8:
                 self.solid(g,.05,.41,"glass","metal")
         self.report["plazaMotifs"]="Open eastern well with sunken gallery, western pool, central medallion"
+
+    def tianfu_frontage(self, footprint, base, top, exposed):
+        """Detail exterior elevations over the traced outline and existing height."""
+        # A game elevation estimated from the local references and footprint
+        # proportions. The same tint family is kept across the whole elevation.
+        floor=.37
+        count=min(25,max(2,round((top-base)/floor)))
+        step=(top-base-.11)/count
+        if step<.2:
+            return None
+        tall=top-base>2.8
+        bays=0
+        self.model.group="04 | Tianfu facade"
+        for polygon in polys(orient_polygons(footprint, exterior_cw=True)):
+            for (ax,az),(bx,bz) in zip(polygon.exterior.coords,polygon.exterior.coords[1:]):
+                dx,dz=bx-ax,bz-az
+                length=math.hypot(dx,dz)
+                if length<.46:
+                    continue
+                if not exposed((ax+bx)/2-dz/length*.022,(az+bz)/2+dx/length*.022):
+                    continue
+                n=max(1,round(length/(.31 if tall else .37)))
+                width=length/n
+                bays+=n
+                def panel(l,r,low,high,offset,mat):
+                    def p(s,h):
+                        return ax+dx*s-dz/length*offset, az+dz*s+dx/length*offset,h
+                    self.face(mat,[p(l,low),p(r,low),p(r,high),p(l,high)])
+                panel(.005,.995,base+.012,base+.098,.005,"basalt")
+                panel(.005,.995,top-.105,top-.016,.008,"sill")
+                for j in range(n):
+                    a,b=(j+.10)/n,(j+.90)/n
+                    for i in range(count):
+                        y=base+.085+i*step
+                        low,high=y+step*(.16 if i==0 else .24),y+step*.87
+                        panel(a,b,low,high,.0035,"mirror" if tall and (i+j)%4 else "laneglass")
+                        center=(a+b)*.5
+                        panel(center-.006/length,center+.006/length,low,high,.0051,"rail")
+                        if not tall:
+                            panel(a,b,low-.008,low+.006,.008,"sill")
+                    if tall:
+                        panel((j+.012)/n,(j+.105)/n,base+.098,top-.105,.0055,"sill")
+                if width>=.22 and length>=.9:
+                    y=base+.085+step
+                    panel(.015,.985,y-.025,y+.011,.010,"steel" if tall else "sill")
+        return bays
 
     def stadium(self):
         self.model.group="07 | Sports Centre"

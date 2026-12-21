@@ -38,11 +38,12 @@ export function updatePlayer(
   input: MovementInput,
   deltaSeconds: number,
   move?: (position: PlayerPosition, dx: number, dz: number) => void,
+  speed = cityMovementSpeed(player.mounted, player.vehicleUpgraded),
 ): void {
   const inputLength = Math.hypot(input.x, input.z);
   const scale = inputLength > 1 ? 1 / inputLength : 1;
   const elapsedSeconds = Math.max(0, deltaSeconds);
-  const distance = cityMovementSpeed(player.mounted, player.vehicleUpgraded) * elapsedSeconds;
+  const distance = speed * elapsedSeconds;
 
   const startX = player.position.x;
   const startZ = player.position.z;

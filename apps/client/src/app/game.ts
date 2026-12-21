@@ -26,6 +26,8 @@ import { createSliceCollision, SLICE_ORIGIN } from '../simulation/chengdu-slice.
 import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
 import type { createPlayableScene, loadPlayableStage } from '../renderer/chengdu-playable-scene.js';
+import { rideLimit, vehicles, type RideGear } from '../simulation/garage.js';
+import { createDrivingHud } from '../ui/driving-hud.js';
 
 const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
 const taikooReviewCamera = { ...chengduCamera, distance: 13.6, lookHeight: 4.6, lookAhead: 3.2 };
@@ -46,11 +48,12 @@ function deliveryErrorText(code: string): string {
   }
 }
 
-function vehicleErrorText(code: string): string {
+function vehicleErrorText(code: string, garage = false): string {
   switch (code) {
     case 'insufficient_funds': return '蓉币余额不足';
     case 'phone_open': return '收起手机后再上下车';
-    case 'phone_closed': return '请在 RPhone 钱包里升级';
+    case 'vehicle_mounted': return '请先下车，再换一辆车';
+    case 'phone_closed': return garage ? '请在 RPhone 车库选择载具' : '请在 RPhone 钱包里升级';
     default: return '载具服务暂不可用，请稍后重试';
   }
 }
@@ -126,7 +129,9 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
 
   const soloCity = endpoint ? undefined : playableScene ?? slice ?? createTianfuScene();
   const city = soloCity ?? createCityScene();
-  const camera = new THREE.PerspectiveCamera((slice || playable) ? chengduCamera.fov : soloCity ? 62 : 55, 1, 0.1,
+  // The chase camera stays metres from the rider. Use that room to improve
+  // depth precision where distant facade glass and stone meet.
+  const camera = new THREE.PerspectiveCamera((slice || playable) ? chengduCamera.fov : soloCity ? 62 : 55, 1, playable ? 0.38 : 0.1,
     playable ? 950 : slice ? 400 : soloCity ? 155 : 100);
   const player = createPlayerState();
   if (soloCity) Object.assign(player.position, playable?.start ?? (slice ? SLICE_ORIGIN : TIANFU_ORIGIN));
@@ -144,8 +149,10 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     } catch { /* Play in memory when browser storage is blocked. */ }
   }
   const local = soloCity ? createLocalDelivery(player,browserStorage,Date.now,soloLayout,collision?.canStand,playable?.map.routes) : undefined;
-  const motion = playable && createLocomotion(playable.navigation,player);
+  const motion = playable && createLocomotion(playable.navigation,player,
+    () => local?.garage ? rideLimit(local.garage) : cityMovementSpeed(player.mounted,player.vehicleUpgraded));
   if (motion) playableScene!.bindMotion(motion);
+  if (playable && local?.garage) playableScene!.selectRide(local.garage.selected);
   if (slice || playableScene) {
     // Restore the saved neighborhood before presenting the first frame.
     await (playableScene ?? slice)!.prepareAt(player.position.x,player.position.z);
@@ -160,6 +167,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let authoritativePosition: CityMovementInput | undefined;
   let deliveryNotice = '';
   let upgradeNotice = '';
+  let garageNotice = '';
   let mountNotice = '';
   let pendingAction: ReturnType<typeof setTimeout> | undefined;
   let pendingMount: { mounted: boolean; timeout: ReturnType<typeof setTimeout> } | undefined;
@@ -175,7 +183,28 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     },
     onCommand: sendDelivery,
     onNavigate:goal=>routeGuide?.select(goal),
+    onSelectVehicle:(id,buy):void=>{
+      if (!local) return;
+      const error=local.selectVehicle(id,buy,phone.open);
+      garageNotice=error ? vehicleErrorText(error,true) : '';
+      if (!error) {
+        // Garage and delivery share a wallet. Refresh the profile immediately
+        // so a purchase updates the price affordance and wallet in one step.
+        deliveryProfile=local.dispatch({action:'sync'},phone.open).profile;
+        playableScene?.selectRide(local.garage.selected);
+      }
+      refreshVehicleHud();
+      refreshPhone();
+    },
+    onSelectGear:(gear)=>{
+      local?.selectGear(gear);
+      refreshVehicleHud();
+      refreshPhone();
+    },
   }, soloCity ? 'tianfu' : undefined, sliceData, playable?.map);
+  const driving=playable && local && createDrivingHud(container,playable.map,()=>phone.showMap(),gear=>{
+    if (!wardrobeOpen && !phone.open && player.mounted) interact(`Digit${gear+1}`);
+  });
   const closet=playableScene && createWardrobe(container,playableScene.courier,browserStorage,
     ()=>!phone.open,open=>{
       wardrobeOpen=open;
@@ -312,8 +341,11 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
 
   function refreshVehicleHud(): void {
-    const speed = cityMovementSpeed(player.mounted, player.vehicleUpgraded);
-    hud.updateVehicle(Boolean(local) || isOnline, player.mounted, speed, mountNotice);
+    const speed = playable && player.mounted && local?.garage ? rideLimit(local.garage)
+      : cityMovementSpeed(player.mounted, player.vehicleUpgraded);
+    const ride = playable && local ? vehicles[local.garage.selected].name : undefined;
+    hud.updateVehicle(Boolean(local) || isOnline, player.mounted, speed,
+      mountNotice || (ride ? player.mounted ? `${ride} · 1 / 2 / 3 调速 · V 下车` : `V 骑${ride}` : ''));
   }
 
   function refreshPhone(): void {
@@ -322,7 +354,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       : undefined;
     const nextRoute = local?.nextRoute();
     phone.update(deliveryProfile, Boolean(local) || isOnline, pendingAction !== undefined, deliveryNotice,
-      vehicle, upgradeNotice, nextRoute);
+      vehicle, garageNotice || upgradeNotice, nextRoute, local?.garage);
   }
 
   function sendDelivery(command: DeliveryCommand): void {
@@ -361,6 +393,14 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     if (phone.open || wardrobeOpen) return;
     if (code==='Space') {
       motion?.jump();
+      return;
+    }
+    if (code==='Digit1' || code==='Digit2' || code==='Digit3') {
+      if (player.mounted && local) {
+        local.selectGear(Number(code.slice(-1))-1 as RideGear);
+        refreshVehicleHud();
+        refreshPhone();
+      }
       return;
     }
     if (motion?.airborne) return;
@@ -514,6 +554,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
           position:player.position, facing:player.facing, cameraYaw:cameraState.yaw, mounted:player.mounted,
           ground:groundHeight(player.position.x,player.position.z), height:motion?.height, airborne:motion?.airborne,
           verticalSpeed:motion?.verticalSpeed, outfit:playableScene?.courier.outfit, ...playableScene?.diagnostics(),
+          speed:motion?.speed, gear:local?.garage.gear,
         });
       }
     } else if (slice) {
@@ -525,6 +566,11 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
     const guide=routeGuide?.update(player.position,target && {...target.point,name:target.name},nearby);
+    if (driving && local) {
+      driving.speed(local.garage,player.mounted,motion?.speed ?? 0);
+      driving.route(player.position,player.facing,guide,nearby && target
+        ? `${mobile?'点交互':'按 E'} ${target.action==='pickup'?'取餐':'送达'}` : undefined);
+    }
     const turn=guide?.turn;
     const turnHint=turn && turn.meters<=80 ? `${turn.meters} 米后${turn.direction}` : '';
     if (guide?.manual && !nearby && guide.goal) {
@@ -575,6 +621,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       controls?.();
       if (attribution) attribution.remove();
       phone.dispose();
+      driving?.dispose();
       hud.dispose();
       marker.dispose();
       city.dispose();
