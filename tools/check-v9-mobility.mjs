@@ -30,8 +30,30 @@ async function ready(page) {
   assert.equal(await page.locator('.asset-error').count(),0);
 }
 async function shot(page,name) {
-  const data=await page.screenshot({path:`${out}/${name}.png`,timeout});
-  assert.ok(data.byteLength>40_000);
+  const deadline=Date.now()+timeout;
+  let data;
+  let colors=0;
+  // A draw can be queued while the compositor still shows the clear color.
+  // Check the captured scene away from the HUD and allow it to finish painting.
+  do {
+    data=await page.screenshot({timeout:Math.max(1,deadline-Date.now())});
+    colors=await page.evaluate(async base64=>{
+      const blob=await fetch('data:image/png;base64,'+base64).then(r=>r.blob());
+      const frame=await createImageBitmap(blob);
+      const {width:w,height:h}=frame;
+      const sample=new OffscreenCanvas(48,32).getContext('2d',{willReadFrequently:true});
+      sample.drawImage(frame,w*.22,h*.22,w*.56,h*.56,0,0,48,32);
+      frame.close();
+      const rgba=sample.getImageData(0,0,48,32).data;
+      const palette=new Set();
+      for (let i=0;i<rgba.length;i+=4) {
+        palette.add((rgba[i]>>5)*64+(rgba[i+1]>>5)*8+(rgba[i+2]>>5));
+      }
+      return palette.size;
+    },data.toString('base64'));
+  } while (colors<8 && Date.now()<deadline);
+  await writeFile(`${out}/${name}.png`,data);
+  assert.ok(colors>=8,`${name} has no rendered scene (${colors} color bins)`);
 }
 async function held(page,key,predicate,args) {
   await page.keyboard.down(key);
