@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-22",
   "project": "RongchengOnline",
   "policies": {
     "privateReferences": "Keep originals outside tracked/public paths. User-authorized crops, vectorization, and tiles may be used for local review. Until publisher and redistribution rights are verified, neither original nor derivative imagery may enter production materials, builds, Git, public review, or a release.",
@@ -9,6 +9,262 @@
     "gameCoordinates": "Use Tianfu Square as local origin and keep original geodetic coordinates in local-only import sources."
   },
   "sources": [
+    {
+      "id": "chengdu-v9-plaza-detail-r7",
+      "category": "private-reference",
+      "name": "Tianfu Square fountains, paving, balustrades and science museum elevations",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Tianfu_Square",
+      "author": "Individual Wikimedia Commons photographers listed below",
+      "license": "Per photo. Local review only.",
+      "downloadPath": "references/private/v9-architecture/r7/",
+      "intendedUse": "Compare exterior profiles, materials and proportions. Image hashes refer to the local 1280px previews. Heights remain estimates. No images, people, logos or signage reproduced in the client.",
+      "status": "private-reference-only",
+      "files": [
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2024-07-23.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/88.jpg",
+          "sha256": "c21ca40780965f5921db0709db5d830d13687707f3e17ecc74c20736d4001d47",
+          "intendedUse": "Upper and lower saucer rims, silver central shaft and three gold flutes"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2025-02-28_01.jpg",
+          "author": "Kcx36",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2025-02-28",
+          "downloadPath": "references/private/v9-architecture/r7/89.jpg",
+          "sha256": "23c7dc9881abb72f48c85a00414f77240633c311cf86b4b29addbfabfbf7dae8",
+          "intendedUse": "Sunken court rim, parapet and transparent roof joints"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2025-02-28_02.jpg",
+          "author": "Kcx36",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2025-02-28",
+          "downloadPath": "references/private/v9-architecture/r7/90.jpg",
+          "sha256": "529d9074fc0b776640c6004297fe15bd97784350ddc95368ac258248691f442a",
+          "intendedUse": "Stair railing profile, glass canopy slope and paving"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2025-02-28_03.jpg",
+          "author": "Kcx36",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2025-02-28",
+          "downloadPath": "references/private/v9-architecture/r7/91.jpg",
+          "sha256": "21f7322b98af61fd885af593367c900771644c745e9eafc5a7dcb3d642ec7d18",
+          "intendedUse": "Relative proportions of the eastern fountain, facing curved portals and small lower basin"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:青羊_天府广场_03.jpg",
+          "author": "Liuxingy",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2023-08-14",
+          "downloadPath": "references/private/v9-architecture/r7/101.jpg",
+          "sha256": "b8bb4617b73b0ba7a43e752356283a0a7db233a81cd69d534ce1604146a1ce10",
+          "intendedUse": "Eastern pedestal and circular basin seen from the stairs"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_03.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/83.jpg",
+          "sha256": "e5698b982bb497dd0f70f34432e2d89b51c54d7f619fd4bdb50d5bd324194e7b",
+          "intendedUse": "Western single saucer, stepped pool wall and ramp-side opening"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:青羊_天府广场_02.jpg",
+          "author": "Liuxingy",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2023-08-14",
+          "downloadPath": "references/private/v9-architecture/r7/100.jpg",
+          "sha256": "cff9f70c44a4a93fbeb88e77cd496b5611423263232c0382ed3254b66505dc22",
+          "intendedUse": "Western ribbon return, nozzle spacing and dark pool rim"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场_-_2024-05-25_01.jpg",
+          "author": "瑞丽江的河水",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2024-05-25",
+          "downloadPath": "references/private/v9-architecture/r7/70.jpg",
+          "sha256": "769701b6c13b0782b0a905c7cb89fd98bbc1c1e495598bfdb99b2ac727a4be1e",
+          "intendedUse": "Garden railing modules, circular metal bosses, flower borders and street elevation"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场_-_2024-05-25_02.jpg",
+          "author": "瑞丽江的河水",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2024-05-25",
+          "downloadPath": "references/private/v9-architecture/r7/71.jpg",
+          "sha256": "389d59a85e8b847033d55f49bc7380e528322dc67a65d15a429a5e839731ed3b",
+          "intendedUse": "Curved lawn corners, flower band and plaza edge"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:青羊_天府广场_01.jpg",
+          "author": "Liuxingy",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2023-08-14",
+          "downloadPath": "references/private/v9-architecture/r7/99.jpg",
+          "sha256": "a1ca26ae97c7b9c1edc678cac03b55073706afd96d298661a8efde3d559fad07",
+          "intendedUse": "Central medallion side profile, south axis street lamps and skyline"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_01.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/81.jpg",
+          "sha256": "26a4ddd4bbb360bec858156fe287749c0d7026e708c7189b2f458fd802a1f1fd",
+          "intendedUse": "Curved curtain wall and adjoining high-rise silhouette"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_02.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/82.jpg",
+          "sha256": "50ddddb332d3f818e2ea5627ff6d8cd3b8d6b5b983ebd6c82e9c3f8e0734045f",
+          "intendedUse": "Low display planting and stone paving at street level"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_04.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/84.jpg",
+          "sha256": "00888a033c8beacfc6e912443f7b78b5339666516afa0d37414aa79ae6fb407e",
+          "intendedUse": "Twin bronze and gold ornamental posts and open foreground"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:四川大剧院_2024-07-23.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/65.jpg",
+          "sha256": "00503e07ee3a94c5eb2ae99aa5162677aae9818311eb80ea01e92ccc4385b1b2",
+          "intendedUse": "Sichuan Grand Theatre eaves, corner glazing and perforated facade"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:四川科技馆_2024-07-23_01.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/m50.jpg",
+          "sha256": "eac922f4197874e47b1bdec79ec0c202d497c54259e289ef9a99b26ac8642309",
+          "intendedUse": "Science museum window mullions, fluted column heads and segmented bronze post"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:四川科技馆_2024-07-23_02.jpg",
+          "author": "xiquinhosilva",
+          "license": "CC-BY-4.0",
+          "capturedAt": "2024-07-23",
+          "downloadPath": "references/private/v9-architecture/r7/m51.jpg",
+          "sha256": "ad0a6055f61dc0a80bbc87fc7072a660b5fc8ac9490141abb8a88620f8b9b351",
+          "intendedUse": "Frontal proportions of the science museum colonnade, garden incline and plaza paving"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sichuan_Science_and_Technology_Museum_at_night_during_2026_National_Day_20261002200909.jpg",
+          "author": "TurnOnTheNight",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2026-10-02",
+          "downloadPath": "references/private/v9-architecture/r7/m24.jpg",
+          "sha256": "6a8dcd0ae69ab92a4a8e26346ef755afcbd101e2ab64b3b2c7cb7a7c361061ba",
+          "intendedUse": "Science museum cornice and column lighting at night, excluding holiday banners"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sichuan_Science_and_Technology_Museum_during_2026_National_Day_20261003155100.jpg",
+          "author": "TurnOnTheNight",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2026-10-03",
+          "downloadPath": "references/private/v9-architecture/r7/m25.jpg",
+          "sha256": "070a4a5d607102ba7465b032dbc34d42e1eb5bec721f5c7028fbcc66c4524749",
+          "intendedUse": "Science museum facade massing in daylight, excluding temporary event installations"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sunken_plaza_at_Tianfu_Square_at_Night_20261002200059.jpg",
+          "author": "TurnOnTheNight",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2026-10-02",
+          "downloadPath": "references/private/v9-architecture/r7/n8.jpg",
+          "sha256": "965304ff2b246d2b0e4e72d7d83a7fc8ee7c3a202cfc222834a048d3bdeee213",
+          "intendedUse": "Sunken court illuminated relief band, entry portals and annular basin"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:成都天府广场毛主席像及四川科技馆_View_of_Mao_statue_and_Sichuan_Science_Museum_from_Tianfu_Square,_Chengdu.jpg",
+          "author": "HOUYIMIN",
+          "license": "CC-BY-SA-4.0",
+          "capturedAt": "2012-05-04",
+          "downloadPath": "references/private/v9-architecture/r7/94.jpg",
+          "sha256": "805b44f7effde41558c006556b6ac8176c89e823a1ee696f9b04f43db1a9c33d",
+          "intendedUse": "Historic northern fountain jet grouping, not evidence of present operation"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Musical_Fountain_in_Tian_Fu_Square_(1649383618).jpg",
+          "author": "Alpha from Melbourne, Australia",
+          "license": "CC-BY-SA-2.0",
+          "capturedAt": "2007-09-01",
+          "downloadPath": "references/private/v9-architecture/r7/n5.jpg",
+          "sha256": "b6594ce61fb0a393f96a9efd968b1a862ee4984acb838bfe4621e7f1961333d1",
+          "intendedUse": "Historic musical fountain arc, not evidence of present operation"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Spiral_Fountain_in_天府广场_Tian_Fu_Square_(1482975553).jpg",
+          "author": "Alpha from Melbourne, Australia",
+          "license": "CC-BY-SA-2.0",
+          "capturedAt": "2007-09-01",
+          "downloadPath": "references/private/v9-architecture/r7/n7.jpg",
+          "sha256": "caea29e31d9c724ea2cdeecddbae6b6c084063d724084600a8c83f07144b10c5",
+          "intendedUse": "Historic eastern fountain discharge, not evidence of present operation"
+        }
+      ]
+    },
+    {
+      "id": "chengdu-v9-plaza-video-index-r7",
+      "category": "video-reference",
+      "name": "Tianfu Square public video listings",
+      "sourceUrl": "https://search.bilibili.com/all?keyword=成都天府广场",
+      "author": "Creators listed below",
+      "license": "No reuse license verified.",
+      "downloadPath": null,
+      "intendedUse": "Title and author checked on public listing pages only. No footage downloaded, analyzed or used in the game.",
+      "status": "metadata-only",
+      "files": [
+        {
+          "sourceUrl": "https://www.bilibili.com/video/BV1tm4y1D7R3/",
+          "author": "漫走成都",
+          "name": "P1周末成都，漫步街头！看看成都天府广场，人民公园，宽窄巷子。",
+          "license": "No reuse license verified. Public listing only.",
+          "downloadPath": null,
+          "intendedUse": "Walking sight lines between the square, park and alleys"
+        },
+        {
+          "sourceUrl": "https://www.bilibili.com/video/BV12f4y1G7su/",
+          "author": "成都青城",
+          "name": "【成都延时摄影】绚丽夕阳下的天府广场——成都中心八卦太极4K",
+          "license": "No reuse license verified. Public listing only.",
+          "downloadPath": null,
+          "intendedUse": "Overhead layout and evening light"
+        },
+        {
+          "sourceUrl": "https://www.bilibili.com/video/BV1YK4y1x7cj/",
+          "author": "Ptbye",
+          "name": "【延时摄影】从科技馆看天府广场",
+          "license": "No reuse license verified. Public listing only.",
+          "downloadPath": null,
+          "intendedUse": "South-facing vista from the science museum"
+        },
+        {
+          "sourceUrl": "https://www.bilibili.com/video/BV12N41187kL/",
+          "author": "KUAYUE跨越",
+          "name": "2014.04.26成都天府广场喷泉",
+          "license": "No reuse license verified. Public listing only.",
+          "downloadPath": null,
+          "intendedUse": "Historical fountain operation in 2014"
+        }
+      ]
+    },
     {
       "id": "chengdu-v9-plaza-exterior-review",
       "category": "private-reference",
@@ -142,6 +398,142 @@
       "sha256": "8808cec9cca6b481168795951b3b9887543f342723f35ca096ca2ebcbde586cb",
       "status": "generated-and-used",
       "access": "Generated locally in Blender; no third-party imagery or mesh used."
+    },
+    {
+      "id": "rongcheng-v9-gravel",
+      "category": "original-asset",
+      "name": "Gravel bicycle",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-rides.py",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Rideable drop-bar bicycle with a diamond frame, crank drive and bottle cage.",
+      "downloadPath": [
+        "scripts/blender/build-v9-rides.py",
+        "scripts/blender/vehicle_mesh.py",
+        "apps/client/public/assets/models/v9/gravel.glb"
+      ],
+      "sha256": "2ec114f36748e984fd1a4895196d2aa143ba89bc0f38c0d272a03f3caf6b2679",
+      "status": "generated-and-used",
+      "access": "Generated in Blender with procedural color and metallic-roughness atlases."
+    },
+    {
+      "id": "rongcheng-v9-cargo",
+      "category": "original-asset",
+      "name": "Cargo bicycle",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-rides.py",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Rideable step-through utility bicycle with a wicker basket and twin leather panniers.",
+      "downloadPath": [
+        "scripts/blender/build-v9-rides.py",
+        "scripts/blender/vehicle_mesh.py",
+        "apps/client/public/assets/models/v9/cargo.glb"
+      ],
+      "sha256": "9e5bac319d767adb40fe40a44077e7bd7b3e11fab2092c53bbdcd722f1148d57",
+      "status": "generated-and-used",
+      "access": "Generated in Blender with procedural color and metallic-roughness atlases."
+    },
+    {
+      "id": "rongcheng-v9-touring",
+      "category": "original-asset",
+      "name": "Touring electric scooter",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-rides.py",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Rideable electric scooter with a transparent windscreen, twin headlights and hard side cases.",
+      "downloadPath": [
+        "scripts/blender/build-v9-rides.py",
+        "scripts/blender/vehicle_mesh.py",
+        "apps/client/public/assets/models/v9/touring.glb"
+      ],
+      "sha256": "0464b1d2b365ebb25fb6f538b1649ae32ed33289742c3c0e4eeb9458dcd2bbea",
+      "status": "generated-and-used",
+      "access": "Generated in Blender with procedural color and metallic-roughness atlases."
+    },
+    {
+      "id": "rongcheng-v9-gravel-preview",
+      "category": "original-asset",
+      "name": "Gravel bicycle preview",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/render-garage-previews.mjs",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Transparent 512 × 320 WebP thumbnail of the gravel bicycle in the RPhone garage.",
+      "downloadPath": [
+        "tools/render-garage-previews.mjs",
+        "apps/client/public/assets/models/v9/gravel.glb",
+        "apps/client/public/assets/garage/gravel.webp"
+      ],
+      "sha256": "40ea71929c609d1ddac4e5a57a861b5c2fffc3b6e6b013c14d89347214dfb9bf",
+      "status": "generated-and-used",
+      "access": "Rendered locally from the corresponding original project GLB in Three.js."
+    },
+    {
+      "id": "rongcheng-v9-cargo-preview",
+      "category": "original-asset",
+      "name": "Cargo bicycle preview",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/render-garage-previews.mjs",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Transparent 512 × 320 WebP thumbnail of the cargo bicycle in the RPhone garage.",
+      "downloadPath": [
+        "tools/render-garage-previews.mjs",
+        "apps/client/public/assets/models/v9/cargo.glb",
+        "apps/client/public/assets/garage/cargo.webp"
+      ],
+      "sha256": "f5578f7b87b0ae148103514d8b12b1c049b110f047e46ee5e09c5e23e446d36d",
+      "status": "generated-and-used",
+      "access": "Rendered locally from the corresponding original project GLB in Three.js."
+    },
+    {
+      "id": "rongcheng-v9-touring-preview",
+      "category": "original-asset",
+      "name": "Touring electric scooter preview",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/render-garage-previews.mjs",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Transparent 512 × 320 WebP thumbnail of the touring electric scooter in the RPhone garage.",
+      "downloadPath": [
+        "tools/render-garage-previews.mjs",
+        "apps/client/public/assets/models/v9/touring.glb",
+        "apps/client/public/assets/garage/touring.webp"
+      ],
+      "sha256": "3941b52043b58caab2a968eafd0c831eb17f101e7a50658efa2d3305ce0898f7",
+      "status": "generated-and-used",
+      "access": "Rendered locally from the corresponding original project GLB in Three.js."
+    },
+    {
+      "id": "rongcheng-v9-bicycle-preview",
+      "category": "original-asset",
+      "name": "City bicycle preview",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/render-garage-previews.mjs",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Transparent 512 × 320 WebP thumbnail of the city bicycle in the RPhone garage.",
+      "downloadPath": [
+        "tools/render-garage-previews.mjs",
+        "apps/client/public/assets/models/v9/bicycle.glb",
+        "apps/client/public/assets/garage/bicycle.webp"
+      ],
+      "sha256": "ebc79005d2fcafc02d7cdbe8bbe7a72fc09109a64747fc00ca1084fc32e4d29a",
+      "status": "generated-and-used",
+      "access": "Rendered locally from the corresponding original project GLB in Three.js."
+    },
+    {
+      "id": "rongcheng-v9-scooter-preview",
+      "category": "original-asset",
+      "name": "Jade electric scooter preview",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/render-garage-previews.mjs",
+      "author": "RongchengOnline project",
+      "license": "Original project asset. No separate third-party license or redistribution grant.",
+      "intendedUse": "Transparent 512 × 320 WebP thumbnail of the jade electric scooter in the RPhone garage.",
+      "downloadPath": [
+        "tools/render-garage-previews.mjs",
+        "apps/client/public/assets/models/v9/scooter.glb",
+        "apps/client/public/assets/garage/scooter.webp"
+      ],
+      "sha256": "6eab1afb5f5c4fd9ed0208b75cfbfda7f2436567abaf7ead1a5a093ecc9c1030",
+      "status": "generated-and-used",
+      "access": "Rendered locally from the corresponding original project GLB in Three.js."
     },
     {
       "id": "osm-openfreemap-v8",

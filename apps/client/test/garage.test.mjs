@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
 import { createPlayerState } from '../src/simulation/player.ts';
-import { rideLimit, vehicles } from '../src/simulation/garage.ts';
+import { restoreGarage, rideLimit, vehicles } from '../src/simulation/garage.ts';
 import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
 
 const routes=[{pickup:{x:0,z:0,name:'取餐'},delivery:{x:2,z:2,name:'送达'},reward:36}];
@@ -62,6 +62,30 @@ test('paid legacy upgrades migrate without charging and a later selection surviv
   assert.equal(profile(jobs).balance,'7');
 });
 
+test('optional rides keep ownership, class, speeds and wallet across versions of the rendered map',()=>{
+  for (const [id,balance] of [['cargo',24],['gravel',12]]) {
+    const storage=createStorage(), jobs=session(createPlayerState(),storage);
+    assert.equal(jobs.validateVehicleSelection(id,true,true),undefined);
+    assert.equal(profile(jobs).balance,'60');
+    assert.equal(jobs.selectVehicle(id,true,true),undefined);
+    assert.equal(jobs.selectVehicle(id,true,true),undefined);
+    assert.equal(profile(jobs).balance,String(balance));
+    jobs.selectGear(2);
+    for (const layout of ['tianfu','chengdu-v8','chengdu-v9']) {
+      const loaded=createLocalDelivery(createPlayerState(),storage,()=>0,layout,()=>true);
+      assert.deepEqual(loaded.garage.owned,['bicycle',id]);
+      assert.equal(loaded.garage.selected,id);
+      assert.equal(rideLimit(loaded.garage),vehicles[id].speeds[2]);
+      assert.equal(profile(loaded).balance,String(balance));
+    }
+  }
+  const restored=restoreGarage({version:1,owned:['gravel','bogus','gravel','touring'],
+    selected:'touring',gear:2},true);
+  assert.deepEqual(restored,{version:1,owned:['bicycle','gravel','touring','scooter'],selected:'touring',gear:2});
+  assert.equal(rideLimit(restored),22);
+  assert.equal(vehicles.touring.chassis,'scooter');
+});
+
 for (const layout of ['tianfu','chengdu-v8']) {
   test(`${layout} shares the bicycle, paid unlock and gear with v9`,()=>{
     const storage=createStorage();
@@ -108,7 +132,7 @@ test('v9 accelerates to the selected limit, brakes down on shift and stops on re
 });
 
 test('fast gears leave time to interact at a job stop without slowing down on a parallel street',()=>{
-  for (const speed of [16,20]) {
+  for (const speed of [14.5,16,18,20,22]) {
     const player=createPlayerState();
     player.mounted=true;
     const motion=createLocomotion({groundHeight:()=>0,move:(p,x,z)=>{p.x+=x;p.z+=z;}},player,()=>speed);

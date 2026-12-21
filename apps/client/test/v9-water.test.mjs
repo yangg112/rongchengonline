@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {westPool,westPoolBounds} from '../src/renderer/plaza-reflections.ts';
+
+test('west basin reflection stays inside the stone lip despite the shared east/west water material',async()=>{
+  const files=new URL('../public/assets/models/v9/',import.meta.url);
+  const scale=JSON.parse(readFileSync(new URL('runtime.json',files))).scale;
+  const bytes=readFileSync(new URL('tianfu.glb',files));
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  loader.register(()=>({name:'read geometry',loadTexture:async()=>new THREE.Texture()}));
+  const {scene}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+  scene.scale.setScalar(1/scale);
+  let surface;
+  scene.traverse(mesh=>{if(mesh.material?.name==='pool') surface=mesh;});
+  assert.ok(surface);
+  const bounds=westPoolBounds(surface);
+  const centre=bounds.getCenter(new THREE.Vector3());
+  assert.ok(centre.multiplyScalar(scale).distanceTo(new THREE.Vector3(-4.42,.106,.18))<.001);
+  const {water,update,dispose}=westPool(surface);
+  assert.ok(Math.abs(water.geometry.parameters.radius*scale-2.423)<.001);
+  assert.ok(water.position.y*scale<.132);
+  update(0,0);
+  assert.ok(water.visible);
+  update(-500,200);
+  assert.ok(!water.visible);
+  dispose();
+});

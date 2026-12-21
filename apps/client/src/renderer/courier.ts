@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { defaultOutfit, type Outfit, type Slot, slots, wardrobe } from '../simulation/outfit.ts';
 import type { Locomotion } from '../simulation/v9-locomotion.js';
+import type { RideModel } from './ride-models.js';
 
 export function dressCourier(rider:THREE.Object3D, outfit:Outfit) {
   rider.traverse(part=>{
@@ -91,21 +92,24 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
   const pedalPoint=new THREE.Vector3();
   let stride=0, phase=0, time=0, seat=0, jump=0, settle=0;
   let bikePose=false;
+  let activeRide: RideModel | undefined;
   let worn={...defaultOutfit};
   return {
     fittingModel,
     gripError() {
       let error=0;
-      for (const {elbow,grip,bikeGrip} of limbs) {
+      for (const [i,{elbow,grip,bikeGrip}] of limbs.entries()) {
         elbow.localToWorld(contactPoint.copy(palm));
-        error=Math.max(error,contactPoint.distanceTo((bikePose ? bikeGrip ?? grip : grip).getWorldPosition(handle)));
+        const anchor=activeRide?.grips[i] ?? (bikePose ? bikeGrip ?? grip : grip);
+        error=Math.max(error,contactPoint.distanceTo(anchor.getWorldPosition(handle)));
       }
       return error;
     },
     get outfit() { return worn; },
     wear(outfit:Outfit) { worn={...outfit}; dressCourier(rider,worn); },
-    pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion,ridingLean=0,onBicycle=false) {
+    pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion,ridingLean=0,onBicycle=false,ride?:RideModel) {
       bikePose=onBicycle;
+      activeRide=ride;
       const air=motion?.airborne ?? false;
       const landing=motion?.landing ?? 0;
       const step=motion?.stepLift ?? 0;
@@ -145,10 +149,11 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
         const kneeWalk=Math.acos(THREE.MathUtils.clamp((extension**2-upper**2-lower**2)/(2*upper*lower),-1,1));
         const hipWalk=-Math.atan2(z,y)-Math.atan2(lower*Math.sin(kneeWalk),upper+lower*Math.cos(kneeWalk));
         let kneeRide=1.215, hipRide=-1.215, toeAngle=0;
-        if (onBicycle && side.pedal && seat>.001) {
+        const pedal=ride?.pedals[i] ?? side.pedal;
+        if (onBicycle && pedal && seat>.001) {
           // Align the sole over the pedal in rider space. The ankle is
           // roughly 10 cm above and 4 cm behind the shoe's contact patch.
-          rider.worldToLocal(side.pedal.getWorldPosition(pedalPoint));
+          rider.worldToLocal(pedal.getWorldPosition(pedalPoint));
           const down=side.hip.position.y-pedalPoint.y-.113;
           const ahead=pedalPoint.z-.04;
           const reach=Math.min(upper+lower-.00015,Math.hypot(down,ahead));
@@ -164,7 +169,7 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
         side.arm.rotation.set(.41*forward+.11*stride+(.10+.37*sign)*jump,
           0,sign*(.055+.10*seat+.21*jump+.10*stride));
         side.elbow.rotation.set(-.10-.38*stride-.57*jump,0,0);
-        if (seat>.001) side.solve(onBicycle ? side.bikeGrip ?? side.grip : side.grip,seat);
+        if (seat>.001) side.solve(ride?.grips[i] ?? (onBicycle ? side.bikeGrip ?? side.grip : side.grip),seat);
       }
       return seat;
     },

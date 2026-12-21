@@ -220,9 +220,9 @@
         5.949999809265137,
         -1.3899999856948853
       ],
-      "bytes": 4426644,
+      "bytes": 4470428,
       "meshes": 56,
-      "triangles": 188445
+      "triangles": 191755
     },
     "block-2-2": {
       "bounds": [
@@ -231,9 +231,9 @@
         6.150000095367432,
         49.540000915527344
       ],
-      "bytes": 2256736,
-      "meshes": 47,
-      "triangles": 120163
+      "bytes": 2318244,
+      "meshes": 62,
+      "triangles": 123586
     },
     "block-3-0": {
       "bounds": [
@@ -242,9 +242,9 @@
         57.04999923706055,
         -52.060001373291016
       ],
-      "bytes": 2891732,
+      "bytes": 2964904,
       "meshes": 32,
-      "triangles": 120996
+      "triangles": 127682
     },
     "block-3-1": {
       "bounds": [
@@ -253,9 +253,9 @@
         54.54999923706055,
         1.940000057220459
       ],
-      "bytes": 3613052,
+      "bytes": 3725136,
       "meshes": 31,
-      "triangles": 174396
+      "triangles": 183594
     },
     "block-3-2": {
       "bounds": [
@@ -264,9 +264,9 @@
         56.150001525878906,
         50.290000915527344
       ],
-      "bytes": 1117572,
-      "meshes": 32,
-      "triangles": 73965
+      "bytes": 1388000,
+      "meshes": 47,
+      "triangles": 93809
     },
     "ground": {
       "bounds": [
@@ -280,9 +280,9 @@
       "triangles": 25727
     },
     "tianfu": {
-      "bytes": 1858480,
-      "meshes": 27,
-      "triangles": 67482,
+      "bytes": 3313140,
+      "meshes": 35,
+      "triangles": 134711,
       "normalMappedMaterials": 8,
       "textureMaps": 25,
       "bounds": [
@@ -293,11 +293,11 @@
       ]
     },
     "museum": {
-      "bytes": 1723636,
-      "meshes": 32,
-      "triangles": 68330,
-      "normalMappedMaterials": 9,
-      "textureMaps": 25,
+      "bytes": 1640952,
+      "meshes": 31,
+      "triangles": 66230,
+      "normalMappedMaterials": 8,
+      "textureMaps": 22,
       "bounds": [
         -9.299034118652344,
         -33.18999481201172,

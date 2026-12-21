@@ -9,6 +9,7 @@ import type { PlayerPosition } from '../simulation/player.js';
 import type { CityScene } from './city-scene.js';
 import { createQRider } from './q-rider.ts';
 import type { VehicleId } from '../simulation/garage.js';
+import { createRideModels, spinRide } from './ride-models.ts';
 import { addTianfuRing } from './tianfu-landmarks.ts';
 import { createTianfuPavingCanvas } from './tianfu-paving.ts';
 
@@ -19,8 +20,9 @@ const GREEN = '#748f79';
 const BRASS = '#ddb65c';
 const TAU = Math.PI * 2;
 
-export function createTianfuScene(bicycle?: THREE.Group): CityScene & {
+export function createTianfuScene(loadRide?: (id: VehicleId)=>Promise<THREE.Group>): CityScene & {
   animatePlayer(deltaSeconds: number, distance: number, mounted: boolean): void;
+  prepareRide(value: VehicleId): Promise<void>;
   selectRide(value: VehicleId): void;
 } {
   const scene = new THREE.Scene();
@@ -396,13 +398,9 @@ export function createTianfuScene(bicycle?: THREE.Group): CityScene & {
   }
 
   const rider = createQRider();
-  let selectedRide: VehicleId = bicycle ? 'bicycle' : 'scooter';
-  let wheelSpin=0;
-  const wheels=['rearWheel','frontWheel'].flatMap(name=>{
-    const wheel=bicycle?.getObjectByName(name);
-    return wheel?[wheel]:[];
-  });
-  if (bicycle) { bicycle.visible=false; rider.root.add(bicycle); }
+  const rides = loadRide && createRideModels(rider.root,loadRide);
+  let selectedRide: VehicleId = loadRide ? 'bicycle' : 'scooter';
+  let wheelSpin=0, crankAngle=0;
   scene.add(rider.root);
   const shadowGeometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
   const shadowMaterial = new THREE.MeshBasicMaterial({ color: '#3d4c4a', transparent: true, opacity: 0.27, depthWrite: false });
@@ -423,7 +421,17 @@ export function createTianfuScene(bicycle?: THREE.Group): CityScene & {
   return {
     scene,
     player: rider.root,
-    selectRide(value) { selectedRide=value; },
+    prepareRide(value) { return rides?.prepare(value) ?? Promise.resolve(); },
+    selectRide(value) {
+      if (value===selectedRide) return;
+      const next=rides?.get(value);
+      if (rides && !next) throw Error('载具尚未加载');
+      const previous=rides?.get(selectedRide);
+      if (previous) previous.model.visible=false;
+      selectedRide=value;
+      wheelSpin=crankAngle=0;
+      if (next) spinRide(next,0,0);
+    },
     setPlayerTransform(position: PlayerPosition, facing: number, mounted = false) {
       centerY = tianfuGroundHeight(position.x, position.z);
       yaw = facing;
@@ -441,12 +449,14 @@ export function createTianfuScene(bicycle?: THREE.Group): CityScene & {
       sine = Math.sin(yaw);
       cosine = Math.cos(yaw);
       rider.update(deltaSeconds, distance, mounted, footHeight);
-      if (bicycle) {
-        bicycle.visible=selectedRide==='bicycle' && rider.scooter.visible;
-        if (bicycle.visible) {
-          rider.scooter.visible=false;
-          wheelSpin=(wheelSpin+distance/.326)%(2*Math.PI);
-          for (const wheel of wheels) wheel.rotation.x=wheelSpin;
+      const ride=rides?.get(selectedRide);
+      if (ride) {
+        ride.model.visible=rider.scooter.visible;
+        rider.scooter.visible=false;
+        if (mounted) {
+          wheelSpin=(wheelSpin+distance/ride.radius)%TAU;
+          if (ride.bicycle) crankAngle=(crankAngle+distance*1.37)%TAU;
+          spinRide(ride,wheelSpin,crankAngle);
         }
       }
     },
@@ -469,14 +479,7 @@ export function createTianfuScene(bicycle?: THREE.Group): CityScene & {
       }
     },
     dispose() {
-      bicycle?.traverse(node=>{
-        if (!(node instanceof THREE.Mesh)) return;
-        node.geometry.dispose();
-        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-          if (material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
-          material.dispose();
-        }
-      });
+      rides?.dispose();
       rider.dispose();
       staticGeometry.forEach((geometry) => geometry.dispose());
       labelMaterials.forEach((material) => material.dispose());

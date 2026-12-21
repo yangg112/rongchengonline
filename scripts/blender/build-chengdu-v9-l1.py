@@ -665,6 +665,7 @@ def city():
     facade_group=[(b["id"],g) for b,g in buildings if g.intersects(facade_area)
                   and "representedByParts" not in b]
     facade_index=STRtree([g for _,g in facade_group])
+    facade_heights=[lookup[key][0]["height"]["renderHeightM"]*UNIT+.052 for key,_ in facade_group]
     facades=[]
     outer_stairs=[]
     for b, g in buildings:
@@ -683,6 +684,21 @@ def city():
             continue
         if plaza.covers(p):
             counts["plazaFeatures"]+=1
+            continue
+        if args.detail and b["id"] in TOWERS:
+            south_elevation(detail,b["id"],g,top)
+            counts["southTowers"]+=1
+            continue
+        if args.detail and b["id"]=="building-210411053-0-0":
+            # The mapped building:part=roof wraps the curved tower as a thin
+            # overhang. Extruding it to ground level hid the entire facade.
+            model.group="04 | South skyline"
+            solid(g,top-.34,top,"steel","rib")
+            counts["southRoof"]+=1
+            continue
+        if args.detail and b["id"]=="building-15319059862-0-0":
+            south_podium(detail,g,top)
+            counts["southPodium"]+=1
             continue
         if oldtown.covers(p) or park.covers(p):
             row = oldtown.covers(p)
@@ -722,9 +738,11 @@ def city():
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
         if args.detail and facade_area.covers(p) and top>=.84 and g.area>=.55:
-            def exposed(x,z):
+            def exposed(x,z,upper):
+                # A podium and tower can overlap in plan. Only neighbours
+                # reaching this storey band can hide its entire elevation.
                 sample=Point(x,z)
-                return not any(facade_group[i][0]!=b["id"]
+                return not any(facade_group[i][0]!=b["id"] and facade_heights[i]>=upper-.003
                                for i in facade_index.query(sample,predicate="within"))
             if terrace is not None and terrace.area>g.area*.42:
                 bays=(detail.tianfu_frontage(g,-.006,top*.25,exposed) or 0)
@@ -916,6 +934,7 @@ if __name__=="__main__":
     if args.detail:
         sys.path.insert(0,str(Path(__file__).parent))
         from chengdu_architecture import Architecture
+        from tianfu_details import TOWERS, south_elevation, south_podium
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
     roads=landscape()
     city()

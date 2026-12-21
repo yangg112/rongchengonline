@@ -135,6 +135,20 @@ if deck:=build.get("plazaDeck"):
     frontage=faces("04 | Tianfu facade")
     count("tianfuFrontages",(len(build["tianfuFrontages"]["buildings"])>0,len(frontage)>0,
                             all(abs(f.normal.z)<.0001 and f.area>0 for _,f in frontage)))
+if build.get("fountainStudy"):
+    # Target the actual saved metal shells and glazing, not a feature count.
+    def material_probe(material,x,z,y,eps):
+        ray=Vector((x,-z,y+eps))
+        return any(tree.ray_cast(inv @ ray,inv.to_3x3() @ Vector((0,0,-1)),eps*2)[0] is not None
+                   for tree,inv in plaza_probes[material])
+    plaza_probes=defaultdict(list)
+    for obj in scene.objects:
+        if obj.type=="MESH" and obj["layer"][:2]=="05":
+            plaza_probes[obj.active_material.name].append((BVHTree.FromObject(obj,depsgraph),obj.matrix_world.inverted()))
+    count("plazaDishShells",(material_probe("verdigris",x+.33,z+.034,y,.01)
+           for x,z,y in ((4.42,-.18,.2693),(4.42,-.18,.8273),(-4.42,.18,.7772))))
+    count("plazaOpposingCanopies",(material_probe("glass",4.42+s*1.67,-.174,-.293,.01) for s in (-1,1)))
+    count("plazaBronzeCentre",(material_probe("gilt",.05,.05,.221,.002),))
 if build.get("groundRevision")==1:
     road_faces=defaultdict(list)
     bark_faces=defaultdict(list)

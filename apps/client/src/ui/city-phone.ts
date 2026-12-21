@@ -222,6 +222,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
     }
 
     content.classList.toggle('street-page',Boolean(playable && page==='map'));
+    dialog.classList.toggle('has-vehicle-list',page==='garage' && garageEnabled);
     content.scrollTop=0;
     const subordinate={orders:'本地配送',map:playable?'城西街区　↑ 北':'北向地图',wallet:'街区账户',inbox:'服务通知',garage:'本地车辆'};
     const appHeading=element('div','phone-page-heading');
@@ -501,9 +502,17 @@ export function createCityPhone(container: HTMLElement, callbacks: {
     } else if (page === 'garage' && garage) {
       const balance=profile ? Number(profile.balance) : 0;
       const current=vehicles[garage.selected];
+      function preview(id:VehicleId) {
+        const image=element('img','garage-preview');
+        image.src=import.meta.env.BASE_URL+'assets/garage/'+id+'.webp';
+        image.width=512;
+        image.height=320;
+        image.alt='';
+        return image;
+      }
       const active=element('article','phone-card garage-current');
-      active.append(element('p','phone-eyebrow','当前车辆 · '+current.kind),element('strong','',current.name),
-        element('p','phone-note',vehicle?.mounted?'已上车 · 下车后可换车':'收起后按 V 上车，按 1 / 2 / 3 调速'));
+      active.append(preview(garage.selected),element('p','phone-eyebrow',vehicle?.mounted?'骑行中 · 下车后可换车':'当前车辆 · 收起后按 V 上车'),
+        element('strong','',current.name));
       const speeds=element('div','garage-filters');
       speeds.setAttribute('aria-label','骑行速度档位');
       gears.forEach((label,i)=>{
@@ -512,7 +521,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         item.setAttribute('aria-pressed',String(i===garage!.gear));
         speeds.append(item);
       });
-      active.append(speeds,element('p','phone-note',`当前上限 ${Math.round(current.speeds[garage.gear]*3.6)} km/h`));
+      active.append(element('p','phone-note',`当前限速 ${Math.round(current.speeds[garage.gear]*3.6)} km/h`),speeds);
       const filters=element('div','garage-filters');
       filters.setAttribute('aria-label','载具分类');
       for (const kind of ['全部','自行车','电摩'] as const) {
@@ -523,7 +532,9 @@ export function createCityPhone(container: HTMLElement, callbacks: {
       filters.append(button('phone-read garage-sort',highFirst?'价格 ↓':'价格 ↑',()=>{
         highFirst=!highFirst;render();content.querySelector<HTMLElement>('.garage-sort')?.focus();
       }));
-      content.append(active,element('p','phone-eyebrow garage-balance','车辆目录 · 余额 '+number.format(balance)+' 蓉币'),filters);
+      appHeading.lastElementChild?.remove();
+      appHeading.append(element('span','garage-balance','余额 '+number.format(balance)+' 蓉币'));
+      content.append(active,filters);
       for (const [id,model] of (Object.entries(vehicles) as [VehicleId,(typeof vehicles)[VehicleId]][])
         .sort((a,b)=>(a[1].price-b[1].price)*(highFirst?-1:1))) {
         if (category!=='全部' && category!==model.kind) continue;
@@ -533,9 +544,11 @@ export function createCityPhone(container: HTMLElement, callbacks: {
           ()=>callbacks.onSelectVehicle?.(id,!owned));
         action.disabled=selected || Boolean(vehicle?.mounted) || !owned && balance<model.price;
         action.setAttribute('aria-label',action.textContent+' · '+model.name);
-        card.append(element('p','phone-eyebrow',model.kind+' · '+(model.price?model.price+' 蓉币':'免费')),
-          element('strong','',model.name),element('p','phone-note',
-            `${owned?'已拥有 · ':''}游戏最高 ${Math.round(model.speeds[2]*3.6)} km/h`),action);
+        const specs=element('div','garage-specs');
+        specs.append(element('strong','',model.name),element('p','phone-note',
+          `${owned?'已拥有':model.price+' 蓉币'} · 最高 ${Math.round(model.speeds[2]*3.6)} km/h`));
+        card.classList.toggle('is-equipped',selected);
+        card.append(preview(id),specs,action);
         content.append(card);
       }
     } else {

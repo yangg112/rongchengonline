@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
+import {vehicles} from '../apps/client/src/simulation/garage.ts';
 
 // v9 GLBs share external textures. Loading a mesh without its images can still
 // succeed, so verify the browser's actual production files after Vite builds.
 export function checkV9Surfaces(root) {
   const manifest = JSON.parse(readFileSync(join(root,'runtime.json'),'utf8'));
   const surfaces = new Set();
-  const models = [...Object.keys(manifest.chunks),'courier','bicycle','scooter'];
+  const models = [...Object.keys(manifest.chunks),'courier',...Object.keys(vehicles)];
   for (const id of models) {
     assert.match(id,/^[\w-]+$/);
     const name = id+'.glb';

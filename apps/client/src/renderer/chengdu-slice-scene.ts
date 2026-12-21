@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SliceData, SliceZone } from '../simulation/chengdu-slice.js';
 import { SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { CityScene } from './city-scene.js';
-import { createAssetLoader, loadBicycle, riderDimensions, routeAssetRoot, scooterDimensions } from './chengdu-assets.js';
+import { createAssetLoader, loadRide, riderDimensions, routeAssetRoot } from './chengdu-assets.js';
 import type { VehicleId } from '../simulation/garage.js';
 import { selectLruEvictions } from './chunk-lru.js';
+import { createRideModels, spinRide } from './ride-models.js';
 
 const signageFontFamily = 'Rongcheng Noto Sans SC';
 let signageFontReady: Promise<void> | undefined;
@@ -164,6 +165,7 @@ export async function loadSliceData(): Promise<SliceData> {
 export interface SliceScene extends CityScene {
   animatePlayer(delta: number, distance: number, mounted: boolean): void;
   prepareAt(x: number, z: number): Promise<void>;
+  prepareRide(value: VehicleId): Promise<void>;
   selectRide(value: VehicleId): void;
 }
 
@@ -265,19 +267,17 @@ export async function createSliceScene(
   };
   const player = new THREE.Group();
   scene.add(player);
-  const [rider, scooter, bicycle] = await Promise.all([
+  const rides = createRideModels(player,loadRide);
+  const [rider] = await Promise.all([
     loadAsset('rider.glb', [0, 0, 0], riderDimensions).then((model) => model.scene),
-    loadAsset('scooter.glb', [0, 0, 0], scooterDimensions).then((model) => model.scene),
-    loadBicycle(),
+    rides.prepare('bicycle'),
     ...data.zones.filter((zone) => distanceToZone(SLICE_ORIGIN.x, SLICE_ORIGIN.z, zone) < 14).map(loadZone),
   ]);
   const pivot = (name: string) => rider.getObjectByName(name);
   const leftArm = pivot('leftArm'), rightArm = pivot('rightArm');
   const leftLeg = pivot('leftLeg'), rightLeg = pivot('rightLeg');
-  player.add(rider, scooter, bicycle);
-  scooter.visible = bicycle.visible = false;
-  let selectedRide: VehicleId = 'bicycle', wheelSpin = 0;
-  const wheels=['rearWheel','frontWheel'].map(name=>bicycle.getObjectByName(name)!);
+  player.add(rider);
+  let selectedRide: VehicleId = 'bicycle', wheelSpin = 0, crankAngle = 0;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 18),
     new THREE.MeshBasicMaterial({ color: '#5a534b', depthWrite: false, transparent: true, opacity: .22 }));
   shadow.rotation.x = -Math.PI / 2;
@@ -339,7 +339,16 @@ export async function createSliceScene(
   }
   return {
     scene, player,
-    selectRide(value) { selectedRide=value; },
+    prepareRide: rides.prepare,
+    selectRide(value) {
+      if (value===selectedRide) return;
+      const next=rides.get(value);
+      if (!next) throw Error('载具尚未加载');
+      rides.get(selectedRide)!.model.visible=false;
+      selectedRide=value;
+      wheelSpin=crankAngle=0;
+      spinRide(next,0,0);
+    },
     async prepareAt(x, z) {
       targetX = x;
       targetZ = z;
@@ -361,15 +370,16 @@ export async function createSliceScene(
       const smoothing = 1 - Math.exp(-15 * delta);
       stride += ((mounted ? 0 : Math.min(1, distance / Math.max(.001, delta * 2))) - stride) * smoothing;
       seat += ((mounted ? 1 : 0) - seat) * smoothing;
-      scooter.visible = selectedRide==='scooter' && (mounted || seat>.12);
-      bicycle.visible = selectedRide==='bicycle' && (mounted || seat>.12);
-      if (mounted && bicycle.visible) {
-        wheelSpin=(wheelSpin+distance/.326)%(2*Math.PI);
-        for (const wheel of wheels) wheel.rotation.x=wheelSpin;
+      const ride=rides.get(selectedRide)!;
+      ride.model.visible=mounted || seat>.12;
+      if (mounted) {
+        wheelSpin=(wheelSpin+distance/ride.radius)%(2*Math.PI);
+        if (ride.bicycle) crankAngle=(crankAngle+distance*1.37)%(2*Math.PI);
+        spinRide(ride,wheelSpin,crankAngle);
       }
       if (distance > .0001) phase += distance * 6.1;
       const swing = Math.sin(phase) * stride;
-      rider.position.set(0, .23 * seat + .033 * Math.abs(swing), (selectedRide==='bicycle'?-.20:-.29) * seat);
+      rider.position.set(0, .23 * seat + .033 * Math.abs(swing), (ride.bicycle?-.20:-.29) * seat);
       if (leftLeg && rightLeg) {
         leftLeg.rotation.x = swing * .57 - .94 * seat;
         rightLeg.rotation.x = -swing * .57 - .94 * seat;
@@ -389,6 +399,7 @@ export async function createSliceScene(
     withVehicleWarmup(draw) { draw(); },
     dispose() {
       disposed = true;
+      rides.dispose();
       disposeMeshes(scene);
       atlas.dispose();
       signMaterial.dispose();

@@ -121,6 +121,11 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   renderer.setPixelRatio(baseRatio);
   renderer.shadowMap.enabled = Boolean((slice || playable) && !mobile);
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  if (playableScene) {
+    playableScene.configureDaylight(Boolean(context),renderer);
+    // Count all passes, including the projected rider and the reflecting pond.
+    renderer.info.autoReset=false;
+  }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = playable ? .98 : 1.08;
@@ -129,7 +134,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   container.append(renderer.domElement);
 
   const soloCity = endpoint ? undefined : playableScene ?? slice ??
-    createTianfuScene(await import('../renderer/chengdu-assets.js').then(assets=>assets.loadBicycle()));
+    createTianfuScene((await import('../renderer/chengdu-assets.js')).loadRide);
   const city = soloCity ?? createCityScene();
   // The chase camera stays metres from the rider. Use that room to improve
   // depth precision where distant facade glass and stone meet.
@@ -154,7 +159,10 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   const motion = playable && createLocomotion(playable.navigation,player,
     () => local?.garage ? rideLimit(local.garage) : cityMovementSpeed(player.mounted,player.vehicleUpgraded));
   if (motion) playableScene!.bindMotion(motion);
-  if (local) soloCity?.selectRide(local.garage.selected);
+  if (local && soloCity) {
+    await soloCity.prepareRide(local.garage.selected);
+    soloCity.selectRide(local.garage.selected);
+  }
   if (slice || playableScene) {
     // Restore the saved neighborhood before presenting the first frame.
     await (playableScene ?? slice)!.prepareAt(player.position.x,player.position.z);
@@ -171,6 +179,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let deliveryNotice = '';
   let upgradeNotice = '';
   let garageNotice = '';
+  let garageLoading = false;
   let mountNotice = '';
   let pendingAction: ReturnType<typeof setTimeout> | undefined;
   let pendingMount: { mounted: boolean; timeout: ReturnType<typeof setTimeout> } | undefined;
@@ -186,14 +195,33 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     },
     onCommand: sendDelivery,
     onNavigate:goal=>routeGuide?.select(goal),
-    ...(local && {
-      onSelectVehicle:(id,buy):void=>{
-        const error=local.selectVehicle(id,buy,phone.open);
-        garageNotice=error ? vehicleErrorText(error,true) : '';
-        if (!error) {
-          deliveryProfile=local.dispatch({action:'sync'},phone.open).profile;
-          soloCity?.selectRide(local.garage.selected);
+    ...(local && soloCity && {
+      onSelectVehicle:async (id,buy)=>{
+        if (garageLoading) return;
+        const precheck=local.validateVehicleSelection(id,buy,phone.open);
+        if (precheck) {
+          garageNotice=vehicleErrorText(precheck,true);
+          refreshPhone();
+          return;
         }
+        garageLoading=true;
+        garageNotice='正在载入 · '+vehicles[id].name;
+        refreshPhone();
+        try {
+          // Charge only after the requested model and animation hierarchy validate.
+          await soloCity.prepareRide(id);
+          if (isDisposed) return;
+          const error=local.selectVehicle(id,buy,phone.open);
+          garageNotice=error ? vehicleErrorText(error,true) : '';
+          if (!error) {
+            soloCity.selectRide(id);
+            deliveryProfile=local.dispatch({action:'sync'},phone.open).profile;
+          }
+        } catch (error) {
+          console.warn('无法载入车库车型',error);
+          garageNotice='车模载入失败，请重试 · '+vehicles[id].name;
+        } finally { garageLoading=false; }
+        if (isDisposed) return;
         refreshVehicleHud();
         refreshPhone();
       },
@@ -527,6 +555,10 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     }
     updateFollowCamera(camera,player.position,playable ? viewYaw : Math.PI-player.facing,simulationDelta,cameraState,
       motion?.cameraHeight ?? (soloCity ? groundHeight(player.position.x, player.position.z) : 0), soloCity ? cameraProfile : undefined);
+    if (playableScene) {
+      renderer.info.reset();
+      playableScene.drawShadow(renderer,camera);
+    }
     if (prepareRenderResources) {
       city.withVehicleWarmup(() => {
         marker.withWarmup(() => renderer.render(city.scene, camera));

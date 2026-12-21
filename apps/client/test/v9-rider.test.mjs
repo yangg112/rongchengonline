@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createCourier} from '../src/renderer/courier.ts';
+import {bindRide,spinRide} from '../src/renderer/ride-models.ts';
 
 // Decode the actual compressed vertices and transforms. Image decoding and
 // shader compilation are checked separately in the WebGL browser run.
@@ -107,3 +108,38 @@ test('bicycle wheels keep contact and the courier follows the real grips and spi
   assert.ok(gripError<.007,'peak grip error '+gripError);
   assert.ok(footGap<.025 && footOffset<.045,JSON.stringify({footGap,footOffset}));
 });
+
+for (const [id, bicycle] of [['cargo',true],['gravel',true],['touring',false]]) {
+  test(`${id} decodes to its own metre-scale geometry and holds the live ride anchors`,async()=>{
+    const [rider,scooter,model]=await Promise.all(['courier','scooter',id].map(actor));
+    const stage=new THREE.Group();
+    stage.add(rider,scooter,model);
+    const ride=bindRide(model,bicycle);
+    const courier=createCourier(rider,scooter);
+    const bbox=new THREE.Box3().setFromObject(model,true);
+    const expected=bicycle ? [.49,.91,1.752] : [.622,1,1.8];
+    assert.ok(Math.abs(bbox.min.y)<.001);
+    for (const [i,side] of bbox.getSize(new THREE.Vector3()).toArray().entries()) {
+      assert.ok(Math.abs(side-expected[i])<.003,id+' dimensions');
+    }
+    let tris=0, error=0;
+    model.traverse(part=>{
+      if (!part.isMesh) return;
+      if (part.material.name==='Smoked windscreen') assert.ok(part.material.transparent);
+      else assert.ok(part.material.map && part.material.roughnessMap && part.material.metalnessMap);
+      tris+=part.geometry.index.count/3;
+    });
+    assert.ok(tris>2400 && tris<8000);
+    for (let i=0;i<145;i++) {
+      const angle=i*Math.PI/64;
+      ride.steering.rotation.y=.26*Math.sin(angle);
+      spinRide(ride,angle,angle);
+      courier.pose(1/60,8/60,true,undefined,0,bicycle,ride);
+      if (i>80) error=Math.max(error,courier.gripError());
+      for (const wheel of [ride.frontWheel,ride.rearWheel]) {
+        assert.ok(Math.abs(new THREE.Box3().setFromObject(wheel,true).min.y)<.002,id+' wheel contact');
+      }
+    }
+    assert.ok(error<.007,id+' peak grip error '+error);
+  });
+}

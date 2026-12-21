@@ -12,6 +12,7 @@ from shapely.geometry import Point, LineString, Polygon, box
 from shapely.affinity import rotate, translate
 from shapely.ops import nearest_points
 
+from tianfu_details import east_gallery, fountain, lamp, medallion, west_pool_edge, south_canopy
 from chengdu_street_details import FRONTAGES, Frontage, tea_gate, tea_table
 
 
@@ -43,6 +44,7 @@ SURFACES = {
     "low":("ceramic",3.2), "mid":("pale",4.6), "terrace":("apron",4.6),
 }
 PALETTE = {
+    "verdigris":"7c9687","smoke":"354e65","ginkgo":"e8b94f","azalea":"a22e39",
     "granite":"894e48","granitejoint":"ab786c","screen":"655448","fold":"99714e",
     "atrium":"5d7885","canopy":"38716f",
     "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
@@ -132,10 +134,10 @@ class Architecture:
         for key,m in mats.items():
             tree=m.node_tree
             shader=tree.nodes.get("Principled BSDF")
-            if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper","screen","fold"]:
+            if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper","screen","fold","verdigris"]:
                 shader.inputs["Metallic"].default_value=.65
                 shader.inputs["Roughness"].default_value=.27
-            if key in ["skylight","glass","mirror","pooltile","atrium","canopy"]:
+            if key in ["skylight","glass","mirror","pooltile","atrium","canopy","smoke"]:
                 shader.inputs["Metallic"].default_value=.43
                 shader.inputs["Roughness"].default_value=.18
                 shader.inputs["Coat Weight"].default_value=.35
@@ -317,13 +319,14 @@ class Architecture:
             x=-3.63+i*.685
             z=-22.344-.017*x
             self.block(x,-22.90,.145,.16,.17,1.69,"gallery")
-            for low,high,r,mat in [(.17,.35,.102,"redstone"),(.35,.38,.11,"sill"),(.38,1.50,.091,"portico"),
-                                      (1.50,1.54,.095,"sill"),(1.54,1.63,.109,"porcelain"),
-                                      (1.63,1.665,.119,"sill"),(1.665,1.70,.13,"porcelain")]:
+            for low,high,r,mat in [(.17,.35,.102,"redstone"),(.35,.38,.11,"sill"),(.38,1.448,.084,"portico"),
+                                      (1.448,1.475,.093,"sill"),(1.475,1.49,.103,"porcelain")]:
                 self.circle(x,z,r,low,high,mat,20)
-            for k in range(12):
-                t=tau*k/12
-                self.circle(x+.106*cos(t),z+.106*sin(t),.008,1.54,1.63,"rib",8)
+            for y,w,h,m in [(1.49,.202,1.625,"sill"),(1.625,.226,1.651,"porcelain"),(1.651,.253,1.689,"sill")]:
+                self.block(x,z,w,w,y,h,m)
+            for k in range(-3,4):
+                self.block(x+k*.027,z+.102,.011,.016,1.497,1.626,"porcelain")
+                self.block(x+k*.027,z+.106,.008,.012,1.486,1.512,"sill")
             self.stats["museumColumns"]+=1
         for i in range(9):
             mx=-3.2875+i*.685
@@ -772,27 +775,6 @@ class Architecture:
         self.report["sichuanLibraryExterior"]={"source":"v9 composite footprint and local library photos; elevation inferred",
             "towerFootprints":self.LIBRARY_TOWERS,"consolidatedOverlappingParts":len(self.LIBRARY_PARTS)}
 
-    def spiral(self,x,z,y,scale):
-        # Generic helical fountain silhouette, without sculpted motifs or ornamental reliefs.
-        self.circle(x,z,.36*scale,y,y+.052,"patina")
-        self.circle(x,z,.123*scale,y,y+.87*scale,"patina",32)
-        self.circle(x,z,.044*scale,y+.84*scale,y+1.338*scale,"brass",24)
-        for i in range(14):
-            self.rim(x,z,.13*scale,.022,y+.05*i*scale,y+(.05*i+.017)*scale,"gilt",36)
-        for level in (.28,.85):
-            self.rod((x,z,y+(level-.095)*scale),(x,z,y+level*scale),.156*scale,"brass",48,.395*scale)
-            self.rim(x,z,.407*scale,.049,y+level*scale,y+(level+.028)*scale,"gilt",64)
-        def curve(t,v,dr=0):
-            r=(.455-.29*t+dr)*scale
-            a=1.7-t*tau*1.78
-            return (x+cos(a)*r,z+sin(a)*r,y+(.311+t*1.21+v)*scale)
-        for i in range(112):
-            t,u=i/112,(i+1)/112
-            self.face("brass",[curve(t,0),curve(t,.079),curve(u,.079),curve(u,0)])
-            self.face("gilt",[curve(t,.079),curve(t,.079,-.073),curve(u,.079,-.073),curve(u,.079)])
-            self.rod(curve(t,0),curve(u,0),.008,"gilt",4)
-        self.rod(curve(1,.015),(x,z,y+1.334*scale),.037,"gilt",9,.027)
-
     def plaza(self):
         self.model.group="05 | Tianfu Square"
         h=.067
@@ -802,9 +784,14 @@ class Architecture:
         # Partition a single flush deck. The repeating stone joints are sampled
         # in the texture mip chain, with no separate radial triangles to shimmer.
         deck=self.square.difference(self.pit)
-        dark=disk.intersection(box(-10,0,10,10)).union(right).difference(left).intersection(deck)
-        border=union_all([s.difference(s.buffer(-.035)) for s in (dark,disk)]).intersection(deck)
-        regions={"plaza-border":border, "plaza-inlay":dark.difference(border),
+        # The two sweeps meet at the centre of the paired courts. Intersect
+        # their common tangent with the outer disc, with no straight mid-line.
+        arc=oval(-3.55,.145,3.55,192)
+        reverse=oval(3.55,-.145,3.55,192)
+        half=Polygon([(-10,.408),(10,-.408),(10,11),(-10,11)])
+        dark=disk.intersection(half).union(reverse).difference(arc).intersection(deck)
+        border=union_all([s.difference(s.buffer(-.035)) for s in (dark,disk,left,right)]).intersection(deck)
+        regions={"plaza-border":border, "plaza-inlay":dark.difference(border).difference(left),
                  "stone":left.intersection(deck).difference(border)}
         regions["paving"]=deck.difference(union_all(list(regions.values())))
         assert abs(sum(g.area for g in regions.values())-deck.area)<1e-7
@@ -814,10 +801,10 @@ class Architecture:
                                   "radialGeometry":False,"surfaces":list(regions)}
         x,z=4.42,-.18
         self.circle(x,z,2.692,-.79,-.618,"paving",128)
-        self.rim(x,z,2.696,.074,-.62,.072,"redstone",128)
+        self.rim(x,z,2.696,.021,-.62,.072,"redstone",128)
         self.rim(x,z,2.627,.036,-.612,-.191,"mirror",128)
         for r,y in [(2.605,-.18),(2.604,-.145),(2.615,.052),(2.63,.178)]:
-            self.rim(x,z,r,.022,y,y+.017,"brass" if y<0 else "rail",128)
+            self.rim(x,z,r,.022,y,y+.017,"brass" if y<0 else "patina",128)
         for i in range(100):
             a=tau*i/100
             u,v=x+2.581*cos(a),z+2.581*sin(a)
@@ -826,36 +813,19 @@ class Architecture:
                 self.circle(u,v,.034,-.617,-.17,"sill",8)
             if not i%2:
                 self.circle(x+2.62*cos(a),z+2.62*sin(a),.01,.056,.18,"rail",6)
-        # Two sloping annular glazed belts divided by real radial and concentric frames.
-        self.arch_ring(x,z,.61,-.498,1.48,-.613,"glass")
-        self.arch_ring(x,z,1.88,-.612,2.35,-.612,"skylight")
-        for i in range(72):
-            a=tau*i/72
-            def pt(r,y):
-                return x+r*cos(a),z+r*sin(a),y
-            for r1,y1,r2,y2 in [(.61,-.49,1.48,-.606),(1.88,-.606,2.35,-.606)]:
-                self.rod(pt(r1,y1),pt(r2,y2),.0065,"steel",4)
-        for j in range(7):
-            self.rim(x,z,.61+.144*j,.015,-.51-.019*j,-.49-.019*j,"steel")
-        self.circle(x,z,.612,-.61,-.49,"mirror",72)
-        self.spiral(x,z,-.49,1.01)
+        east_gallery(self,x,z)
+        fountain(self,x,z,-.484,True)
         x,z=-4.42,.18
-        self.circle(x,z,2.52,.073,.09,"basalt")
-        self.circle(x,z,2.36,.09,.104,"pool")
-        for j in range(5):
-            self.rim(x,z,2.39-.325*j,.042,.103,.121+.012*j,"steel" if j%2 else "basalt")
-        self.spiral(x,z,.114,.91)
-        for j in range(46):
-            a=tau*j/46
-            p=x+1.94*cos(a),z+1.94*sin(a)
-            self.rod((*p,.111),(*p,.25+.05*cos(6*a)),.013,"skylight",6,.006)
-        self.circle(0,0,.89,.077,.097,"basalt")
-        self.circle(0,0,.793,.095,.126,"pool")
-        self.circle(0,0,.64,.124,.176,"brass")
-        self.rim(0,0,.644,.032,.176,.19,"sill")
-        for j in range(24):
-            a=tau*j/24
-            self.circle(.727*cos(a),.727*sin(a),.012,.12,.169,"skylight",8)
+        self.circle(x,z,2.52,h,.083,"basalt",144)
+        self.circle(x,z,2.475,.083,.102,"patina",144)
+        self.circle(x,z,2.423,.102,.106,"pool",144)
+        self.rim(x,z,2.49,.068,.097,.132,"basalt",144)
+        self.rim(x,z,2.49,.069,.132,.143,"patina",144)
+        self.rim(x,z,1.17,.038,.106,.145,"patina",96)
+        self.circle(x,z,.335,.106,.145,"basalt")
+        west_pool_edge(self,x,z)
+        fountain(self,x,z,.145,False)
+        medallion(self)
         for sign in (-1,1):
             for end in (-1,1):
                 q=box(min(5.5*sign,9.65*sign),min(end*1.0,end*6.24),
@@ -863,8 +833,47 @@ class Architecture:
                 q=q.difference(disk.buffer(.22)).difference(left.union(right).buffer(.14))
                 self.solid(q,h,.133,"stone","moss")
                 self.solid(q.difference(q.buffer(-.155)),.133,.172,"garden")
-                self.band(q,.066,.175,"bloom")
-                self.block(sign*6.35,8.085 if end>0 else -7.055,8.5,1.01 if end>0 else .67,h,.17,"moss")
+                self.band(q,.072,.175,"azalea")
+                self.band(q.buffer(-.072),.061,.175,"ginkgo")
+                # Keep planting on the actual curved perimeter.
+                for panel in polys(q.buffer(-.088)):
+                    path=panel.exterior
+                    for i in range(round(path.length/.055)):
+                        pt=path.interpolate(i*.055)
+                        for k in range(3):
+                            y=.178+.008*sin(2.41*i+k)
+                            u,v=pt.x+.031*cos(1.42*i+2*k),pt.y+.03*sin(1.42*i+2*k)
+                            self.face("ginkgo" if (k+i//15)%3 else "azalea",
+                                [(u-.022,v,y),(u,v+.016,y+.014),(u+.022,v,y),(u,v-.018,y+.007)])
+                # Bronze rail along the grass, with a round boss in each bay.
+                z=end*6.23
+                for j in range(26):
+                    u=sign*(5.56+j*.157)
+                    self.block(u,z,.009,.009,.14,.235,"patina")
+                    if j!=25:
+                        for y in (.182,.221):
+                            self.block(u+sign*.0785,z,.157,.006,y,y+.004,"patina")
+                        mid=u+sign*.0785
+                        self.rod((mid,z-.006,.201),(mid,z+.006,.201),.016,"brass",12)
+                        for d in (-1,1):
+                            self.block(mid+.043*d,z,.006,.005,.182,.221,"patina")
+                # The side of the grass bed is a stone retaining edge.
+                row=8.085 if end>0 else -7.055
+                depth=1.01 if end>0 else .67
+                self.block(sign*6.35,row,8.5,depth,h,.122,"stone")
+                self.block(sign*6.35,row,8.46,depth-.04,.122,.17,"garden","moss")
+                # Break up both hedgerow edges into low staggered flower
+                # heads. Keep openings and their navigation surfaces clear.
+                for j in range(186):
+                    u=sign*(2.16+j*.045)
+                    for s in (-1,1):
+                        for k in range(3):
+                            x=u+.016*sin(j*4.83+k)
+                            z=row+s*(depth*.5-.043-.036*k+.009*cos(j*1.392))
+                            y=.173+.009*cos(j*2.65+k)
+                            key="ginkgo" if (j//15+k)%5==0 else "azalea" if (j+k)%3 else "leaf"
+                            self.face(key,[(x-.028,z,.17),(x,z+.022,y+.016),
+                                           (x+.027,z,.17),(x,z-.02,y+.011)])
             for j in range(16):
                 u=sign*(2.18+.51*j)
                 self.block(u,-7.09,.49,.25,.17,.34,"glass")
@@ -881,15 +890,16 @@ class Architecture:
                 self.circle(sign*10.395,-5.6+j*1.84,.062,.79,.827,"cotton",12)
         for b,g in self.lookup.values():
             if self.square.covers(g.representative_point()) and g.centroid.y>8:
-                self.solid(g,.05,.41,"glass","metal")
-        self.report["plazaMotifs"]="Open eastern well with sunken gallery, western pool, central medallion"
+                south_canopy(self,g,h)
+        self.report["plazaMotifs"]="East twin dishes and split crescent canopies, single west bowl, convex centre"
+        self.report["estimatedDetails"].append("R7 plaza fountain height, patinated metal, gallery roof, planting and lamp bays based on exterior photos")
 
     def tianfu_frontage(self, footprint, base, top, exposed):
         """Detail exterior elevations over the traced outline and existing height."""
         # A game elevation estimated from the local references and footprint
         # proportions. The same tint family is kept across the whole elevation.
         floor=.37
-        count=min(25,max(2,round((top-base)/floor)))
+        count=min(48,max(2,round((top-base)/floor)))
         step=(top-base-.11)/count
         if step<.2:
             return None
@@ -902,7 +912,7 @@ class Architecture:
                 length=math.hypot(dx,dz)
                 if length<.46:
                     continue
-                if not exposed((ax+bx)/2-dz/length*.022,(az+bz)/2+dx/length*.022):
+                if not exposed((ax+bx)/2-dz/length*.022,(az+bz)/2+dx/length*.022,top):
                     continue
                 n=max(1,round(length/(.31 if tall else .37)))
                 width=length/n

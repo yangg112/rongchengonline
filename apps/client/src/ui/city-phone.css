@@ -123,14 +123,38 @@
   border-bottom: 1px solid var(--phone-line);
 }
 .phone-apps.has-garage { grid-template-columns:repeat(5,minmax(0,1fr)); }
-.garage-current { background:#edf2ea; }
-.garage-current strong { display:block; margin-bottom:5px; }
-.garage-balance { margin-bottom:3px; }
+.garage-current.phone-card {
+  display:grid; grid-template-columns:minmax(0,1fr) 43%; align-items:center;
+  padding:13px 15px; margin-bottom:14px; border:none; color:#fffaf0;
+  background:radial-gradient(ellipse at 75% 80%,#65928a50,transparent 52%),linear-gradient(130deg,#173632,#305950);
+}
+.garage-current .garage-preview { grid-column:2; grid-row:1/5; width:100%; height:auto; }
+.garage-current strong { font-size:19px; letter-spacing:.02em; }
+.garage-current .phone-eyebrow { color:#f7d9ab; margin:0 0 2px; }
+.garage-current .phone-note { color:#d4e8df; margin:3px 0 8px; font-variant-numeric:tabular-nums; }
+.garage-current .garage-filters { margin:0; }
+.garage-current .garage-filters .phone-read {
+  background:#ffffff12; color:#e7f3f0; border-color:#ffffff40; min-height:28px; font-size:12px;
+}
+.garage-current .garage-filters .phone-read[aria-pressed="true"] { color:#153f39; background:#fff2d5; }
+.phone-page-heading .garage-balance { font-variant-numeric:tabular-nums; font-size:13px; color:#89521a; }
 .garage-filters { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 8px; }
 .garage-filters .phone-read { margin:0; min-height:34px; }
 .garage-filters [aria-pressed="true"] { background:var(--phone-green); border-color:var(--phone-green); color:white; }
 .garage-sort { margin-inline-start:auto !important; }
-.garage-vehicle .phone-action { margin-bottom:0; }
+.garage-vehicle.phone-card {
+  display:grid; grid-template-columns:24% 1fr auto; gap:10px; align-items:center;
+  border-radius:11px; padding:6px 10px; margin-bottom:6px;
+}
+.garage-vehicle.is-equipped { border-color:#75aaa0; background:#ecf5ee; }
+.garage-vehicle .garage-preview { width:100%; height:auto; max-height:62px; object-fit:contain; }
+.garage-specs strong { font-size:14px; line-height:1.65; }
+.garage-specs .phone-note { font-size:12px; margin:0; font-variant-numeric:tabular-nums; }
+.garage-vehicle .phone-action { width:auto; min-height:34px; padding:6px 10px; font-size:12px; margin:0; }
+.garage-vehicle.is-equipped .phone-action:disabled { background:transparent; color:var(--phone-green); }
+@media (min-width:760px) {
+  .city-phone.has-vehicle-list { width:min(454px,47vw); height:min(858px,calc(100dvh - 48px)); }
+}
 
 .phone-app {
   position: relative;

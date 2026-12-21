@@ -5,7 +5,7 @@ import {
 import { wrapAngle, type PlayerState } from './player.ts';
 import { canStandInTianfu, TIANFU_ROUTES } from './tianfu-layout.ts';
 import { SLICE_ROUTES } from './chengdu-slice.ts';
-import { isVehicleId, restoreGarage, vehicles, type GarageState, type RideGear } from './garage.ts';
+import { isVehicleId, restoreGarage, vehicles, type GarageState, type RideGear, type VehicleId } from './garage.ts';
 
 export const LOCAL_SAVE_KEY = 'rongcheng.solo.v1';
 
@@ -204,15 +204,22 @@ export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage,
     return { profile: profile(), ...(error ? { error } : {}), ...(command.action === 'upgrade_vehicle' ? { vehicleUpgrade: true } : {}) };
   }
 
-  function selectVehicle(id: unknown, buy: boolean, phoneOpen: boolean): string | undefined {
-    if (!layout || !isVehicleId(id)) return 'vehicle_unavailable';
+  function validateVehicleSelection(id: VehicleId, buy: boolean, phoneOpen: boolean): string | undefined {
+    if (!layout) return 'vehicle_unavailable';
     if (!phoneOpen) return 'phone_closed';
     if (player.mounted) return 'vehicle_mounted';
     if (!garage.owned.includes(id)) {
       if (!buy) return 'vehicle_unavailable';
-      const price=vehicles[id].price;
-      if (saved.balance<price) return 'insufficient_funds';
-      saved.balance-=price;
+      if (saved.balance<vehicles[id].price) return 'insufficient_funds';
+    }
+  }
+
+  function selectVehicle(id: unknown, buy: boolean, phoneOpen: boolean): string | undefined {
+    if (!isVehicleId(id)) return 'vehicle_unavailable';
+    const error=validateVehicleSelection(id,buy,phoneOpen);
+    if (error) return error;
+    if (!garage.owned.includes(id)) {
+      saved.balance-=vehicles[id].price;
       garage.owned.push(id);
     }
     garage.selected=id;
@@ -223,6 +230,6 @@ export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage,
     garage.gear=gear;
     save();
   }
-  return { dispatch, nextRoute, updateDeadline, save, garage, selectVehicle, selectGear,
+  return { dispatch, nextRoute, updateDeadline, save, garage, validateVehicleSelection, selectVehicle, selectGear,
     get canSave() { return storageAvailable; } };
 }

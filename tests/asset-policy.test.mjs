@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {checkV9Surfaces} from '../tools/check-v9-surfaces.mjs';
+import {vehicles} from '../apps/client/src/simulation/garage.ts';
 
 test('shared browser textures must exist and match their content-addressed GLB references', t => {
   const root=mkdtempSync(join(tmpdir(),'rongcheng-surfaces-'));
@@ -22,12 +23,12 @@ test('shared browser textures must exist and match their content-addressed GLB r
   header.write('JSON',16);
   const file=Buffer.concat([header,json]);
   writeFileSync(join(root,'runtime.json'),JSON.stringify({chunks:{ground:{bytes:file.length}},textureBytes:data.length}));
-  for (const id of ['ground','courier','bicycle','scooter']) writeFileSync(join(root,id+'.glb'),file);
+  for (const id of ['ground','courier',...Object.keys(vehicles)]) writeFileSync(join(root,id+'.glb'),file);
   assert.throws(()=>checkV9Surfaces(root),{code:'ENOENT'});
   writeFileSync(join(root,uri),'changed');
   assert.throws(()=>checkV9Surfaces(root),/digest mismatch/);
   writeFileSync(join(root,uri),data);
-  assert.deepEqual(checkV9Surfaces(root),{models:4,surfaces:1,bytes:data.length});
+  assert.deepEqual(checkV9Surfaces(root),{models:2+Object.keys(vehicles).length,surfaces:1,bytes:data.length});
 });
 
 test('asset size is informational while local references still fail index and build checks', t => {

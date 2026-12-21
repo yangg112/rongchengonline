@@ -1,6 +1,6 @@
 # Asset source and license register
 
-Checked on 2026-12-20. This file records assets that are actually present and separates them from sources that are only candidates. Full URLs, intended use, access status, and credential needs are in [`../data-sources-manifest.json`](../data-sources-manifest.json).
+Checked on 2026-12-22. This file records assets that are actually present and separates them from sources that are only candidates. Full URLs, intended use, access status, and credential needs are in [`../data-sources-manifest.json`](../data-sources-manifest.json).
 
 ## Imported assets
 
@@ -44,6 +44,46 @@ The images below stay in the ignored directory `references/private/v9-architectu
 | [Tianfu Square 20260513-2.jpg](https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-2.jpg) | Suicasmo | CC0-1.0 | r5-tf-43.jpg |
 | [Tianfu Square 20260513-3.jpg](https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-3.jpg) | Suicasmo | CC0-1.0 | r5-tf-44.jpg |
 
+## Tianfu Square surface and elevation studies · r7
+
+The following 22 Commons photographs are stored only in the ignored folder `references/private/v9-architecture/r7/`. Each local filename links to its Commons file page. The license applies to the photograph. Only exterior form, material relationships and visual proportions were examined. Dates are the reported capture dates. The archive images do not establish a current fountain schedule. No original photograph, crop or derivative image is included in game assets or Git.
+
+| Local file and source | Date | Photographer | File license | Reference detail |
+| --- | --- | --- | --- | --- |
+| [88.jpg](https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2024-07-23.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Upper and lower saucer rims, silver central shaft and three gold flutes |
+| [89.jpg](https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2025-02-28_01.jpg) | 2025-02-28 | Kcx36 | CC-BY-SA-4.0 | Sunken court rim, parapet and transparent roof joints |
+| [90.jpg](https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2025-02-28_02.jpg) | 2025-02-28 | Kcx36 | CC-BY-SA-4.0 | Stair railing profile, glass canopy slope and paving |
+| [91.jpg](https://commons.wikimedia.org/wiki/File:天府广场下沉广场_2025-02-28_03.jpg) | 2025-02-28 | Kcx36 | CC-BY-SA-4.0 | Relative proportions of the eastern fountain, facing curved portals and small lower basin |
+| [101.jpg](https://commons.wikimedia.org/wiki/File:青羊_天府广场_03.jpg) | 2023-08-14 | Liuxingy | CC-BY-SA-4.0 | Eastern pedestal and circular basin seen from the stairs |
+| [83.jpg](https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_03.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Western single saucer, stepped pool wall and ramp-side opening |
+| [100.jpg](https://commons.wikimedia.org/wiki/File:青羊_天府广场_02.jpg) | 2023-08-14 | Liuxingy | CC-BY-SA-4.0 | Western ribbon return, nozzle spacing and dark pool rim |
+| [70.jpg](https://commons.wikimedia.org/wiki/File:天府广场_-_2024-05-25_01.jpg) | 2024-05-25 | 瑞丽江的河水 | CC-BY-SA-4.0 | Garden railing modules, circular metal bosses, flower borders and street elevation |
+| [71.jpg](https://commons.wikimedia.org/wiki/File:天府广场_-_2024-05-25_02.jpg) | 2024-05-25 | 瑞丽江的河水 | CC-BY-SA-4.0 | Curved lawn corners, flower band and plaza edge |
+| [99.jpg](https://commons.wikimedia.org/wiki/File:青羊_天府广场_01.jpg) | 2023-08-14 | Liuxingy | CC-BY-SA-4.0 | Central medallion side profile, south axis street lamps and skyline |
+| [81.jpg](https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_01.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Curved curtain wall and adjoining high-rise silhouette |
+| [82.jpg](https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_02.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Low display planting and stone paving at street level |
+| [84.jpg](https://commons.wikimedia.org/wiki/File:天府广场_2024-07-23_04.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Twin bronze and gold ornamental posts and open foreground |
+| [65.jpg](https://commons.wikimedia.org/wiki/File:四川大剧院_2024-07-23.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Sichuan Grand Theatre eaves, corner glazing and perforated facade |
+| [m50.jpg](https://commons.wikimedia.org/wiki/File:四川科技馆_2024-07-23_01.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Science museum window mullions, fluted column heads and segmented bronze post |
+| [m51.jpg](https://commons.wikimedia.org/wiki/File:四川科技馆_2024-07-23_02.jpg) | 2024-07-23 | xiquinhosilva | CC-BY-4.0 | Frontal proportions of the science museum colonnade, garden incline and plaza paving |
+| [m24.jpg](https://commons.wikimedia.org/wiki/File:Sichuan_Science_and_Technology_Museum_at_night_during_2026_National_Day_20261002200909.jpg) | 2026-10-02 | TurnOnTheNight | CC-BY-SA-4.0 | Science museum cornice and column lighting at night, excluding holiday banners |
+| [m25.jpg](https://commons.wikimedia.org/wiki/File:Sichuan_Science_and_Technology_Museum_during_2026_National_Day_20261003155100.jpg) | 2026-10-03 | TurnOnTheNight | CC-BY-SA-4.0 | Science museum facade massing in daylight, excluding temporary event installations |
+| [n8.jpg](https://commons.wikimedia.org/wiki/File:Sunken_plaza_at_Tianfu_Square_at_Night_20261002200059.jpg) | 2026-10-02 | TurnOnTheNight | CC-BY-SA-4.0 | Sunken court illuminated relief band, entry portals and annular basin |
+| [94.jpg](https://commons.wikimedia.org/wiki/File:成都天府广场毛主席像及四川科技馆_View_of_Mao_statue_and_Sichuan_Science_Museum_from_Tianfu_Square,_Chengdu.jpg) | 2012-05-04 | HOUYIMIN | CC-BY-SA-4.0 | Historic northern fountain jet grouping, not evidence of present operation |
+| [n5.jpg](https://commons.wikimedia.org/wiki/File:Musical_Fountain_in_Tian_Fu_Square_%281649383618%29.jpg) | 2007-09-01 | Alpha from Melbourne, Australia | CC-BY-SA-2.0 | Historic musical fountain arc, not evidence of present operation |
+| [n7.jpg](https://commons.wikimedia.org/wiki/File:Spiral_Fountain_in_天府广场_Tian_Fu_Square_%281482975553%29.jpg) | 2007-09-01 | Alpha from Melbourne, Australia | CC-BY-SA-2.0 | Historic eastern fountain discharge, not evidence of present operation |
+
+### Public video listings
+
+Only listing metadata was checked. The videos have no verified reuse license, no local copy and no associated game assets. These links are leads for future review.
+
+| Listing | Creator | Possible reference |
+| --- | --- | --- |
+| [P1周末成都，漫步街头！看看成都天府广场，人民公园，宽窄巷子。](https://www.bilibili.com/video/BV1tm4y1D7R3/) | 漫走成都 | Walking sight lines between the square, park and alleys |
+| [【成都延时摄影】绚丽夕阳下的天府广场——成都中心八卦太极4K](https://www.bilibili.com/video/BV12f4y1G7su/) | 成都青城 | Overhead layout and evening light |
+| [【延时摄影】从科技馆看天府广场](https://www.bilibili.com/video/BV1YK4y1x7cj/) | Ptbye | South-facing vista from the science museum |
+| [2014.04.26成都天府广场喷泉](https://www.bilibili.com/video/BV12N41187kL/) | KUAYUE跨越 | Historical fountain operation in 2014 |
+
 ## Conditional model reviewed but not imported
 
 The user-provided GLB from 造形家 (GISBox / 杭州多算科技有限公司) is held at an external local path and is not tracked, copied into `public/`, or included in builds. The provider's [Export Model Authorization Statement](https://shapezo.gisbox.com.cn/authorization-statement), effective 2026-08-01, grants commercial project use only when the model was lawfully generated and obtained with valid export permission. It allows project integration and modification, while prohibiting distribution of the original or independently extractable model as a standalone asset or resource pack. It does not expand rights to underlying third-party imagery or map data. The account export record and the imagery/data license are not verified, so the GLB remains local-only and is used only for spatial comparison. Details are in [`shapezo-model-review.md`](../docs/map-check/shapezo-model-review.md).
@@ -63,6 +103,24 @@ Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia
 - The v9 articulated scooter is generated by the same entry script from the original local [scooter geometry and atlas](../scripts/blender/build-v9-scooter.py). Runtime path: `apps/client/public/assets/models/v9/scooter.glb`. No third-party assets are embedded. SHA-256: `0c8f92e5c32384c5f6a5bf619fc3e4c7892b7829df15da58d82e1a7cc9f62112`.
 
 The v9 starter bicycle is an original project asset. [The Blender script](../scripts/blender/build-v9-bicycle.py) and [mesh helper](../scripts/blender/vehicle_mesh.py) generate the articulated model and its enamel-and-steel atlas. [Runtime GLB](../apps/client/public/assets/models/v9/bicycle.glb). SHA-256 is recorded in the data manifest. No third-party mesh or imagery is embedded.
+
+## Original v9 garage vehicles and previews · r7
+
+RongchengOnline project created all eight assets for the PC browser game. No separate third-party license or redistribution grant applies. No reference photograph, brand artwork or third-party model is embedded.
+
+- [Blender vehicle generator](https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-v9-rides.py) and [mesh helper](https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/vehicle_mesh.py) produce three rideable vehicles with articulated controls, wheels and two procedural material atlases per vehicle.
+- [Garage preview renderer](https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/render-garage-previews.mjs) renders the five project GLBs into transparent 512 × 320 WebP images for the RPhone vehicle selector. Each image uses the GLB with the same filename stem. The digests identify the shipped files. Rendering on another GPU or browser may produce different bytes.
+
+| Asset | Client path | SHA-256 |
+| --- | --- | --- |
+| Gravel bicycle | `apps/client/public/assets/models/v9/gravel.glb` | `2ec114f36748e984fd1a4895196d2aa143ba89bc0f38c0d272a03f3caf6b2679` |
+| Cargo bicycle | `apps/client/public/assets/models/v9/cargo.glb` | `9e5bac319d767adb40fe40a44077e7bd7b3e11fab2092c53bbdcd722f1148d57` |
+| Touring electric scooter | `apps/client/public/assets/models/v9/touring.glb` | `0464b1d2b365ebb25fb6f538b1649ae32ed33289742c3c0e4eeb9458dcd2bbea` |
+| Gravel bicycle preview | `apps/client/public/assets/garage/gravel.webp` | `40ea71929c609d1ddac4e5a57a861b5c2fffc3b6e6b013c14d89347214dfb9bf` |
+| Cargo bicycle preview | `apps/client/public/assets/garage/cargo.webp` | `f5578f7b87b0ae148103514d8b12b1c049b110f047e46ee5e09c5e23e446d36d` |
+| Touring electric scooter preview | `apps/client/public/assets/garage/touring.webp` | `3941b52043b58caab2a968eafd0c831eb17f101e7a50658efa2d3305ce0898f7` |
+| City bicycle preview | `apps/client/public/assets/garage/bicycle.webp` | `ebc79005d2fcafc02d7cdbe8bbe7a72fc09109a64747fc00ca1084fc32e4d29a` |
+| Jade electric scooter preview | `apps/client/public/assets/garage/scooter.webp` | `6eab1afb5f5c4fd9ed0208b75cfbfda7f2436567abaf7ead1a5a093ecc9c1030` |
 
 ## OSM attribution
 

@@ -1,7 +1,11 @@
+import { chengduSky, daylightFinish, finishBronze, plazaMetalGrain } from './chengdu-daylight.js';
+import { poolLayer,westPool } from './plaza-reflections.js';
+import { rideShadow } from './ride-shadow.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { createAssetLoader, riderDimensions, scooterDimensions } from './chengdu-assets.js';
+import { createAssetLoader, loadRide, riderDimensions } from './chengdu-assets.js';
+import { createRideModels, spinRide } from './ride-models.js';
 import { chengduCamera } from './camera.js';
 import type { SliceScene } from './chengdu-slice-scene.js';
 import { decodeV9Navigation, districtForV9, type V9Stage } from '../simulation/v9-navigation.js';
@@ -89,73 +93,54 @@ export async function loadPlayableStage() {
 
 type LoadedStage = Awaited<ReturnType<typeof loadPlayableStage>>;
 
-function skyTexture() {
-  const canvas=document.createElement('canvas');
-  canvas.width=512; canvas.height=256;
-  const context=canvas.getContext('2d')!;
-  const gradient=context.createLinearGradient(0,0,0,canvas.height);
-  const palette: [number,string][]=[[0,'#668fbc'],[.42,'#bdd5e5'],[.52,'#f0ede3'],[.57,'#c3bdb1'],[1,'#807967']];
-  for (const [stop,color] of palette) gradient.addColorStop(stop,color);
-  context.fillStyle=gradient;
-  context.fillRect(0,0,canvas.width,canvas.height);
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.mapping=THREE.EquirectangularReflectionMapping;
-  texture.colorSpace=THREE.SRGBColorSpace;
-  return texture;
-}
-
 export const playableCamera = { ...chengduCamera, distance:9.6,height:4.0,lookHeight:1.27,lookAhead:1.9 };
 
 export async function createPlayableScene(stage: LoadedStage, mobile: boolean, onAssetError: (error:unknown)=>void):
   Promise<SliceScene & { diagnostics(): { chunks:string[]; pending:string[] };
-    bindMotion(value:Locomotion):void; selectRide(value:VehicleId):void; courier: ReturnType<typeof createCourier> }> {
+    configureDaylight(hardware:boolean,renderer:THREE.WebGLRenderer):void;
+    drawShadow(renderer:THREE.WebGLRenderer,camera:THREE.Camera):void;
+    bindMotion(value:Locomotion):void; selectRide(value:VehicleId):void; prepareRide(value:VehicleId):Promise<void>; courier: ReturnType<typeof createCourier> }> {
   const { meta, navigation }=stage;
   const scene=new THREE.Scene();
-  const sky=skyTexture();
+  const sky=chengduSky();
   scene.background=sky;
   scene.environment=sky;
-  scene.environmentIntensity=.48;
-  scene.fog=new THREE.FogExp2('#dce6e9',mobile?.0039:.0025);
-  scene.add(new THREE.HemisphereLight('#f2f6ff','#d9c8b5',1.02));
-  const sun=new THREE.DirectionalLight('#fff0d8',2.68);
-  const sunOffset=new THREE.Vector3(-33,60,19);
+  scene.environmentIntensity=.50;
+  scene.fog=new THREE.FogExp2('#d6e1e5',mobile?.0039:.0021);
+  const fill=new THREE.HemisphereLight('#e1edff','#c8b29c',.88);
+  fill.layers.enable(poolLayer);
+  scene.add(fill);
+  const sun=new THREE.DirectionalLight('#fff0dd',3.25);
+  sun.layers.enable(poolLayer);
+  const sunOffset=new THREE.Vector3(-182,252,106);
   sun.castShadow=!mobile;
   sun.shadow.autoUpdate=false;
-  sun.shadow.mapSize.set(1024,1024);
-  sun.shadow.normalBias=.07;
-  sun.shadow.bias=-.00025;
-  Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:122});
+  sun.shadow.mapSize.set(3072,3072);
+  sun.shadow.normalBias=.085;
+  sun.shadow.intensity=.76;
+  sun.shadow.radius=1.7;
+  sun.shadow.bias=-.00010;
+  Object.assign(sun.shadow.camera,{left:-152,right:152,top:152,bottom:-152,near:8,far:580});
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun,sun.target);
 
   const player=new THREE.Group();
+  let shadow:ReturnType<typeof rideShadow>|undefined;
+  let basin:ReturnType<typeof westPool>|undefined;
+  let enableWater=false;
   scene.add(player);
   const loadPlayer=createAssetLoader(root);
-  const [rider,scooter,bicycle]=await Promise.all([
-    loadPlayer('courier.glb',[0,0,0],riderDimensions).then(v=>v.scene),
-    loadPlayer('scooter.glb',[0,0,0],scooterDimensions).then(v=>v.scene),
-    loadPlayer('bicycle.glb',[0,0,0],[.49,.91,1.752]).then(v=>v.scene),
-  ]);
   const vehicleRig=new THREE.Group();
-  vehicleRig.add(rider,scooter,bicycle);
   player.add(vehicleRig);
-  function rig(model:THREE.Group, expectedRadius:number, expectedWheelbase:number) {
-    const rearWheel=model.getObjectByName('rearWheel');
-    const frontWheel=model.getObjectByName('frontWheel');
-    const steering=model.getObjectByName('steering');
-    if(!rearWheel || !frontWheel || !steering) throw Error('载具缺少可动画的车轮或方向把');
-    const radius=frontWheel.position.y, wheelbase=frontWheel.position.z-rearWheel.position.z;
-    if (Math.abs(radius-expectedRadius)>.001 || Math.abs(rearWheel.position.y-radius)>.001
-      || Math.abs(wheelbase-expectedWheelbase)>.001) throw Error('载具轮轴尺寸不匹配');
-    frontWheel.rotation.order='YXZ';
-    model.visible=false;
-    return {model,rearWheel,frontWheel,steering,radius,wheelbase};
-  }
-  const rides={scooter:rig(scooter,.235,1.33),bicycle:rig(bicycle,.326,1.1)};
-  const crank=bicycle.getObjectByName('crank')!;
-  const pedals=['leftPedal','rightPedal'].map(name=>bicycle.getObjectByName(name)!);
+  const rides=createRideModels(vehicleRig,loadRide);
+  const [rider]=await Promise.all([
+    loadPlayer('courier.glb',[0,0,0],riderDimensions).then(v=>v.scene),
+    rides.prepare('scooter'),
+    rides.prepare('bicycle'),
+  ]);
+  vehicleRig.add(rider);
   let selectedRide:VehicleId='bicycle', crankAngle=0;
-  const courier=createCourier(rider,scooter,bicycle);
+  const courier=createCourier(rider,rides.get('scooter')!.model,rides.get('bicycle')!.model);
   let motion:Locomotion|undefined;
   const falloff=document.createElement('canvas');
   falloff.width=falloff.height=96;
@@ -166,7 +151,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   gradient.addColorStop(1,'#30292300');
   brush.fillStyle=gradient; brush.fillRect(0,0,96,96);
   const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.8),
-    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(falloff),opacity:.6,transparent:true,
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(falloff),color:0x08090c,toneMapped:false,opacity:.6,transparent:true,
       depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   contact.rotation.x=-Math.PI/2;
   const tireContacts=[contact.clone(),contact.clone()];
@@ -199,6 +184,10 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   }
 
   function release(model:THREE.Object3D) {
+    if (model===scene || model.name==='v9:tianfu') {
+      basin?.dispose();
+      basin=undefined;
+    }
     const geometries=new Set<THREE.BufferGeometry>(), materials=new Set<THREE.Material>(), textures=new Set<THREE.Texture>();
     model.traverse(item=>{
       if (!(item instanceof THREE.Mesh)) return;
@@ -220,6 +209,9 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     if (chunks.has(id)) return Promise.resolve();
     const url=root+id+'.glb';
     const task=loader.loadAsync(url).then(({scene:model})=>{
+      const prepared=new Set<THREE.Material>();
+      let pool:THREE.Mesh|undefined;
+      let grain:THREE.Texture|undefined;
       let meshes=0, triangles=0;
       try {
         model.scale.setScalar(1/meta.scale);
@@ -229,10 +221,17 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           if (!position || !object.material) throw Error('地块缺少几何或材质');
           meshes++;
           triangles+=(object.geometry.index?.count ?? position.count)/3;
-          object.receiveShadow=!mobile && (id==='ground' || landmark.has(id));
+          object.receiveShadow=!mobile;
+          if (id==='tianfu' || id==='museum') object.layers.enable(poolLayer);
           const materials=Array.isArray(object.material)?object.material:[object.material];
-          object.castShadow=!mobile && (landmark.has(id) || materials.some(material=>material.name==='bark' || material.name==='spray'));
+          object.castShadow=!mobile && id!=='ground';
           for (const mat of materials) {
+            if (mat.name==='pool' && id==='tianfu') pool=object;
+            if (id==='tianfu' && ['patina','brass','gilt','verdigris'].includes(mat.name))
+              finishBronze(object.geometry,mat,grain??=plazaMetalGrain());
+            if (prepared.has(mat)) continue;
+            prepared.add(mat);
+            daylightFinish(mat,id);
             if (mat.name==='roadpaint') {
               mat.polygonOffset=true;
               mat.polygonOffsetFactor=-1;
@@ -250,6 +249,11 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           || ![...box.min.toArray(),...box.max.toArray()].every(Number.isFinite)) throw Error('地块几何未通过校验');
         if (disposed || !wanted.has(id)) { release(model); return; }
         model.name='v9:'+id;
+        if (enableWater && pool) {
+          basin=westPool(pool);
+          basin.update(px,pz);
+          scene.add(basin.water);
+        }
         chunks.set(id,model);
         scene.add(model);
         sun.shadow.needsUpdate=true;
@@ -292,12 +296,28 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   let px=stage.start.x,pz=stage.start.z;
   return {
     scene, player, courier,
+    configureDaylight(hardware,renderer) {
+      if (!hardware) {
+        sun.shadow.mapSize.set(1024,1024);
+        return;
+      }
+      enableWater=renderer.extensions.has('EXT_color_buffer_float');
+      shadow=rideShadow(player,sunOffset);
+      scene.add(shadow.group,shadow.plane);
+    },
+    drawShadow(renderer,camera) {
+      shadow?.draw(renderer,camera,navigation.groundHeight(px,pz));
+    },
     bindMotion(value) { motion=value; },
+    prepareRide: rides.prepare,
     selectRide(value) {
       if (value===selectedRide) return;
-      rides[selectedRide].model.visible=false;
+      const next=rides.get(value);
+      if (!next) throw Error('载具尚未加载');
+      rides.get(selectedRide)!.model.visible=false;
       selectedRide=value;
       wheelSpin=crankAngle=0;
+      spinRide(next,0,0);
     },
     async prepareAt(x,z) {
       const {close,context}=select(x,z);
@@ -305,6 +325,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     },
     setPlayerTransform({x,z},facing,mounted=false) {
       px=x; pz=z;
+      basin?.update(x,z);
       const ground=navigation.groundHeight(x,z);
       if (heading!==undefined) deltaYaw=Math.atan2(Math.sin(facing-heading),Math.cos(facing-heading));
       heading=facing;
@@ -316,7 +337,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       contact.material.opacity=.63/(1+lift*2);
       contact.scale.set(1+lift*.16,mounted?2.1:1+lift*.14,1);
       contact.rotation.z=facing;
-      if (Math.hypot(x-lastShadowX,z-lastShadowZ)>12) {
+      if (Math.hypot(x-lastShadowX,z-lastShadowZ)>30) {
         lastShadowX=x; lastShadowZ=z;
         sun.target.position.set(x,ground,z);
         sun.position.copy(sun.target.position).add(sunOffset);
@@ -334,18 +355,15 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       const targetLean=mounted && distance>.0001 ? THREE.MathUtils.clamp(-deltaYaw/Math.max(delta,.001)*.033,-.19,.19) : 0;
       lean+=(targetLean-lean)*-Math.expm1(-delta*9);
       vehicleRig.rotation.z=lean;
-      const {model,rearWheel,frontWheel,steering,radius,wheelbase}=rides[selectedRide];
+      const ride=rides.get(selectedRide)!;
+      const {model,frontWheel,steering,radius,wheelbase,bicycle}=ride;
       steering.rotation.y=frontWheel.rotation.y=-lean*1.65;
       if (mounted) {
         wheelSpin=(wheelSpin+distance/radius)%(Math.PI*2);
-        rearWheel.rotation.x=frontWheel.rotation.x=wheelSpin;
-        if (selectedRide==='bicycle') {
-          crankAngle=(crankAngle+distance*1.37)%(Math.PI*2);
-          crank.rotation.x=crankAngle;
-          for (const pedal of pedals) pedal.rotation.x=-crankAngle;
-        }
+        if (bicycle) crankAngle=(crankAngle+distance*1.37)%(Math.PI*2);
+        spinRide(ride,wheelSpin,crankAngle);
       }
-      seat=courier.pose(delta,distance,mounted,motion,lean,selectedRide==='bicycle');
+      seat=courier.pose(delta,distance,mounted,motion,lean,bicycle,ride);
       model.visible=mounted || seat>.15;
       for (const shadow of tireContacts) shadow.visible=model.visible;
       // Sample each wheel separately at curbs and stair treads. Missing or
@@ -386,6 +404,6 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],
       presentation:{height:renderY,seat,lean,wheelSpin,ride:selectedRide,crankAngle,
         pitch:vehicleRig.rotation.x,gripError:seat>.99?courier.gripError():null} }; },
-    dispose() { disposed=true; release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
+    dispose() { disposed=true; rides.dispose(); shadow?.dispose(); release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
   };
 }

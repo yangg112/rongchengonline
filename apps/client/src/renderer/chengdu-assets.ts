@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { vehicles, type VehicleId } from '../simulation/garage.js';
 
 const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
 export const routeAssetRoot = modelRoot + 'v8/';
@@ -9,8 +10,9 @@ type Dimensions = readonly [Dimension, Dimension, Dimension];
 
 export const riderDimensions: Dimensions = [[.4, .5], 1.4, null];
 export const scooterDimensions: Dimensions = [[.4, .9], 1, 1.8];
-export const loadBicycle = () =>
-  createAssetLoader(modelRoot+'v9/')('bicycle.glb',[0,0,0],[.49,.91,1.752]).then(model=>model.scene);
+export const loadRide = (id: VehicleId) => createAssetLoader(modelRoot+'v9/')(
+  vehicles[id].model,[0,0,0],vehicles[id].chassis==='bicycle' ? [.49,.91,1.752] : [.622,1,1.8],
+).then(model=>model.scene);
 
 export function createAssetLoader(baseUrl=routeAssetRoot) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

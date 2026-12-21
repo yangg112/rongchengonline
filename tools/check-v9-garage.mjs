@@ -23,7 +23,7 @@ async function open({touch=false,funded=false}={}) {
     window.assetAudit=[];
     window.addEventListener('chengdu-glb-audited',event=>window.assetAudit.push(event.detail));
     if (!funded || localStorage.getItem(saveKey)) return;
-    localStorage.setItem(saveKey,JSON.stringify({layout:'chengdu-v9',balance:132,
+    localStorage.setItem(saveKey,JSON.stringify({layout:'chengdu-v9',balance:typeof funded==='number'?funded:132,
       orderCount:0,messages:[],order:null,player:{position:{x:0,z:0},facing:Math.PI,mounted:false,vehicleUpgraded:false}}));
   },{funded,saveKey});
   await page.goto(url.href);
@@ -36,6 +36,7 @@ const saved=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveK
 const tab=(page,name)=>page.getByRole('button',{name,exact:true});
 const phone=page=>page.getByRole('dialog',{name:'RPhone'});
 const waitState=(page, predicate, arg)=>page.waitForFunction(predicate,arg,{timeout});
+const readSelection=(page,name)=>phone(page).locator('.garage-current').getByText(name,{exact:true}).waitFor();
 async function shot(page,name) {
   const buffer=await page.screenshot({path:out+'/'+name+'.png',timeout});
   assert.ok(buffer.byteLength>40_000,name+' should contain rendered geometry');
@@ -94,12 +95,17 @@ try {
   assert.ok(audit?.size[1]>.9 && audit?.size[1]<.92 && audit.textureSlots===1 && audit.meshCount===7,JSON.stringify(audit));
   report.bicycle=audit;
   const cards=page.locator('.garage-vehicle strong');
-  assert.deepEqual(await cards.allTextContents(),['城市自行车','青釉电摩']);
+  await page.waitForFunction(()=>{
+    const items=[...document.querySelectorAll('.garage-vehicle img')];
+    return items.length===5 && items.every(i=>i.complete && i.naturalWidth===512 && i.naturalHeight===320);
+  });
+  assert.deepEqual(await cards.allTextContents(),['城市自行车','松柏货运车','砾石公路车','青釉电摩','远行旅行电摩']);
   await tab(page,'价格 ↑').click();
-  assert.deepEqual(await cards.allTextContents(),['青釉电摩','城市自行车']);
+  assert.deepEqual(await cards.allTextContents(),['远行旅行电摩','青釉电摩','砾石公路车','松柏货运车','城市自行车']);
   await tab(page,'电摩').click();
-  assert.deepEqual(await cards.allTextContents(),['青釉电摩']);
+  assert.deepEqual(await cards.allTextContents(),['远行旅行电摩','青釉电摩']);
   await page.getByRole('button',{name:'购买并选用 · 青釉电摩'}).click();
+  await readSelection(page,'青釉电摩');
   assert.match(await page.locator('.garage-balance').textContent(),/余额 12 蓉币/);
   assert.equal((await saved(page)).balance,12);
   await tab(page,'全部').click();
@@ -114,6 +120,7 @@ try {
   await page.keyboard.press('v');
   await page.keyboard.press('m');
   await page.getByRole('button',{name:'选用 · 城市自行车'}).click();
+  await readSelection(page,'城市自行车');
   assert.equal((await saved(page)).balance,12);
   await tab(page,'订单').click();
   await page.locator('dialog[open] .phone-action').click();
@@ -160,8 +167,10 @@ try {
     assert.doesNotMatch(await phone(page).innerText(),/共享电摩|提速升级/);
     await tab(page,'前往车库').click();
     await page.getByRole('button',{name:'选用 · 青釉电摩'}).click();
+    await readSelection(page,'青釉电摩');
     assert.equal((await saved(page)).garage.selected,'scooter');
     await page.getByRole('button',{name:'选用 · 城市自行车'}).click();
+    await readSelection(page,'城市自行车');
     await page.keyboard.press('m');
     await page.keyboard.press('v');
     await page.locator('.drive-speed').waitFor();
@@ -174,6 +183,56 @@ try {
   assert.equal((await saved(page)).order.status,'heading_to_pickup');
   report.localMaps=['classic','v8','v9'];
   await page.close();
+
+  const fleet=await open({funded:300});
+  // Real pointer orbit, showing the chain line, cargo rack and fairings.
+  await fleet.mouse.move(340,290);
+  await fleet.mouse.down();
+  await fleet.mouse.move(610,410,{steps:10});
+  await fleet.mouse.up();
+  await waitState(fleet,()=>Math.abs(JSON.parse(document.querySelector('#app').dataset.runtime).cameraYaw-1.89)<.01);
+  const rides=[['cargo','松柏货运车',36,14.5],['gravel','砾石公路车',48,18],['touring','远行旅行电摩',188,22]];
+  // Startup must never load the optional riding geometry for a fresh player.
+  for (const [id] of rides) assert.equal(await fleet.evaluate(id=>window.assetAudit.some(a=>a.url.endsWith('/'+id+'.glb')),id),false);
+  await fleet.route('**/v9/cargo.glb',route=>route.fulfill({status:200,contentType:'model/gltf-binary',body:'broken GLB'}),{times:1});
+  await fleet.keyboard.press('g');
+  await tab(fleet,'购买并选用 · 松柏货运车').click();
+  await phone(fleet).getByText('车模载入失败，请重试 · 松柏货运车',{exact:true}).waitFor();
+  assert.equal((await saved(fleet)).balance,300);
+  assert.deepEqual((await saved(fleet)).garage.owned,['bicycle']);
+  await fleet.keyboard.press('m');
+  report.invalidModelKeptWallet=true;
+  let balance=300;
+  report.optionalRides={};
+  for (const [id,name,price,speed] of rides) {
+    await fleet.keyboard.press('g');
+    await tab(fleet,'购买并选用 · '+name).click();
+    await readSelection(fleet,name);
+    balance-=price;
+    assert.equal((await saved(fleet)).balance,balance);
+    await fleet.keyboard.press('m');
+    await fleet.keyboard.press('v');
+    await fleet.keyboard.press('3');
+    const armed=await waitState(fleet,({id,speed})=>{
+      const v=JSON.parse(document.querySelector('#app').dataset.runtime);
+      return v.mounted && v.presentation.ride===id && v.gear===2 && v.presentation.seat>.995 &&
+        document.querySelector('.drive-speed output').textContent.includes('限 '+Math.round(speed*3.6));
+    },{id,speed});
+    await armed.dispose();
+    const checked=await fleet.evaluate(id=>window.assetAudit.find(a=>a.url.endsWith('/'+id+'.glb')),id);
+    const {presentation}=await state(fleet);
+    assert.ok(checked?.meshCount>=4 && checked?.textureSlots>=2,JSON.stringify(checked));
+    assert.ok(presentation.gripError<.007,JSON.stringify(presentation));
+    await shot(fleet,'ride-'+id);
+    report.optionalRides[id]={ price, speedLimit:speed, balance, gripError:presentation.gripError, asset:checked };
+    await fleet.keyboard.press('v');
+  }
+  await fleet.reload();
+  await fleet.locator('#app[data-runtime]').waitFor();
+  assert.equal((await state(fleet)).presentation.ride,'touring');
+  assert.deepEqual((await saved(fleet)).garage.owned,['bicycle','cargo','gravel','touring']);
+  assert.equal((await saved(fleet)).balance,28);
+  await fleet.close();
 
   const touch=await open({touch:true});
   await tab(touch,'上下车').tap();
