@@ -13,7 +13,7 @@
     "typecheck": "pnpm --filter @rongcheng/shared build && pnpm --recursive --if-present run typecheck",
     "test": "pnpm --filter @rongcheng/shared build && node --test tests/*.test.mjs && pnpm --filter @rongcheng/client test && pnpm --filter @rongcheng/server test",
     "check:assets": "node tools/check-project-assets.mjs",
-    "check:bundle": "node tools/check-project-assets.mjs --bundle",
+    "check:bundle": "node tools/check-project-assets.mjs --bundle && node tools/check-v9-surfaces.mjs",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down"

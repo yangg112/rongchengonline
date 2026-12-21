@@ -1,9 +1,34 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
+import {checkV9Surfaces} from '../tools/check-v9-surfaces.mjs';
+
+test('shared browser textures must exist and match their content-addressed GLB references', t => {
+  const root=mkdtempSync(join(tmpdir(),'rongcheng-surfaces-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  mkdirSync(join(root,'surfaces'));
+  const data=Buffer.from('texture');
+  const uri='surfaces/'+createHash('sha256').update(data).digest('hex').slice(0,24)+'.jpg';
+  const json=Buffer.from(JSON.stringify({images:[{uri},{bufferView:0}]}));
+  const header=Buffer.alloc(20);
+  header.write('glTF');
+  header.writeUInt32LE(2,4);
+  header.writeUInt32LE(json.length+20,8);
+  header.writeUInt32LE(json.length,12);
+  header.write('JSON',16);
+  const file=Buffer.concat([header,json]);
+  writeFileSync(join(root,'runtime.json'),JSON.stringify({chunks:{ground:{bytes:file.length}},textureBytes:data.length}));
+  for (const id of ['ground','courier','bicycle','scooter']) writeFileSync(join(root,id+'.glb'),file);
+  assert.throws(()=>checkV9Surfaces(root),{code:'ENOENT'});
+  writeFileSync(join(root,uri),'changed');
+  assert.throws(()=>checkV9Surfaces(root),/digest mismatch/);
+  writeFileSync(join(root,uri),data);
+  assert.deepEqual(checkV9Surfaces(root),{models:4,surfaces:1,bytes:data.length});
+});
 
 test('asset size is informational while local references still fail index and build checks', t => {
   const root=mkdtempSync(join(tmpdir(),'rongcheng-assets-'));

@@ -20,7 +20,7 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
   const [a,b,c,d]=map.bounds;
   atlas.setAttribute('href',map.url);
   for (const [attr,value] of [['x',a],['y',b],['width',c-a],['height',d-b]] as const) atlas.setAttribute(attr,String(value));
-  const directions=el('.drive-turn'), instruction=el('strong'), detail=el('small');
+  const directions=nav.querySelector<HTMLElement>('.drive-turn')!, instruction=el('strong'), detail=el('small');
   const places=(map.exits??[]).map(point=>{
     const tag=document.createElementNS('http://www.w3.org/2000/svg','text');
     tag.textContent=point.name;
@@ -53,7 +53,11 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
   let lastKey='',lastPoints:RouteView['points']|undefined;
   function label(node:Element,text:string) { if (node.textContent!==text) node.textContent=text; }
   return {
-    route(p:Point,facing:number,route:RouteView|undefined,district:string,deliveryAction?:string) {
+    route(p:Point,facing:number,route:RouteView|undefined,district:string,guideAngle?:number,deliveryAction?:string) {
+      // Looking around changes the next-leg bearing even while the rider is stationary.
+      const rotation=route?.status==='ready' && guideAngle!==undefined
+        ? `rotate(${Math.round(guideAngle*180/Math.PI)}deg)` : '';
+      if (directions.style.transform!==rotation) directions.style.transform=rotation;
       const key=route?.goal
         ? [p.x,p.z,facing,route.status,route.goal.name,route.meters,route.turn?.direction,deliveryAction].join('|')
         : [Math.round(p.x*10),Math.round(p.z*10),Math.round(facing*100),district].join('|');
@@ -61,19 +65,21 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
       lastKey=key; lastPoints=route?.points;
       // Frame the next section of the route. Long routes stay centered near
       // the player instead of shrinking the map to show a distant destination.
+      const aspect=120/76;
+      const span=route?.goal ? Math.max(Math.abs(route.goal.x-p.x),Math.abs(route.goal.z-p.z)*aspect) : 0;
+      const extent=map.exits ? Math.min(340,Math.max(124,span*1.42)) : 124;
       const visible=[p];
       for (const point of route?.points ?? []) {
-        if (Math.abs(point.x-p.x)>45 || Math.abs(point.z-p.z)>28) break;
+        if (Math.abs(point.x-p.x)>extent*.75 || Math.abs(point.z-p.z)>extent*.75/aspect) break;
         visible.push(point);
       }
-      if (route?.goal && Math.abs(route.goal.x-p.x)<=45 && Math.abs(route.goal.z-p.z)<=28) visible.push(route.goal);
+      if (route?.goal && span<=extent*.75) visible.push(route.goal);
       const minX=Math.min(...visible.map(q=>q.x)), maxX=Math.max(...visible.map(q=>q.x));
       const minZ=Math.min(...visible.map(q=>q.z)), maxZ=Math.max(...visible.map(q=>q.z));
-      const aspect=120/76;
       // v9 uses metres. A 62 m crop showed only paving in the square.
       // The older atlases use compressed world units.
       const w=Math.min(c-a,(d-b)*aspect,route?.goal
-        ? Math.max(124,maxX-minX+22,(maxZ-minZ+22)*aspect)
+        ? Math.max(extent,maxX-minX+22,(maxZ-minZ+22)*aspect)
         : map.exits ? 480 : 62);
       const h=w/aspect;
       const x=Math.max(a,Math.min(c-w,(minX+maxX-w)/2));
@@ -103,8 +109,7 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
       const points=(route?.status==='ready' ? route.points : []).map(q=>`${q.x.toFixed(2)},${q.z.toFixed(2)}`).join(' ');
       for (const line of lines) line.setAttribute('points',points);
       const turn=route?.turn && route.turn.meters<=100 ? route.turn : undefined;
-      label(directions,!route?.goal?'◎':route.status==='arrived'?'✓':route.status!=='ready'?'·':
-        turn?.direction==='左转'?'↰':turn?.direction==='右转'?'↱':turn?'↶':'↑');
+      label(directions,!route?.goal?'◎':route.status==='arrived'?'✓':route.status!=='ready'?'·':'↑');
       label(instruction,!route?.goal?district:route.status==='arrived'?(deliveryAction ?? '已抵达'):
         route.status==='searching'?'正在规划路线':route.status==='unavailable'?'暂未找到通行路线':
         turn?`${turn.meters} 米后${turn.direction}`:'沿蓝线前行');

@@ -176,12 +176,17 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   }
   scene.add(contact,...tireContacts);
 
-  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const chunks=new Map<string,THREE.Group>();
   const pending=new Map<string,Promise<void>>();
   const failed=new Set<string>();
   let wanted=new Set<string>();
   let disposed=false;
+  // GLTFLoader can resolve with untextured meshes when a shared image fails.
+  const surfaces=new THREE.LoadingManager();
+  surfaces.onError=url=>{
+    if (!disposed && url.includes('/surfaces/')) onAssetError(new Error('街区材质未能加载，请刷新页面重试 · '+url.split('/').pop()));
+  };
+  const loader=new GLTFLoader(surfaces).setMeshoptDecoder(MeshoptDecoder);
   let lastShadowX=Infinity,lastShadowZ=Infinity;
   const landmark=new Set(['tianfu','museum','stadium','park','kuanzhai']);
   function nearest(x:number,z:number) {

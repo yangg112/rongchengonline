@@ -590,30 +590,30 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
     const guide=routeGuide?.update(player.position,target && {...target.point,name:target.name},nearby);
+    camera.getWorldDirection(cameraForward);
+    cameraForward.y=0;
+    cameraForward.normalize();
+    const guideAngle=guide?.next ? getDeliveryNavigation(player.position,cameraForward,guide.next).angle : undefined;
     if (driving && local) {
       driving.speed(local.garage,player.mounted,motion?.speed ?? travelSpeed);
-      driving.route(player.position,player.facing,guide,district,nearby && target
+      driving.route(player.position,player.facing,guide,district,guideAngle,nearby && target
         ? `${mobile?'点交互':'按 E'} ${target.action==='pickup'?'取餐':'送达'}` : undefined);
     }
     const turn=guide?.turn;
     const turnHint=turn && turn.meters<=80 ? `${turn.meters} 米后${turn.direction}` : '';
     if (guide?.manual && !nearby && guide.goal) {
-      const angle=guide.next ? getDeliveryNavigation(player.position,cameraForward,guide.next).angle : undefined;
       const detail=guide.status==='arrived' ? '已抵达'
         : guide.status==='unavailable' ? '暂无可通行路线' : guide.meters===undefined ? '正在规划' : `约 ${Math.ceil(guide.meters)} 米`;
-      hud.updateObjective(`${guide.goal.name} · ${detail}`,angle,deliveryNotice || turnHint);
+      hud.updateObjective(`${guide.goal.name} · ${detail}`,guideAngle,deliveryNotice || turnHint);
     } else if (target) {
-      camera.getWorldDirection(cameraForward);
-      cameraForward.y = 0;
-      cameraForward.normalize();
-      const navigation = getDeliveryNavigation(player.position, cameraForward,guide?.manual ? target.point : guide?.next ?? target.point);
+      const angle = guideAngle ?? getDeliveryNavigation(player.position,cameraForward,target.point).angle;
       const amount = !guide?.manual && guide?.status==='ready' && guide.meters!==undefined ? Math.ceil(guide.meters) :
         Math.ceil(Math.hypot(player.position.x-target.point.x,player.position.z-target.point.z));
       hud.updateObjective(
         nearby
           ? `${playable && mobile ? '点交互' : '按 E'} ${target.action === 'pickup' ? '取餐' : '送达'} · ${target.name}`
           : `${target.name} · ${amount} 米${guide?.status==='unavailable'?'（直线）':''}`,
-        nearby || guide?.status==='searching' ? undefined : navigation.angle,
+        nearby || guide?.status==='searching' ? undefined : angle,
         deliveryNotice || (nearby?'':turnHint),
       );
     } else {

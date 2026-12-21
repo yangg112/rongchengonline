@@ -66,6 +66,20 @@ try {
   for (const name of ['成都博物馆','四川省图书馆']) {
     await tab(page,name).click();
     await page.locator('.phone-nav-summary[data-status="ready"]').getByText('导航至 · '+name).waitFor();
+    if (name==='成都博物馆') {
+      await page.keyboard.press('m');
+      await mini.waitFor();
+      await waitState(page,()=>{
+        const rotation=document.querySelector('.drive-turn').style.transform;
+        const view=document.querySelector('.driving-map').viewBox.baseVal;
+        const goal=document.querySelector('.trace-goal');
+        return rotation && rotation===document.querySelector('.objective-arrow').style.transform &&
+          goal.cx.baseVal.value>view.x && goal.cx.baseVal.value<view.x+view.width &&
+          goal.cy.baseVal.value>view.y && goal.cy.baseVal.value<view.y+view.height;
+      });
+      await shot(page,'museum-route');
+      await mini.click();
+    }
     await tab(page,'结束导航').click();
   }
   await page.keyboard.press('m');
