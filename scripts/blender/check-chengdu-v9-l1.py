@@ -219,6 +219,16 @@ if "streetProbes" in build:
                                 for dx in (-.64,0,.64)))
         count("stadiumClosedDoors",(nearest_hit("07",[(x+dx,door+.095,.31),(x+dx,door-.08,.31)]) is not None
                                     for dx in (-.66,0,.66)))
+        if "pairedBays" in entry:
+            unit=manifest["meta"]["gameUnitsPerGroundMetre"]
+            level=entry["base"]+entry["rise"]*entry["treads"]
+            def pull_in_reach(px):
+                def hit(h):
+                    y=level+h*unit
+                    return nearest_hit("07",[(px,door+.03,y),(px,door+.011,y)]) is not None
+                return hit(.8) and hit(1.04) and hit(1.28) and not hit(1.45)
+            count("stadiumPulls",(pull_in_reach(x+(j-5.5)*.43+side*.145*unit)
+                                  for j in range(entry["pairedBays"]) for side in (-1,1)))
 
 # Verify that actual camera projection is north-up and coincides with the intended review frame.
 views = build["views"]

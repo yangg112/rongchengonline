@@ -14,7 +14,7 @@ const root = import.meta.env.BASE_URL + 'assets/models/v9/';
 type Point = { x: number; z: number; name: string };
 export type PlayableMap = {
   bounds: readonly [number, number, number, number]; url: string; attribution: string;
-  exits: Point[];
+  exits: (Point & { arrivalArea?: V9Stage['stadiumSteps'] })[];
   districtAt(x: number,z: number): { id: string; name: string };
   routes: { pickup: Point; delivery: Point; reward: number }[];
 };
@@ -31,6 +31,9 @@ export async function loadPlayableStage() {
   const position = ([x, z]: readonly number[]) => ({ x:x!/meta.scale,z:z!/meta.scale });
   const stops = meta.stops.map(({ name, position: p })=>({ ...position(p),name }));
   const start = position(meta.start);
+  const stadium = position(meta.stadiumApproach);
+  const [west,north,east,south]=meta.stadiumSteps;
+  if (!navigation.canStand(stadium.x,stadium.z)) throw Error('体育中心南入口不可达');
   if (stops.length!==3 || ![start,...stops].every(p=>navigation.canStand(p.x,p.z))) throw Error('成都地图出生点或配送点不可达');
   const map: PlayableMap = {
     bounds: meta.bounds.map(value=>value/meta.scale) as unknown as PlayableMap['bounds'],
@@ -38,7 +41,8 @@ export async function loadPlayableStage() {
     exits: [
       { ...start,name:'天府广场' },
       { ...position([-.54,-20]),name:'四川科技馆' },
-      { ...position([8,-49]),name:'成都体育中心' },
+      { ...stadium,name:'成都体育中心',
+        arrivalArea:[west/meta.scale,north/meta.scale,east/meta.scale,south/meta.scale] },
       { ...position([-69.05,8.04]),name:'人民公园' },
       { ...position([-118.04,-65.98]),name:'宽窄巷子' },
     ],

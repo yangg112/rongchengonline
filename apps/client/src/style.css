@@ -66,6 +66,7 @@ canvas {
   box-shadow:0 3px 14px #10272a50; font:inherit;
 }
 .driving-nav[hidden],.drive-speed[hidden] { display:none; }
+.city-phone[open] ~ .driving-nav,.city-phone[open] ~ .drive-speed { display:none; }
 .driving-nav { top:48px; width:236px; padding:0; overflow:hidden; text-align:left; cursor:pointer; }
 .driving-map { width:100%; display:block; aspect-ratio:120 / 76; background:#f0efe6; }
 .driving-map polyline { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }

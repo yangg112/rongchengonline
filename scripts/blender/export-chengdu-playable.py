@@ -137,9 +137,9 @@ tree = BVHTree.FromPolygons(nav_verts,nav_faces)
 del nav_verts,nav_faces
 vertical,origin=Vector((0,0,-1)),Vector((0,0,12))
 street=json.loads((source.parent/"l1-v9-build-report.json").read_bytes())
-stadium_entry=street.get("stadiumEntry")
-entry_west,entry_north,entry_east,entry_south=stadium_entry["navBounds"] if stadium_entry else (0,0,0,0)
-entry_ceiling=stadium_entry["sampleCeiling"] if stadium_entry else 0
+stadium_entry=street["stadiumEntry"]
+entry_west,entry_north,entry_east,entry_south=stadium_entry["navBounds"]
+entry_ceiling=stadium_entry["sampleCeiling"]
 gate_a,gate_b=street["streetProbes"]["gateClearance"][1]
 gate_x,gate_z=(gate_a[0]+gate_b[0])*.5,(gate_a[1]+gate_b[1])*.5
 gate_len=math.hypot(gate_b[0]-gate_a[0],gate_b[1]-gate_a[1])
@@ -185,8 +185,8 @@ if street.get("entryRevision")!=3:
     raise ValueError("Build and check the museum steps and side aisles before export")
 entry_values=sample_grid(*entry["bounds"][:2],entry["cell"],entry["columns"],entry["rows"])
 
-# The selected player start and three fictional stops are all on the visible
-# paving. BFS guards against accidentally authoring a stop on an island.
+# Check the delivery stops and the south gate approach against the same grid.
+stadium_approach=[round(v,5) for v in stadium_entry["approach"]]
 start=[1.2,6.2]
 stops=[{"position":[1.2,4.0],"name":"中轴小食铺"},
        {"position":[1.2,.8],"name":"广场签收点"},
@@ -196,9 +196,9 @@ def cell(p):
 from collections import deque
 from itertools import groupby
 start_idx=cell(start)
-targets={cell(s["position"]) for s in stops}
+targets={cell(s["position"]) for s in stops} | {cell(stadium_approach)}
 if any(values[i]==void for i in targets|{start_idx}):
-    raise ValueError("Spawn or delivery stop is on a blocked cell: "+str([(i,values[i]) for i in targets|{start_idx}]))
+    raise ValueError("Spawn, stop or stadium approach blocked: "+str([(i,values[i]) for i in targets|{start_idx}]))
 seen={start_idx}
 queue=deque([start_idx])
 while queue and targets-seen:
@@ -208,7 +208,7 @@ while queue and targets-seen:
             queue.append(j)
             seen.add(j)
 if targets-seen:
-    raise ValueError("Delivery stops are not reachable from the spawn")
+    raise ValueError("Unreachable stop or stadium approach: "+str(targets-seen))
 
 values.extend(entry_values)
 with (out/"navigation.bin").open("wb") as handle:
@@ -254,7 +254,21 @@ map_parts.append('''<g id="plaza">
 <circle r=".89" fill="#88bdc8" stroke="#588e9b" stroke-width=".07"/>
 <circle r=".62" fill="#d9b36f"/>
 </g>''')
-map_parts.append("</svg>")
+# Draw the public walk and steps over the broad OSM land-use polygon.
+# Reuse the same forecourt polygons and stair extents as the playable scene.
+court=stadium_entry["forecourt"]
+map_parts.append('<g id="stadium-south">')
+for p in court["paving"]:
+    map_parts.append(f'<path d="{svg_path(p,True)}" fill="#e7e2d7"/>')
+map_parts.append(f'<path d="{svg_path(court["walk"],True)}" fill="#fffaf1"/>')
+for x,z,w,h in court["beds"]:
+    map_parts.append(f'<ellipse cx="{x}" cy="{z}" rx="{w}" ry="{h}" fill="#a4c69f"/>')
+map_parts.append(f'<rect x="{entry_west}" y="{entry_north}" width="{stadium_entry["width"]}" '
+                 f'height="{entry_south-entry_north:.3f}" fill="#d2cdc3"/>')
+for j in range(stadium_entry["treads"]+1):
+    z=entry_south-j*stadium_entry["going"]
+    map_parts.append(f'<path d="M{entry_west} {z:.3f}H{entry_east}" stroke="#9c988f" stroke-width=".042"/>')
+map_parts.append('</g></svg>')
 (out/"map.svg").write_text("".join(map_parts),encoding="utf8")
 
 # Runtime tiles share material images. Keep the original image bytes and
@@ -310,8 +324,10 @@ for name,chunk in expected.items():
     chunk["bytes"]=total
 (out/"runtime.json").write_text(json.dumps({
     "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,"entry":entry,
-    "start":start,"stops":stops,"chunks":expected,"attribution":model_info["meta"]["attribution"],
-    "modelEvidence":"v9 rooted streets, museum stairs, flush Tianfu plaza and estimated street elevations",
+    "start":start,"stops":stops,"stadiumApproach":stadium_approach,
+    "stadiumSteps":[round(v,5) for v in (entry_west,entry_north,entry_east,stadium_approach[1])],
+    "chunks":expected,"attribution":model_info["meta"]["attribution"],
+    "modelEvidence":"v9 rooted streets, museum and stadium steps, flush Tianfu plaza and estimated facade and door details",
     "textureBytes":sum((surfaces/f).stat().st_size for f in used_images)
 },ensure_ascii=False,indent=2),encoding="utf8")
 print("Runtime asset bytes:",sum(m["bytes"] for m in expected.values()),"nav bytes:",(out/"navigation.bin").stat().st_size)

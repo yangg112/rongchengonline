@@ -11,6 +11,8 @@ export type V9Stage = {
   columns: number;
   cell: number;
   start: readonly [number, number];
+  stadiumApproach: readonly [number, number];
+  stadiumSteps: Bounds;
   stops: { position: readonly [number, number]; name: string }[];
   attribution: string;
   textureBytes: number;

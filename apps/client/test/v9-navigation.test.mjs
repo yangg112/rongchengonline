@@ -6,6 +6,7 @@ import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-del
 import { createPlayerState } from '../src/simulation/player.ts';
 import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
 import { findV9Route,followRoute } from '../src/simulation/v9-route.ts';
+import { createRouteGuidance } from '../src/ui/route-guidance.ts';
 
 const load = file => readFileSync(new URL('../public/assets/models/v9/'+file,import.meta.url));
 const meta=JSON.parse(load('runtime.json'));
@@ -26,7 +27,7 @@ test('v9 routes detour around the plaza fountain and keep every segment traversa
 
 test('v9 RPhone can navigate from the spawn to each outdoor landmark entrance',()=>{
   const start=point(meta.start);
-  for(const coordinates of [[-.54,-20],[8,-49],[-69.05,8.04],[-118.04,-65.98]]) {
+  for(const coordinates of [[-.54,-20],meta.stadiumApproach,[-69.05,8.04],[-118.04,-65.98]]) {
     const route=findV9Route(nav,start,point(coordinates));
     assert.ok(route?.length>=2,JSON.stringify(coordinates));
     assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)));
@@ -92,7 +93,12 @@ test('stadium forecourt connects to every exterior tread and stops at the closed
   const landing=point([12.85,-52.74]);
   assert.ok(nav.canTraverse(start,turn));
   assert.ok(nav.canTraverse(turn,foot));
-  assert.ok(nav.canTraverse(foot,landing));
+  const approach=point(meta.stadiumApproach);
+  assert.ok(nav.canTraverse(foot,approach));
+  assert.ok(nav.canTraverse(approach,landing));
+  assert.ok(Math.abs(approach.x-point([13.065,-52.74]).x)<.3,'align with the central pair of doors');
+  const toStep=approach.z-point([12.85,-51.91]).z;
+  assert.ok(toStep>=1.5 && toStep<=2.5,'place arrival directly before the first tread');
   const surface=({x,z})=>nav.groundHeight(x,z)*meta.scale;
   for(let tread=0;tread<7;tread++){
     const z=-51.91-(tread+.5)*.095;
@@ -104,6 +110,22 @@ test('stadium forecourt connects to every exterior tread and stops at the closed
   assert.ok(Math.abs(surface(player)-.117)<.002);
   assert.ok(!nav.canTraverse(player,point([12.85,-53.04])));
   assert.ok(nav.canTraverse(player,foot));
+});
+
+test('RPhone keeps arrival on the stadium steps and landing, then resumes outside the entrance',()=>{
+  const guide=createRouteGuidance((a,b,done)=>done(findV9Route(nav,a,b)));
+  const entrance={...point(meta.stadiumApproach),name:'成都体育中心',
+    arrivalArea:meta.stadiumSteps.map(v=>v/meta.scale)};
+  guide.select(entrance);
+  const outside=point([13.065,-50.7]);
+  assert.equal(guide.update(outside,undefined,false).status,'ready');
+  for (const p of [entrance,point([13.065,-52.34]),point([13.065,-52.74]),point([11.5,-52.70])]) {
+    assert.ok(nav.canStand(p.x,p.z));
+    assert.equal(guide.update(p,undefined,false).status,'arrived');
+  }
+  assert.equal(guide.update(outside,undefined,false).status,'ready');
+  guide.select(undefined);
+  assert.notEqual(guide.update(point([13.065,-52.74]),entrance,false).status,'arrived');
 });
 
 test('jump has a bounded apex, returns to the surface, and excludes repeated and mounted jumps',()=>{
@@ -152,7 +174,7 @@ test('v9 street stops in all five loaded landmark areas belong to the traversabl
   const key=([x,z])=>Math.floor((x-west)/spacing)+Math.floor((z-north)/spacing)*columns;
   const world=id=>[(west+(id%columns+.5)*spacing)/meta.scale,
     (north+(Math.floor(id/columns)+.5)*spacing)/meta.scale];
-  const targets=new Set([[-118.04,-65.98],[-69.05,8.04],[1,-19],[8,-49]].map(key));
+  const targets=new Set([[-118.04,-65.98],[-69.05,8.04],[1,-19],meta.stadiumApproach].map(key));
   const queue=[key(meta.start)], visited=new Uint8Array(rows*columns);
   visited[queue[0]]=1;
   for (let i=0;i<queue.length && targets.size;i++) {

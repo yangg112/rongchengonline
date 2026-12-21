@@ -724,8 +724,12 @@ class Architecture:
                     self.block(x+dx,z+dz,.008,.008,.36,.57,"ink")
             self.block(x,z,.076,.076,.444,.454,"ink")
         rng=random.Random(91)
-        for x,z,w,d in [(8.4,-47.98,.46,.39),(11.55,-48.37,.41,.86),(14.93,-46.5,1.53,.66),
-                        (17.13,-49.15,1.04,.54),(16.93,-46.76,.77,.36),(8.8,-50.93,.66,.32)]:
+        beds=[(8.4,-47.98,.46,.39),(11.55,-48.37,.41,.86),(14.93,-46.5,1.53,.66),
+              (17.13,-49.15,1.04,.54),(16.93,-46.76,.77,.36),(8.8,-50.93,.66,.32)]
+        self.report["stadiumEntry"]["forecourt"]={
+            "walk":list(path.exterior.coords),"beds":beds,
+            "paving":[list(p.exterior.coords) for p in polys(zone.difference(outline))]}
+        for x,z,w,d in beds:
             bed=scale_oval(x,z,w,d)
             self.solid(bed,.026,.048,"floor","moss")
             self.band(bed,.045,.05,"sill")
@@ -766,21 +770,35 @@ class Architecture:
             px=x+side*2.60
             self.block(px,door+.03,.117,.23,-.006,.705,"weathered")
             self.block(px,door+.05,.143,.248,.091,.129,"basalt")
-        for j in range(13):
-            px=x+(j-6)*.43
-            self.block(px,door+.012,.022,.037,landing,.687,"steel")
-        for y in (.28,.52):
-            self.block(x,door+.009,5.61,.020,y,y+.018,"steel")
-        for j in range(12):
-            px=x+(j-5.5)*.43
-            self.block(px,door+.026,.318,.021,.127,.248,"basalt")
+        # The structural bays span ~4.4 m. Fit human-scale paired leaves
+        # between glazed sidelights, measured up from the finished landing.
+        u=self.u
+        head_y=landing+2.60*u
+        bays,pitch=12,.43
+        for j in range(bays+1):
+            px=x+(j-bays/2)*pitch
+            self.block(px,door+.006,.012,.016,landing,.687,"steel")
+        for y in (head_y,.535):
+            self.block(x,door+.005,5.61,.012,y,y+.012,"steel")
+        for j in range(bays):
+            px=x+(j-(bays-1)/2)*pitch
+            self.block(px,door+.005,.420,.011,landing,landing+.16*u,"basalt")
+            self.block(px,door+.011,2.32*u,.012,head_y-.012,head_y+.002,"rail")
+            self.block(px,door+.008,.005,.010,landing,head_y-.012,"steel")
             for side in (-1,1):
-                a=px+side*.067
-                self.rod((a,door+.033,.34),(a,door+.033,.431),.006,"steel",5)
+                jamb=px+side*1.1*u
+                self.block(jamb,door+.007,.009,.015,landing,head_y-.012,"steel")
+                self.block(px+side*.55*u,door+.008,.099,.008,landing+.06*u,landing+.21*u,"steel")
+                for h in (1.32,1.42):
+                    self.block(px+side*1.09*u,door+.001,.197,.002,landing+h*u,landing+(h+.045)*u,"frit")
+                a=px+side*.145*u
+                self.rod((a,door+.014,landing+.75*u),(a,door+.014,landing+1.33*u),.0024,"steel",8)
+                for h in (.8,1.28):
+                    self.rod((a,door,landing+h*u),(a,door+.014,landing+h*u),.002,"steel")
         self.report["stadiumEntry"]={"centre":x,"width":width,"start":start,"door":door,
                                     "going":going,"rise":rise,"treads":count,"base":base,
                                     "navBounds":[x-width/2,door+.035,x+width/2,start],
-                                    "sampleCeiling":.31}
+                                    "sampleCeiling":.31,"approach":[x+pitch/2,start+.20],"pairedBays":bays}
         self.report["estimatedDetails"].append("Sports centre forecourt materials, south door divisions and step dimensions")
 
     def tree(self,x,z,size,base):

@@ -189,22 +189,48 @@ try {
 
   // Approach the new exterior in the playable v9 scene. A fixture chooses
   // the start and heading. Every step through the forecourt uses a real key.
-  const stadium=await fixture(12.85,-50.7,0);
+  const stadium=await fixture(13.065,-50.7,0);
   await stadium.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime)
     .chunks.includes('stadium'),null,{timeout});
+  const manifest=await (await stadium.request.get(new URL('assets/models/v9/runtime.json',base).href)).json();
+  const {scale,stadiumApproach}=manifest;
   const apron=await state(stadium);
+  await stadium.keyboard.press('m');
+  await stadium.getByRole('button',{name:'地图',exact:true}).click();
+  await stadium.getByRole('button',{name:'成都体育中心',exact:true}).click();
+  await stadium.locator('.phone-nav-summary[data-status="ready"]').getByText('导航至 · 成都体育中心').waitFor({timeout});
+  const line=await stadium.locator('.route-stroke').getAttribute('points');
+  const destination=line.trim().split(' ').at(-1).split(',').map(Number);
+  assert.deepEqual(destination,stadiumApproach.map(value=>Number((value/scale).toFixed(2))));
+  assert.equal(await stadium.locator('.driving-nav').isVisible(),false);
+  await shot(stadium,'stadium-route');
+  await stadium.keyboard.press('m');
+  await held(stadium,'w',()=>document.querySelector('.objective-destination').textContent.includes('已抵达'));
+  const arrived=await state(stadium);
+  assert.ok(Math.abs(arrived.position.z-stadiumApproach[1]/scale)<2.5);
+  assert.ok(Math.abs(arrived.ground-apron.ground)<.025);
   await shot(stadium,'stadium-approach');
-  await held(stadium,'w',low=>JSON.parse(document.querySelector('#app').dataset.runtime).ground>low+.88,apron.ground);
+  // Keep pressing into the door for at least four rendered frames. Wall
+  // time alone might cover less than a single frame on a software runner.
   await stadium.keyboard.down('w');
-  try { await stadium.waitForTimeout(1100); }
-  finally { await stadium.keyboard.up('w'); }
+  try {
+    await stadium.waitForFunction(s=>JSON.parse(document.querySelector('#app').dataset.runtime)
+      .position.z*s < -52.74,scale,{timeout});
+    await stadium.evaluate(async()=>{
+      for (let i=0;i<4;i++) await new Promise(resolve=>requestAnimationFrame(resolve));
+    });
+    await stadium.waitForTimeout(350);
+  } finally { await stadium.keyboard.up('w'); }
   const entrance=await state(stadium);
-  assert.ok(entrance.position.z*.097335563> -52.85,'walked through the glazed doors');
+  assert.ok(entrance.position.z*scale> -52.85,'walked through the glazed doors');
   assert.ok(Math.abs(entrance.ground-1.202)<.025);
+  assert.equal(await stadium.locator('.driving-nav').isVisible(),true);
+  assert.equal(await stadium.locator('.drive-copy strong').textContent(),'已抵达');
+  assert.equal(await stadium.locator('.driving-map .trace').getAttribute('points'),'');
   await shot(stadium,'stadium-landing');
   await held(stadium,'s',low=>JSON.parse(document.querySelector('#app').dataset.runtime).ground<=low+.02,apron.ground);
   report.stadium={base:apron.ground,landing:entrance.ground,down:(await state(stadium)).ground,
-    stoppedAtZ:entrance.position.z,closedDoors:true};
+    stoppedAtZ:entrance.position.z,closedDoors:true,destination,arrival:arrived.position};
   await stadium.close();
 
   assert.deepEqual(errors,[]);

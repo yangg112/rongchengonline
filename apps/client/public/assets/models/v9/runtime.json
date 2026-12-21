@@ -48,6 +48,16 @@
       "name": "中轴茶座"
     }
   ],
+  "stadiumApproach": [
+    13.065,
+    -51.71
+  ],
+  "stadiumSteps": [
+    10.4,
+    -52.815,
+    15.3,
+    -51.71
+  ],
   "chunks": {
     "block--1--1": {
       "bounds": [
@@ -296,9 +306,9 @@
       ]
     },
     "stadium": {
-      "bytes": 1889544,
+      "bytes": 1924320,
       "meshes": 27,
-      "triangles": 83175,
+      "triangles": 85623,
       "normalMappedMaterials": 7,
       "textureMaps": 18,
       "bounds": [
@@ -336,6 +346,6 @@
     }
   },
   "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
-  "modelEvidence": "v9 rooted streets, museum stairs, flush Tianfu plaza and estimated street elevations",
+  "modelEvidence": "v9 rooted streets, museum and stadium steps, flush Tianfu plaza and estimated facade and door details",
   "textureBytes": 16158302
 }

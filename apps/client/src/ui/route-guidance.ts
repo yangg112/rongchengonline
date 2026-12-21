@@ -1,7 +1,7 @@
 import type { CityMovementInput as Point } from '@rongcheng/shared';
 import { followRoute, nextTurn } from '../simulation/v9-route.ts';
 
-export type Place = Point & { name:string };
+export type Place = Point & { name:string; arrivalArea?:readonly [number,number,number,number] };
 export type RouteView = {
   goal?: Place;
   manual: boolean;
@@ -30,7 +30,12 @@ export function createRouteGuidance(plan:Plan,canTraverse?:(a:Point,b:Point)=>bo
       }
       if (!goal) return view;
       const straight=Math.hypot(goal.x-position.x,goal.z-position.z);
-      if ((manual ? straight<2.4 : nearDelivery)) {
+      // The route ends before the first step. Do not send a pedestrian back
+      // down the stairs after walking on to the entrance platform.
+      const area=manual?.arrivalArea;
+      const inside=area && position.x>=area[0] && position.z>=area[1]
+        && position.x<=area[2] && position.z<=area[3];
+      if (manual ? straight<2.4 || inside : nearDelivery) {
         if (view.status!=='arrived') { revision++;view={goal,manual:Boolean(manual),status:'arrived',points:[],meters:0}; }
         return view;
       }
