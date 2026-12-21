@@ -64,6 +64,15 @@ PALETTE = {
 class Architecture:
     STADIUM_ENTRY_X = 12.85
     STADIUM_STEP_WIDTH = 4.9
+    MUSEUM_OUTER_IDS = frozenset((
+        "building-10621357600-0-1", "building-10621357600-0-2",
+        "building-15326785730-0-0", "building-15326785730-0-1",
+        "building-4986502480-0-1",
+    ))
+    # Four sections across the old joints, clear of the central buildings.
+    MUSEUM_OUTER_CROSSINGS = ((-2.70,-3.80,-12.72), (1.80,2.75,-12.72),
+                              (-3.78,-2.84,-16.60), (2.68,1.63,-16.60))
+    MUSEUM_OUTER_WEST_JOINT = ((-4.25,-17.36),(-2.30,-15.56))
 
     def __init__(self,root,model,unit,lookup,square,report,colors,views):
         self.model=model
@@ -446,9 +455,14 @@ class Architecture:
         for x in (-5.35,3.925):
             half_width=.139 if x<0 else .095
             bed=box(x-half_width,-22.09,x+half_width,-18.31)
-            self.solid(bed,-.008,.083,"stone","moss")
-            self.solid(bed.buffer(.008,join_style="mitre").difference(bed.buffer(-.018)),
-                       .079,.092,"coalbrick","wornstep")
+            inner=bed.buffer(-.022,join_style="mitre")
+            rim=bed.buffer(.008,join_style="mitre").difference(inner)
+            self.solid(bed,-.008,.075,"stone","moss")
+            self.solid(rim,.074,.092,"coalbrick","wornstep")
+            for j in range(1,10):
+                z=-22.09+j*.378
+                seam=box(x-half_width-.01,z-.001,x+half_width+.01,z+.001)
+                self.flat(rim.intersection(seam),.0925,"seam")
             for j in range(5):
                 self.tree(x,-21.84+j*.823,.62,.082)
             for k in range(41):
@@ -468,6 +482,7 @@ class Architecture:
                 p=Polygon([edge(lo,-.015),edge(hi,-.015),edge(hi,depth),edge(lo,depth)])
                 self.solid(p,base,top,mat)
             panel(0,1,-.003,.12,.016,"basalt")
+            panel(0,1,.112,.133,.024,"stone")
             panel(0,1,.12,.432,.010,"gallery")
             panel(0,1,.427,.451,.022,"wornstep")
             n=round(abs(a[1]-b[1])/.46)
@@ -480,6 +495,44 @@ class Architecture:
                 panel((i+.01)/n,(i+.055)/n,.111,.433,.025,"sill")
         self.report["entryRevision"]=3
         self.report["estimatedDetails"].append("Museum forecourt step spacing, flanking windows, tree beds and trim")
+
+    def museum_outer_stairs(self, pieces):
+        if {key for key,_ in pieces} != self.MUSEUM_OUTER_IDS:
+            raise ValueError("Expected all five v9 museum stair outlines")
+        self.model.group="04 | Museum outer stairs"
+        source=union_all([g for _,g in pieces])
+        # Seal only the narrow rounding gap between the two western rings.
+        # The source data, outside perimeter and central occupied area stay fixed.
+        joint=LineString(self.MUSEUM_OUTER_WEST_JOINT).buffer(.06,cap_style="flat")
+        perimeter=Polygon([(-4.15,-11.81),(3.15,-11.91),(3.05,-17.51),(-4.25,-17.36)])
+        core=union_all([self.lookup[key][1] for key in
+                        ("building-13038624022-0-0","building-10621357600-0-0")])
+        filler=source.buffer(.04,join_style="mitre").buffer(-.04,join_style="mitre")
+        filler=filler.intersection(joint).intersection(perimeter).difference(core)
+        footprint=source.union(filler)
+        # Offset a single outer perimeter so all five pieces agree on height.
+        grade,going,rise,treads=.052,.034,.016,37
+        inner=footprint
+        for j in range(treads):
+            next_inner=footprint.intersection(perimeter.buffer(-(j+1)*going,join_style="mitre"))
+            # Emit only the exposed riser toward the lower tread. Outer edges
+            # against the unchanged building footprints are closed separately.
+            height=grade+rise*(j+1)
+            lower=-.006 if not j else height-rise
+            ring=inner.difference(next_inner) if j<treads-1 else inner
+            self.flat(ring,height,"wornstep")
+            for p in polys(orient_polygons(inner,exterior_cw=True)):
+                for edge in (p.exterior,*p.interiors):
+                    for a,b in zip(edge.coords,edge.coords[1:]):
+                        self.face("basalt",[(*a,lower),(*b,lower),(*b,height),(*a,height)])
+            inner=next_inner
+        self.report["museumOuterStairs"]={
+            "partIds":sorted(self.MUSEUM_OUTER_IDS),
+            "treads":treads,"going":going,"rise":rise,"grade":grade,
+            "jointFillArea":round(footprint.area-source.area,6),
+            "westJoint":self.MUSEUM_OUTER_WEST_JOINT,"crossings":self.MUSEUM_OUTER_CROSSINGS,
+        }
+        self.report["estimatedDetails"].append("Museum outer stair risers and nosing heights; v9 plan retained")
 
     def spiral(self,x,z,y,scale):
         # Generic helical fountain silhouette, without sculpted motifs or ornamental reliefs.

@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"work/map-geometry"))
 from shapely.geometry import Polygon, LineString
+from shapely import union_all
 
 DATA = ROOT/"data/processed/chengdu-core-v9"
 OUT = Path(bpy.data.filepath).parent
@@ -176,6 +177,27 @@ if build.get("entryRevision")==3:
     count("museumSideAisles",(abs(entry_height(x,-16.7-i*.1,.30)-.052)<.004
                                for x in (3.55,-4.75) for i in range(45)))
     count("museumEntryLanding",(abs(entry_height(x,-22.57)-.178)<.003 for x in (-3.29,-.54,2.19)))
+if outer:=build.get("museumOuterStairs"):
+    stair_top=[o for o in scene.objects if o.type=="MESH" and o["layer"]=="04 | Museum outer stairs"
+               and o.active_material.name=="wornstep"]
+    outline=union_all([footprints[key] for key in outer["partIds"]])
+    allowed=outline.union(LineString(outer["westJoint"]).buffer(.06,cap_style="flat")).buffer(1e-5)
+    count("museumOuterFootprint",(
+        len(stair_top)==1, 0<outer["jointFillArea"]<.07,
+        abs(sum(p.area for o in stair_top for p in o.data.polygons)-outline.area-outer["jointFillArea"])<.0001,
+        all(allowed.covers(Polygon([(o.data.vertices[i].co.x,-o.data.vertices[i].co.y) for i in p.vertices]))
+            for o in stair_top for p in o.data.polygons)))
+    tread_trees=[BVHTree.FromObject(o,depsgraph) for o in stair_top]
+    def stair_height(x,z):
+        points=[tree.ray_cast(Vector((x,-z,1)),Vector((0,0,-1)))[0] for tree in tread_trees]
+        return max((p.z for p in points if p is not None),default=-1)
+    def crosses_joint(a,b,z):
+        heights=[stair_height(a+(b-a)*i/100,z) for i in range(101)]
+        return min(heights)>outer["grade"] and max(abs(q-p) for p,q in zip(heights,heights[1:]))<=outer["rise"]+.0001
+    count("museumOuterJoints",(crosses_joint(*section) for section in outer["crossings"]))
+    count("museumOuterRisers",(
+        len({round(o.data.vertices[p.vertices[0]].co.z,5) for o in stair_top for p in o.data.polygons})
+        ==outer["treads"],))
 street_checks = {}
 if "streetProbes" in build:
     def nearest_hit(group, ray):

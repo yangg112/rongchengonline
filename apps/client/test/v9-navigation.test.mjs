@@ -86,6 +86,17 @@ test('museum treads and the two side paths are walkable, while the doors and wel
   assert.ok(nav.groundHeight(outer.x,outer.z)>5.5,'outer stair tread should not be treated as a rooftop');
 });
 
+test('the four museum outer stair joints allow crossing both ways without a jump',()=>{
+  for (const [a,b,z] of [[-2.70,-3.80,-12.72],[1.80,2.75,-12.72],
+                        [-3.78,-2.84,-16.60],[2.68,1.63,-16.60]]) {
+    const start=point([a,z]), end=point([b,z]);
+    assert.ok(nav.canTraverse(start,end),`Crossing ${a} to ${b} at ${z}`);
+    assert.ok(nav.canTraverse(end,start),`Return ${b} to ${a} at ${z}`);
+  }
+  const core=point([-.54,-14.4]);
+  assert.equal(nav.canStand(core.x,core.z),false,'central structure remains solid');
+});
+
 test('stadium forecourt connects to every exterior tread and stops at the closed doors',()=>{
   const start=point([10.3,-44]);
   const turn=point([10.3,-51.2]);

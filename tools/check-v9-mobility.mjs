@@ -233,6 +233,32 @@ try {
     stoppedAtZ:entrance.position.z,closedDoors:true,destination,arrival:arrived.position};
   await stadium.close();
 
+  // A saved position puts the player at each joint. The entire crossing
+  // and return then take place through the normal keyboard/collision path.
+  report.museumOuter=[];
+  for (const [index,[from,to,z]] of [[-2.70,-3.80,-12.72],[1.80,2.75,-12.72],
+                                     [-3.78,-2.84,-16.60],[2.68,1.63,-16.60]].entries()) {
+    const stair=await fixture(from,z,0);
+    await stair.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime)
+      .chunks.includes('block-2-1'),null,{timeout});
+    const across=to>from?'d':'a', back=to>from?'a':'d';
+    const reach=([x,sign,s])=>{
+      const v=JSON.parse(document.querySelector('#app').dataset.runtime);
+      return sign*(v.position.x*s-x)>=0 && !v.airborne;
+    };
+    const start=await state(stair);
+    await held(stair,across,reach,[to,Math.sign(to-from),scale]);
+    const end=await state(stair);
+    if (index===0 || index===3) await shot(stair,`museum-outer-${index===0?'west':'east'}`);
+    await held(stair,back,reach,[from,Math.sign(from-to),scale]);
+    const returned=await state(stair);
+    assert.ok(Math.abs(returned.ground-start.ground)<.35);
+    assert.ok(Math.abs(returned.position.z*scale-z)<.015);
+    report.museumOuter.push({from,to,z,startMetres:start.ground,endMetres:end.ground,
+      returnedMetres:returned.ground});
+    await stair.close();
+  }
+
   assert.deepEqual(errors,[]);
   await writeFile(out+'/report.json',JSON.stringify(report,null,2));
   console.log(JSON.stringify(report,null,2));

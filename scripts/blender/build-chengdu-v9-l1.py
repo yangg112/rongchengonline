@@ -662,6 +662,7 @@ def city():
                   and "representedByParts" not in b]
     facade_index=STRtree([g for _,g in facade_group])
     facades=[]
+    outer_stairs=[]
     for b, g in buildings:
         h = b["height"]
         top = h["renderHeightM"]*UNIT+.052
@@ -690,6 +691,9 @@ def city():
         evidence[h["evidence"]]+=1
         counts["nearby"]+=1
         if b.get("osmMatch",{}).get("tags",{}).get("building:part") == "steps":
+            if args.detail and b["id"] in detail.MUSEUM_OUTER_IDS:
+                outer_stairs.append((b["id"],g))
+                continue
             x0,z0,x1,z1=g.bounds
             # The four exterior flights used to have 14 half-metre risers and
             # the generic building collision class. Give each tread its own surface.
@@ -728,6 +732,7 @@ def city():
         report["tianfuFrontages"]={"bounds":facade_area.bounds,"buildings":facades,
                                    "facadeEvidence":"estimated, traced footprints and existing v9 height classes"}
         detail.plaza()
+        detail.museum_outer_stairs(outer_stairs)
         detail.museum()
         detail.stadium()
     else:
