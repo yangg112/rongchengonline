@@ -200,6 +200,26 @@ if "streetProbes" in build:
         raise ValueError("Missing recesses or obstructed tea gate")
     street_checks["unobstructedGateRays"] = len(gates)
 
+    if "museumNorthWing" in build:
+        wing=build["museumNorthWing"]
+        def recessed(ray):
+            dist=nearest_hit("06",ray)
+            return dist is not None and abs(dist-.045-wing["recess"])<.002
+        count("museumNorthWindows",(recessed(ray) for ray in wing["windowRays"]))
+    if "stadiumEntry" in build:
+        entry=build["stadiumEntry"]
+        x,start,door=entry["centre"],entry["start"],entry["door"]
+        def floor_matches(u,z,height):
+            dist=nearest_hit("07",[(u,z,.31),(u,z,0)])
+            return dist is not None and abs(.31-dist-height)<.002
+        count("stadiumTreads",(
+            floor_matches(x+dx,start-(j+.5)*entry["going"],entry["base"]+(j+1)*entry["rise"])
+            for dx in (-.64,0,.64) for j in range(entry["treads"])))
+        count("stadiumLanding",(floor_matches(x+dx,door+.1,entry["base"]+entry["rise"]*entry["treads"])
+                                for dx in (-.64,0,.64)))
+        count("stadiumClosedDoors",(nearest_hit("07",[(x+dx,door+.095,.31),(x+dx,door-.08,.31)]) is not None
+                                    for dx in (-.66,0,.66)))
+
 # Verify that actual camera projection is north-up and coincides with the intended review frame.
 views = build["views"]
 errors = []

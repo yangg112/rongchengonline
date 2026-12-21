@@ -62,6 +62,9 @@ PALETTE = {
 
 
 class Architecture:
+    STADIUM_ENTRY_X = 12.85
+    STADIUM_STEP_WIDTH = 4.9
+
     def __init__(self,root,model,unit,lookup,square,report,colors,views):
         self.model=model
         self.face,self.flat,self.solid=model.face,model.flat,model.solid
@@ -84,6 +87,7 @@ class Architecture:
             "lakeside":(-69.2,9.15,10.4,14,29,(1900,1250)),
             "lane":(-112.1,-62.7,8.7,-47,27,(1900,1250)),
             "rim":(13.2,-52.9,17,15,19,(1920,1120)),
+            "north-wing":(-.85,-29.8,18,195,16,(1440,900)),
             "stone-gate":(-121.5,-68.2,3,0,10,(1800,1150)),
             "tea-gate":(-68.8,8.1,3,0,10,(1800,1150))
         })
@@ -93,6 +97,7 @@ class Architecture:
             "lane":((-119.268,-66.562,.221),(-122.829,-68.385,.40),24),
             "lakeside":((-67.29,11.09,.573),(-68.42,7.87,.45),24),
             "rim":((9.01,-45.905,.243),(12.465,-52.777,1.02),29),
+            "north-wing":((7.6,-40.1,2.85),(-.85,-29.8,1.03),34),
         }
 
     def materials(self,mats):
@@ -256,19 +261,10 @@ class Architecture:
         self.solid(g.difference(void).difference(recess),.05,1.988,"gallery","felt")
         self.solid(front,.08,.178,"basalt","floor")
         self.solid(front,1.69,2.005,"gallery","felt")
-        self.solid(annex,.05,1.43,"gallery","felt")
-        for shell,y in [(front,2.005),(annex,1.43)]:
-            for i in range(2):
-                self.solid(shell.buffer(.05-i*.025).difference(shell.buffer(-.04)),y+i*.045,y+.045+i*.045,
-                           "redstone" if i else "sill")
-        for i in range(4):
-            self.block(-.84,-31.47-i*.36,10.4,.024,1.43,1.448,"seam")
-        # Continuous rear window ribbons and the latticed barrel skylight.
-        for side,x in [(-1,-6.54),(1,4.88)]:
-            for i in range(13):
-                for k in range(3):
-                    self.block(x,-25.71-i*.53,.22,.34,.22+k*.38,.45+k*.38,"mirror")
-                    self.block(x,-25.71-i*.53,.253,.018,.22+k*.38,.45+k*.38,"sill")
+        for i in range(2):
+            self.solid(front.buffer(.05-i*.025).difference(front.buffer(-.04)),2.005+i*.045,2.05+i*.045,
+                       "redstone" if i else "sill")
+        self.museum_north_wing(annex)
         self.solid(void,.09,.39,"stone","moss")
         self.block(-.75,-28.11,3.5,5.52,.38,1.61,"mirror")
         for x in (-4.06,-3.04,1.58,2.64):
@@ -362,6 +358,54 @@ class Architecture:
             for k in range(14):
                 self.tree(x, -31.8+k*1.13,.92,.04)
         self.report["museum"]={"mainHeightEstimateM":23,"additionalWingAreaGameUnits2":round(annex.area,2)}
+
+    def museum_north_wing(self, annex):
+        """Fit a low U-shaped wing to the existing overhead trace."""
+        west, nw, ne, east = list(annex.exterior.coords)[:4]
+        cuts = []
+        probes = []
+        for a,b,count in ((west,nw,13),(nw,ne,19),(ne,east,13)):
+            dx,dz=b[0]-a[0],b[1]-a[1]
+            length=math.hypot(dx,dz)
+            nx,nz=-dz/length,dx/length
+            if annex.covers(Point((a[0]+b[0])*.5+.02*nx,(a[1]+b[1])*.5+.02*nz)):
+                nx,nz=-nx,-nz
+
+            def shape(left,right,front,back):
+                return Polygon([(a[0]+dx*t+nx*d,a[1]+dz*t+nz*d)
+                                for t,d in ((left,front),(right,front),(right,back),(left,back))])
+
+            self.solid(shape(.005,.995,-.014,.024),1.34,1.367,"sill")
+            for j in range(count):
+                left,right=(j+.16)/count,(j+.84)/count
+                cuts.append(shape(left,right,.02,-.088))
+                for low,high in ((.245,.457),(.641,.853),(1.036,1.248)):
+                    t=(left+right)*.5
+                    probes.append([(a[0]+dx*t+nx*d,a[1]+dz*t+nz*d,low+.09) for d in (.045,-.105)])
+                    self.solid(shape(left,right,-.082,-.089),low,high,"mirror")
+                    self.solid(shape(left,right,.019,-.089),low-.020,low,"sill")
+                    for f in (.33,.67):
+                        t=left+(right-left)*f
+                        self.solid(shape(t-.004/length,t+.004/length,-.076,-.089),low,high,"sash")
+                    self.solid(shape(left,right,-.075,-.085),low+.139,low+.149,"sash")
+        cut_wall=annex.difference(union_all(cuts))
+        self.solid(annex,-.008,.198,"gallery")
+        self.solid(annex.buffer(.022,join_style="mitre"),-.008,.129,"basalt")
+        y=.198
+        for low,high in ((.245,.457),(.641,.853),(1.036,1.248)):
+            self.solid(annex,y,low,"gallery")
+            self.solid(cut_wall,low,high,"gallery")
+            y=high
+        self.solid(annex,y,1.43,"gallery","felt")
+        for i in range(2):
+            self.solid(annex.buffer(.05-i*.025).difference(annex.buffer(-.04)),1.43+i*.045,1.475+i*.045,
+                       "redstone" if i else "sill")
+        # Standing seams stay on the traced U; the central glass vault is unchanged.
+        for z in (-32.71,-32.31,-31.91,-31.51,-31.11):
+            strip=annex.buffer(-.075).intersection(box(-7,z-.008,6,z+.008))
+            self.solid(strip,1.43,1.438,"seam")
+        self.report["museumNorthWing"]={"windowRays":probes,"recess":.082}
+        self.report["estimatedDetails"].append("Museum north wing base trim, rear window bays and standing seams")
 
     def museum_approach(self):
         # Refer to the dark stone steps and broad contrasting bands visible in
@@ -608,7 +652,12 @@ class Architecture:
             return (a+(x-a)*.362*t,d+(z-d)*.185*t,H*y)
         # Pale infill visible in the supplied overhead reference, no historic football pitch.
         self.flat(g,.065,"stone")
-        self.band(g.buffer(.71),.2,.068,"limestone")
+        ring=g.buffer(.71)
+        # Open the trim where the approach meets the public steps.
+        cx=self.STADIUM_ENTRY_X
+        gap=self.STADIUM_STEP_WIDTH/2
+        self.flat(ring.difference(ring.buffer(-.2)).difference(box(cx-gap,-53.40,cx+gap,-51.65)),
+                  .068,"limestone")
         self.band(inner.buffer(-.23),.36,.068,"dust")
         for j in range(8):
             s=inner.buffer(-.057*j)
@@ -656,24 +705,15 @@ class Architecture:
         # Exact gate span, planter outlines and lighting positions are interpretive.
         zone=box(7.65,-54.0,19.95,-43.49)
         self.clearings.append(zone)
-        self.flat(zone.difference(outline),.026,"paving")
-        for j in range(4):
-            self.block(13.44,-52.19-j*.092,7.42-j*.16,.103,.02,.073+j*.027,"limestone")
-        for j in range(32):
-            x=9.71+j*.237
-            self.block(x,-52.91,.232,.16,.386,.584,"weathered")
-            self.block(x,-52.79,.011,.08,.386,.584,"brass")
-            if not j%4:
-                self.block(x,-53.05,.061,.30,.066,.4,"rail")
-        for x in (12.61,16.0):
-            self.block(x,-53.155,.092,.95,.058,.909,"weathered")
-        self.block(14.305,-53.195,3.49,1.05,.879,.929,"weathered")
-        self.block(14.305,-52.646,3.49,.015,.879,.929,"brass")
-        for j in range(12):
-            x=12.76+j*.279
-            self.block(x,-53.58,.266,.024,.068,.873,"mirror")
-            self.block(x,-53.56,.016,.021,.068,.873,"steel")
-        for x,z in ((9.55,-49.73),(8.94,-45.29),(11.16,-50.81),(14.33,-49.50),
+        # The aerial trace shows a straight south walk west of the gate
+        # centre, on one side of the planting beds. Keep its branch open.
+        path=union_all([box(9.76,-51.50,10.86,-43.49),
+                        box(9.76,-51.82,15.27,-50.73),
+                        box(12.18,-50.73,13.52,-48.51)]).intersection(zone)
+        self.solid(zone.difference(outline.union(path)),-.006,.026,"floor","paving")
+        self.flat(path.difference(outline),.026,"stone")
+        self.stadium_entry_portico()
+        for x,z in ((9.42,-49.73),(8.94,-45.29),(11.16,-50.47),(15.02,-49.5),
                     (15.96,-47.79),(17.25,-50.74),(18.26,-47.89)):
             self.block(x,z,.042,.042,.024,.617,"rail")
             self.block(x,z,.074,.074,.022,.104,"basalt")
@@ -684,7 +724,7 @@ class Architecture:
                     self.block(x+dx,z+dz,.008,.008,.36,.57,"ink")
             self.block(x,z,.076,.076,.444,.454,"ink")
         rng=random.Random(91)
-        for x,z,w,d in [(8.4,-47.98,.46,.39),(11.52,-49.28,.96,.61),(13.82,-46.5,1.97,.66),
+        for x,z,w,d in [(8.4,-47.98,.46,.39),(11.55,-48.37,.41,.86),(14.93,-46.5,1.53,.66),
                         (17.13,-49.15,1.04,.54),(16.93,-46.76,.77,.36),(8.8,-50.93,.66,.32)]:
             bed=scale_oval(x,z,w,d)
             self.solid(bed,.026,.048,"floor","moss")
@@ -702,6 +742,46 @@ class Architecture:
                               end,(m[0]-dz*.157,m[1]+dx*.157,m[2])])
                     if i%4==0:
                         self.rod(end,(u+dx*1.8,v+dz*1.8,.102+h),.006,"plume",4,.001)
+
+    def stadium_entry_portico(self):
+        # Keep the rim intact. Build the exterior steps to a closed set of
+        # doors, with a low continuous fascia tucked under the existing shell.
+        x, width = self.STADIUM_ENTRY_X, self.STADIUM_STEP_WIDTH
+        start, door = -51.91, -52.85
+        going,rise,count=.095,.013,7
+        base=.026
+        landing=base+count*rise
+        for j in range(count):
+            z=start-j*going
+            y=base+(j+1)*rise
+            self.solid(box(x-width/2,z-going,x+width/2,z),-.006,y,"limestone","wornstep")
+            self.block(x,z-.009,width-.012,.012,y,y+.001,"basalt")
+        head=start-count*going
+        self.solid(box(x-2.92,door-.40,x+2.92,head),-.006,landing,"limestone","paving")
+        self.block(x,door-.13,5.62,.26,landing,.687,"mirror")
+        self.block(x,door+.03,5.79,.31,.687,.742,"weathered")
+        self.block(x,door+.192,5.82,.032,.704,.751,"sill")
+        self.block(x,door+.175,5.79,.015,.685,.702,"rail")
+        for side in (-1,1):
+            px=x+side*2.60
+            self.block(px,door+.03,.117,.23,-.006,.705,"weathered")
+            self.block(px,door+.05,.143,.248,.091,.129,"basalt")
+        for j in range(13):
+            px=x+(j-6)*.43
+            self.block(px,door+.012,.022,.037,landing,.687,"steel")
+        for y in (.28,.52):
+            self.block(x,door+.009,5.61,.020,y,y+.018,"steel")
+        for j in range(12):
+            px=x+(j-5.5)*.43
+            self.block(px,door+.026,.318,.021,.127,.248,"basalt")
+            for side in (-1,1):
+                a=px+side*.067
+                self.rod((a,door+.033,.34),(a,door+.033,.431),.006,"steel",5)
+        self.report["stadiumEntry"]={"centre":x,"width":width,"start":start,"door":door,
+                                    "going":going,"rise":rise,"treads":count,"base":base,
+                                    "navBounds":[x-width/2,door+.035,x+width/2,start],
+                                    "sampleCeiling":.31}
+        self.report["estimatedDetails"].append("Sports centre forecourt materials, south door divisions and step dimensions")
 
     def tree(self,x,z,size,base):
         rng=self.rng

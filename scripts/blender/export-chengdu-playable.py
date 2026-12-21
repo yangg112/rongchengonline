@@ -137,6 +137,9 @@ tree = BVHTree.FromPolygons(nav_verts,nav_faces)
 del nav_verts,nav_faces
 vertical,origin=Vector((0,0,-1)),Vector((0,0,12))
 street=json.loads((source.parent/"l1-v9-build-report.json").read_bytes())
+stadium_entry=street.get("stadiumEntry")
+entry_west,entry_north,entry_east,entry_south=stadium_entry["navBounds"] if stadium_entry else (0,0,0,0)
+entry_ceiling=stadium_entry["sampleCeiling"] if stadium_entry else 0
 gate_a,gate_b=street["streetProbes"]["gateClearance"][1]
 gate_x,gate_z=(gate_a[0]+gate_b[0])*.5,(gate_a[1]+gate_b[1])*.5
 gate_len=math.hypot(gate_b[0]-gate_a[0],gate_b[1]-gate_a[1])
@@ -157,6 +160,8 @@ def sample_grid(x0,z0,spacing,cols,rows):
             # glass doors. Posts and columns remain real collision surfaces.
             portico=-3.86<x<2.79 and -22.805<z<-22.1
             origin.z=.5 if portico else 12
+            if entry_west<x<entry_east and entry_north<z<entry_south:
+                origin.z=entry_ceiling
             if abs(x-gate_x)<.46 and abs(z-gate_z)<.24:
                 a,b=x-gate_x,z-gate_z
                 if abs(a*gate_dx+b*gate_dz)<.37 and abs(a*gate_dz-b*gate_dx)<.10:

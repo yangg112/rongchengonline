@@ -187,6 +187,26 @@ try {
   report.mobile={preview:mobileCanvas,jump:true};
   await mobile.close();
 
+  // Approach the new exterior in the playable v9 scene. A fixture chooses
+  // the start and heading. Every step through the forecourt uses a real key.
+  const stadium=await fixture(12.85,-50.7,0);
+  await stadium.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime)
+    .chunks.includes('stadium'),null,{timeout});
+  const apron=await state(stadium);
+  await shot(stadium,'stadium-approach');
+  await held(stadium,'w',low=>JSON.parse(document.querySelector('#app').dataset.runtime).ground>low+.88,apron.ground);
+  await stadium.keyboard.down('w');
+  try { await stadium.waitForTimeout(1100); }
+  finally { await stadium.keyboard.up('w'); }
+  const entrance=await state(stadium);
+  assert.ok(entrance.position.z*.097335563> -52.85,'walked through the glazed doors');
+  assert.ok(Math.abs(entrance.ground-1.202)<.025);
+  await shot(stadium,'stadium-landing');
+  await held(stadium,'s',low=>JSON.parse(document.querySelector('#app').dataset.runtime).ground<=low+.02,apron.ground);
+  report.stadium={base:apron.ground,landing:entrance.ground,down:(await state(stadium)).ground,
+    stoppedAtZ:entrance.position.z,closedDoors:true};
+  await stadium.close();
+
   assert.deepEqual(errors,[]);
   await writeFile(out+'/report.json',JSON.stringify(report,null,2));
   console.log(JSON.stringify(report,null,2));

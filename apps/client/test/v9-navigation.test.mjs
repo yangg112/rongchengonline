@@ -85,6 +85,27 @@ test('museum treads and the two side paths are walkable, while the doors and wel
   assert.ok(nav.groundHeight(outer.x,outer.z)>5.5,'outer stair tread should not be treated as a rooftop');
 });
 
+test('stadium forecourt connects to every exterior tread and stops at the closed doors',()=>{
+  const start=point([10.3,-44]);
+  const turn=point([10.3,-51.2]);
+  const foot=point([12.85,-50.7]);
+  const landing=point([12.85,-52.74]);
+  assert.ok(nav.canTraverse(start,turn));
+  assert.ok(nav.canTraverse(turn,foot));
+  assert.ok(nav.canTraverse(foot,landing));
+  const surface=({x,z})=>nav.groundHeight(x,z)*meta.scale;
+  for(let tread=0;tread<7;tread++){
+    const z=-51.91-(tread+.5)*.095;
+    assert.ok(Math.abs(surface(point([12.85,z]))-(.026+(tread+1)*.013))<.002);
+  }
+  const player={...foot};
+  nav.move(player,0,-32);
+  assert.ok(player.z<=landing.z && player.z>point([12.85,-52.85]).z);
+  assert.ok(Math.abs(surface(player)-.117)<.002);
+  assert.ok(!nav.canTraverse(player,point([12.85,-53.04])));
+  assert.ok(nav.canTraverse(player,foot));
+});
+
 test('jump has a bounded apex, returns to the surface, and excludes repeated and mounted jumps',()=>{
   for (const dt of [1/60,1/30,.10]) {
     const actor=createPlayerState();

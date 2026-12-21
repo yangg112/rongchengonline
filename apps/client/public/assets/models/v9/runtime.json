@@ -283,9 +283,9 @@
       ]
     },
     "museum": {
-      "bytes": 1524784,
+      "bytes": 1710900,
       "meshes": 32,
-      "triangles": 60602,
+      "triangles": 67628,
       "normalMappedMaterials": 9,
       "textureMaps": 25,
       "bounds": [
@@ -296,10 +296,10 @@
       ]
     },
     "stadium": {
-      "bytes": 1973240,
+      "bytes": 1889544,
       "meshes": 27,
-      "triangles": 87117,
-      "normalMappedMaterials": 6,
+      "triangles": 83175,
+      "normalMappedMaterials": 7,
       "textureMaps": 18,
       "bounds": [
         0.6399999856948853,
