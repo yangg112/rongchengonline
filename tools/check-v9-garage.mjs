@@ -43,9 +43,39 @@ async function shot(page,name) {
 
 try {
   const page=await open({funded:true});
+  const mini=page.locator('.driving-nav');
+  const garage=tab(page,'打开 RPhone 车库');
+  await mini.waitFor();
+  await page.locator('.driving-map[viewBox] .trace-player[transform]').waitFor();
+  assert.equal(await page.locator('.performance-stats').isVisible(),false);
+  assert.equal(await page.locator('.trace-goal').getAttribute('visibility'),'hidden');
+  assert.match(await mini.locator('strong').textContent(),/天府广场/);
+  const marker=page.locator('.trace-player');
+  const initial=await marker.getAttribute('transform');
+  const initialView=await page.locator('.driving-map').getAttribute('viewBox');
+  await page.keyboard.down('d');
+  try {
+    await waitState(page,({initial,initialView})=>
+      document.querySelector('.trace-player').getAttribute('transform')!==initial &&
+      document.querySelector('.driving-map').getAttribute('viewBox')!==initialView,{initial,initialView});
+  } finally { await page.keyboard.up('d'); }
+  assert.notEqual((await marker.getAttribute('transform')).split('rotate(')[1],initial.split('rotate(')[1]);
+  await mini.click();
+  await phone(page).locator('.rphone-streets').waitFor();
+  assert.equal(await mini.isVisible(),false);
+  for (const name of ['成都博物馆','四川省图书馆']) {
+    await tab(page,name).click();
+    await page.locator('.phone-nav-summary[data-status="ready"]').getByText('导航至 · '+name).waitFor();
+    await tab(page,'结束导航').click();
+  }
   await page.keyboard.press('m');
-  await tab(page,'车库').click();
+  await page.keyboard.press('g');
+  await phone(page).locator('.garage-current').waitFor();
+  assert.equal(await garage.isVisible(),false);
+  await page.keyboard.press('m');
+  await garage.click();
   assert.match(await page.locator('.garage-current strong').textContent(),/城市自行车/);
+  await shot(page,'garage-bicycle');
   const audit=await page.evaluate(()=>window.assetAudit.find(a=>a.url.endsWith('bicycle.glb')));
   assert.ok(audit?.size[1]>.9 && audit?.size[1]<.92 && audit.textureSlots===1 && audit.meshCount===7,JSON.stringify(audit));
   report.bicycle=audit;
@@ -85,13 +115,13 @@ try {
     await page.keyboard.press('3');
     await waitState(page,()=>{
       const v=JSON.parse(document.querySelector('#app').dataset.runtime);
-      return v.gear===2 && v.speed>9.5 && v.presentation.crankAngle>0 && v.presentation.seat>.97;
+      return v.gear===2 && Math.abs(v.speed-16)<.15 && v.presentation.crankAngle>0 && v.presentation.seat>.97;
     });
     report.fast=(await state(page)).speed;
     await page.keyboard.press('1');
     await waitState(page,()=>{
       const v=JSON.parse(document.querySelector('#app').dataset.runtime);
-      return v.gear===0 && Math.abs(v.speed-4.2)<.15;
+      return v.gear===0 && Math.abs(v.speed-6.2)<.15;
     });
     report.slow=(await state(page)).speed;
   } finally { await page.keyboard.up('w'); }
@@ -104,6 +134,31 @@ try {
   assert.equal((await state(page)).gear,0);
   assert.equal((await saved(page)).balance,12);
   assert.equal((await saved(page)).order.status,'heading_to_pickup');
+  for (const layout of ['classic','v8']) {
+    await page.goto(new URL('?map='+layout,url).href);
+    await garage.waitFor();
+    assert.ok(await page.evaluate(()=>window.assetAudit.some(a=>a.url.endsWith('bicycle.glb'))));
+    assert.match(await page.locator('.vehicle-hint').textContent(),/城市自行车/);
+    await mini.waitFor();
+    await page.keyboard.press('v');
+    await garage.click();
+    await tab(page,'钱包').click();
+    assert.doesNotMatch(await phone(page).innerText(),/共享电摩|提速升级/);
+    await tab(page,'前往车库').click();
+    await page.getByRole('button',{name:'选用 · 青釉电摩'}).click();
+    assert.equal((await saved(page)).garage.selected,'scooter');
+    await page.getByRole('button',{name:'选用 · 城市自行车'}).click();
+    await page.keyboard.press('m');
+    await page.keyboard.press('v');
+    await page.locator('.drive-speed').waitFor();
+    await shot(page,'bicycle-'+layout);
+  }
+  await page.goto(url.href);
+  await page.locator('#app[data-runtime]').waitFor();
+  assert.equal((await state(page)).presentation.ride,'bicycle');
+  assert.equal((await saved(page)).balance,12);
+  assert.equal((await saved(page)).order.status,'heading_to_pickup');
+  report.localMaps=['classic','v8','v9'];
   await page.close();
 
   const touch=await open({touch:true});
@@ -115,8 +170,7 @@ try {
   const speedometer=await touch.locator('.drive-speed').boundingBox();
   assert.ok(speedometer.y+speedometer.height<=control.y,'gears overlap with movement buttons');
   await shot(touch,'ride-touch');
-  await tab(touch,'打开 RPhone').tap();
-  await tab(touch,'车库').tap();
+  await tab(touch,'打开 RPhone 车库').tap();
   assert.equal(await touch.getByRole('button',{name:'蓉币不足 · 青釉电摩'}).isDisabled(),true);
   await touch.close();
   assert.deepEqual(errors,[]);

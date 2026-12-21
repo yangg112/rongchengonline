@@ -178,8 +178,12 @@ model = Model()
 flat, solid, face = model.flat, model.solid, model.face
 districts = {b["id"]: shape(b) for b in layer("districts")+layer("openSpaces")}
 park, oldtown, plaza = (districts[n] for n in ("renmin-park", "kuanzhai", "tianfu-square"))
+# Keep a wider, evidence-backed near field around the playable axis. The
+# previous 16-unit band left the first row of surrounding buildings as blank
+# massing blocks, which is exactly what the in-game camera sees beside the
+# museum forecourt.
 axis = box(-21, -83, 29, 14)
-near = union_all([axis.buffer(16), oldtown.buffer(10), park.buffer(10)])
+near = union_all([axis.buffer(27), oldtown.buffer(14), park.buffer(14)])
 green = [shape(i) for i in layer("parks")]
 waters = [shape(i) for i in layer("waterAreas")]
 buildings = [(b, shape(b)) for b in layer("buildings")]
@@ -657,7 +661,7 @@ def city():
     counts = Counter()
     evidence = Counter()
     report.update(courtyards=0,ridges=0)
-    facade_area=box(-27,-62,29,17)
+    facade_area=box(-54,-75,61,30)
     facade_group=[(b["id"],g) for b,g in buildings if g.intersects(facade_area)
                   and "representedByParts" not in b]
     facade_index=STRtree([g for _,g in facade_group])
@@ -670,7 +674,11 @@ def city():
         if "representedByParts" in b:
             counts["envelopesRepresentedByParts"]+=1
             continue
-        if b["id"] in ("science-museum-main","sports-center"):
+        if b["id"] in ("science-museum-main","sports-center") or (args.detail and
+                b["id"] in (detail.CHENGDU_MUSEUM,*detail.LIBRARY_TOWERS,*detail.LIBRARY_PARTS)):
+            counts["civic"]+=1
+            continue
+        if args.detail and b["id"] in detail.FORECOURT_CORE:
             counts["civic"]+=1
             continue
         if plaza.covers(p):
@@ -733,8 +741,11 @@ def city():
                                    "facadeEvidence":"estimated, traced footprints and existing v9 height classes"}
         detail.plaza()
         detail.museum_outer_stairs(outer_stairs)
+        detail.museum_forecourt_core()
         detail.museum()
         detail.stadium()
+        detail.chengdu_museum()
+        detail.sichuan_library()
     else:
         steps()
         museum()

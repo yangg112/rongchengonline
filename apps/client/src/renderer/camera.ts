@@ -15,6 +15,7 @@ interface FollowCameraProfile {
   height: number;
   lookHeight: number;
   lookAhead: number;
+  frameFeet?: boolean;
   clearance?(x: number, z: number, awayX: number, awayZ: number, distance: number): number;
 }
 
@@ -70,5 +71,10 @@ export function updateFollowCamera(
     state.targetHeight + lookHeight + (height - lookHeight) * Math.max(0.55, distance / preferredDistance),
     state.targetZ + cosine * distance,
   );
-  camera.lookAt(state.targetX + sine * lookAhead, lookHeight + state.targetHeight, state.targetZ - cosine * lookAhead);
+  // An orbit near a wall can shorten the camera boom drastically. Cap the
+  // upward angle so the feet stay above the bottom of the desktop viewport.
+  const eye = camera.position.y - state.targetHeight;
+  const minDown = Math.atan2(eye,distance) - THREE.MathUtils.degToRad(camera.fov*.46);
+  const aim = profile?.frameFeet ? Math.min(lookHeight,eye-Math.tan(minDown)*(distance+lookAhead)) : lookHeight;
+  camera.lookAt(state.targetX + sine * lookAhead, aim + state.targetHeight, state.targetZ - cosine * lookAhead);
 }

@@ -106,6 +106,8 @@ export function districtForV9(x: number,z: number,scale: number) {
   if (x < -92.65 && z < -47) return { id:'kuanzhai', name:'宽窄巷子' };
   if (x < -49.5 && x > -100 && z > -16) return { id:'renmin-park', name:'人民公园' };
   if (x > -23 && z < -46) return { id:'tianfu-square', name:'成都体育中心' };
+  if (x>=-30 && x<=-18 && z>=-22 && z<=-10.5) return { id:'tianfu-square', name:'四川省图书馆' };
+  if (x>=-25 && x<=-16.5 && z>=-6.5 && z<=11) return { id:'tianfu-square', name:'成都博物馆' };
   if (x > -18 && z < -15) return { id:'tianfu-square', name:'四川科技馆' };
   if (x < -24) return { id:'tianfu-square', name:'城西街区' };
   return { id:'tianfu-square', name:'天府广场' };

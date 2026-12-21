@@ -10,7 +10,7 @@ export interface GameHud {
   dispose(): void;
 }
 
-export function createHud(container: HTMLElement, districtName = '春熙路街区', playable = false): GameHud {
+export function createHud(container: HTMLElement, districtName = '春熙路街区', playable = false, showPerformance = !playable): GameHud {
   const hud = document.createElement('div');
   hud.className = 'game-hud';
   hud.setAttribute('aria-label', '游戏信息');
@@ -45,6 +45,8 @@ export function createHud(container: HTMLElement, districtName = '春熙路街�
 
   const performance = document.createElement('output');
   performance.className = 'performance-stats';
+  // Keep this node for automation sampling, but show the minimap in play.
+  performance.hidden = !showPerformance;
   performance.setAttribute('aria-label', '性能统计');
   performance.setAttribute('aria-live', 'off');
   performance.textContent = 'FPS -- · -- ms · -- calls';
@@ -90,7 +92,7 @@ export function createHud(container: HTMLElement, districtName = '春熙路街�
       performance.textContent = `FPS ${stats.fps} · ${stats.frameTimeMs.toFixed(1)} ms · ${stats.drawCalls} calls`;
     },
     updateVehicle(online, mounted, speed, notice) {
-      const label = notice || (mounted ? `骑行 ${speed} 米/秒 · V 下车` : 'V 骑共享电摩');
+      const label = notice || (mounted ? `骑行 ${speed} 米/秒 · V 下车` : 'V 上车');
       if (vehicle.textContent !== label) vehicle.textContent = label;
       vehicle.hidden = !online;
     },

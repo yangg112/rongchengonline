@@ -1,6 +1,8 @@
 export const vehicles = {
-  bicycle: { name: '城市自行车', kind: '自行车', price: 0, model: 'bicycle.glb', speeds: [4.2, 8.2, 10.4] },
-  scooter: { name: '青釉电摩', kind: '电摩', price: 120, model: 'scooter.glb', speeds: [5.2, 10.4, 13] },
+  // metres per second. Gear 1 remains controllable in narrow streets while
+  // cruise and fast gears are clearly quicker than walking.
+  bicycle: { name: '城市自行车', kind: '自行车', price: 0, model: 'bicycle.glb', speeds: [6.2, 12.0, 16.0] },
+  scooter: { name: '青釉电摩', kind: '电摩', price: 120, model: 'scooter.glb', speeds: [7.5, 14.0, 20.0] },
 } as const;
 
 export type VehicleId = keyof typeof vehicles;

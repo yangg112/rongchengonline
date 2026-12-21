@@ -17,17 +17,18 @@ import { createLocalDelivery, LOCAL_SAVE_KEY } from '../simulation/local-deliver
 import { createPlayerState, updatePlayer, wrapAngle } from '../simulation/player.js';
 import { createLocomotion } from '../simulation/v9-locomotion.js';
 import {
-  moveWithinTianfu, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
+  moveWithinTianfu, TIANFU_LIMIT, TIANFU_NAME, TIANFU_ORIGIN, tianfuCameraClearance, tianfuGroundHeight,
 } from '../simulation/tianfu-layout.js';
 import { createHud } from '../ui/hud.js';
 import { createWardrobe } from '../ui/wardrobe.js';
 import { createRouteGuidance } from '../ui/route-guidance.js';
-import { createSliceCollision, SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
+import { createSliceCollision, SLICE_BOUNDS, SLICE_ORIGIN } from '../simulation/chengdu-slice.js';
 import type { SliceData } from '../simulation/chengdu-slice.js';
 import type { SliceScene } from '../renderer/chengdu-slice-scene.js';
 import type { createPlayableScene, loadPlayableStage } from '../renderer/chengdu-playable-scene.js';
 import { rideLimit, vehicles, type RideGear } from '../simulation/garage.js';
 import { createDrivingHud } from '../ui/driving-hud.js';
+import { createSliceMap, createTianfuMap } from '../ui/tianfu-map.js';
 
 const tianfuCamera = { distance: 7.2, height: 4.4, lookHeight: 1.6, lookAhead: 1.4, clearance: tianfuCameraClearance };
 const taikooReviewCamera = { ...chengduCamera, distance: 13.6, lookHeight: 4.6, lookAhead: 3.2 };
@@ -102,7 +103,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
   const collision = playable?.navigation ?? (sliceData && createSliceCollision(sliceData.zones));
   const cameraProfile = requestedReview === 'taikoo' ? taikooReviewCamera : collision ? {
-    ...(playableCamera ?? chengduCamera), clearance: collision.cameraClearance,
+    ...(playableCamera ?? chengduCamera), clearance: collision.cameraClearance, frameFeet:Boolean(playable),
     ...(playable && mobile ? {distance:10.8} : {}),
   } : tianfuCamera;
   const groundHeight = playable?.navigation.groundHeight ?? (slice ? () => .061 : tianfuGroundHeight);
@@ -127,7 +128,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   renderer.domElement.setAttribute('aria-label', '蓉城Online 三维成都街区');
   container.append(renderer.domElement);
 
-  const soloCity = endpoint ? undefined : playableScene ?? slice ?? createTianfuScene();
+  const soloCity = endpoint ? undefined : playableScene ?? slice ??
+    createTianfuScene(await import('../renderer/chengdu-assets.js').then(assets=>assets.loadBicycle()));
   const city = soloCity ?? createCityScene();
   // The chase camera stays metres from the rider. Use that room to improve
   // depth precision where distant facade glass and stone meet.
@@ -152,7 +154,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   const motion = playable && createLocomotion(playable.navigation,player,
     () => local?.garage ? rideLimit(local.garage) : cityMovementSpeed(player.mounted,player.vehicleUpgraded));
   if (motion) playableScene!.bindMotion(motion);
-  if (playable && local?.garage) playableScene!.selectRide(local.garage.selected);
+  if (local) soloCity?.selectRide(local.garage.selected);
   if (slice || playableScene) {
     // Restore the saved neighborhood before presenting the first frame.
     await (playableScene ?? slice)!.prepareAt(player.position.x,player.position.z);
@@ -161,7 +163,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let connection: ReturnType<typeof connectToCity> | undefined;
   const cameraState = createFollowCameraState();
   const input = createInputController(window, document);
-  const hud = createHud(container, soloCity ? TIANFU_NAME : undefined, Boolean(playable));
+  const hud = createHud(container, soloCity ? TIANFU_NAME : undefined, Boolean(playable),
+    !soloCity || Boolean(requestedReview) || query.get('debug')==='perf');
   const marker = createDeliveryMarker(city.scene, soloCity ? groundHeight : undefined);
   let deliveryProfile: DeliveryUpdate['profile'];
   let authoritativePosition: CityMovementInput | undefined;
@@ -183,28 +186,31 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     },
     onCommand: sendDelivery,
     onNavigate:goal=>routeGuide?.select(goal),
-    onSelectVehicle:(id,buy):void=>{
-      if (!local) return;
-      const error=local.selectVehicle(id,buy,phone.open);
-      garageNotice=error ? vehicleErrorText(error,true) : '';
-      if (!error) {
-        // Garage and delivery share a wallet. Refresh the profile immediately
-        // so a purchase updates the price affordance and wallet in one step.
-        deliveryProfile=local.dispatch({action:'sync'},phone.open).profile;
-        playableScene?.selectRide(local.garage.selected);
-      }
-      refreshVehicleHud();
-      refreshPhone();
-    },
-    onSelectGear:(gear)=>{
-      local?.selectGear(gear);
-      refreshVehicleHud();
-      refreshPhone();
-    },
+    ...(local && {
+      onSelectVehicle:(id,buy):void=>{
+        const error=local.selectVehicle(id,buy,phone.open);
+        garageNotice=error ? vehicleErrorText(error,true) : '';
+        if (!error) {
+          deliveryProfile=local.dispatch({action:'sync'},phone.open).profile;
+          soloCity?.selectRide(local.garage.selected);
+        }
+        refreshVehicleHud();
+        refreshPhone();
+      },
+      onSelectGear:(gear)=>{
+        local.selectGear(gear);
+        refreshVehicleHud();
+        refreshPhone();
+      },
+    }),
   }, soloCity ? 'tianfu' : undefined, sliceData, playable?.map);
-  const driving=playable && local && createDrivingHud(container,playable.map,()=>phone.showMap(),gear=>{
-    if (!wardrobeOpen && !phone.open && player.mounted) interact(`Digit${gear+1}`);
+  const map=playable?.map ?? (local && {
+    bounds:sliceData?SLICE_BOUNDS:[-TIANFU_LIMIT,-TIANFU_LIMIT,TIANFU_LIMIT,TIANFU_LIMIT] as const,
+    url:(sliceData?createSliceMap(sliceData):createTianfuMap()).toDataURL(),
   });
+  const driving=map && !requestedReview ? createDrivingHud(container,map,()=>phone.showMap(),()=>phone.showGarage(),gear=>{
+    if (!wardrobeOpen && !phone.open && player.mounted) interact(`Digit${gear+1}`);
+  }) : undefined;
   const closet=playableScene && createWardrobe(container,playableScene.courier,browserStorage,
     ()=>!phone.open,open=>{
       wardrobeOpen=open;
@@ -214,9 +220,13 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   // Desktop v9 follows the display's refresh. A hard 60 Hz deadline on 90/144 Hz
   // panels alternates intervals and makes even fixed-position poses stutter.
   const framePacer = createFramePacer(playable && !mobile ? Infinity : (slice || playable) && mobile ? 30 : 60);
-  let viewYaw=Math.PI-player.facing;
+  let viewYaw=Math.PI-player.facing, tiltTarget=0, tilt=0;
   const controls=playable && bindPlayableControls(container,renderer.domElement,input.setDirection,interact,
-    change=>{ if (!phone.open && !wardrobeOpen) viewYaw=wrapAngle(viewYaw+change); });
+    (yaw,vertical)=>{
+      if (phone.open || wardrobeOpen) return;
+      viewYaw=wrapAngle(viewYaw+yaw);
+      tiltTarget=THREE.MathUtils.clamp(tiltTarget+vertical,-1,1);
+    });
   const runtimeDiagnostics=query.get('debug')==='runtime' && Boolean(playable);
   const attribution=playable && document.createElement('a');
   if (attribution && playable) {
@@ -234,6 +244,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let animationFrame = 0;
   let isDisposed = false;
   let prepareRenderResources = true;
+  let travelSpeed = 0;
   let hasRenderedSlice = false;
   let isOnline = false;
   const movementSync = createMovementSync((command) => connection?.send(command));
@@ -341,9 +352,9 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
 
   function refreshVehicleHud(): void {
-    const speed = playable && player.mounted && local?.garage ? rideLimit(local.garage)
+    const speed = player.mounted && local ? rideLimit(local.garage)
       : cityMovementSpeed(player.mounted, player.vehicleUpgraded);
-    const ride = playable && local ? vehicles[local.garage.selected].name : undefined;
+    const ride = local ? vehicles[local.garage.selected].name : undefined;
     hud.updateVehicle(Boolean(local) || isOnline, player.mounted, speed,
       mountNotice || (ride ? player.mounted ? `${ride} · 1 / 2 / 3 调速 · V 下车` : `V 骑${ride}` : ''));
   }
@@ -391,6 +402,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
 
   function interact(code: string): void {
     if (phone.open || wardrobeOpen) return;
+    if (code==='KeyG' && local) { phone.showGarage(); return; }
     if (code==='Space') {
       motion?.jump();
       return;
@@ -497,12 +509,22 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const simulationDelta = Math.min(deltaSeconds, 0.1);
     const beforeX = player.position.x;
     const beforeZ = player.position.z;
-    if (motion) motion.advance(movement,simulationDelta);
-    else updatePlayer(player, movement, simulationDelta, soloCity ? collision?.move ?? moveWithinTianfu : undefined);
+    if (motion) motion.advance(movement,simulationDelta,deliveryTarget(deliveryProfile?.order)?.point);
+    else updatePlayer(player, movement, simulationDelta, soloCity ? collision?.move ?? moveWithinTianfu : undefined,
+      local && player.mounted ? rideLimit(local.garage) : undefined);
     if (connection) movementSync.update(player, movement, simulationDelta);
     city.setPlayerTransform(player.position, player.facing, player.mounted);
-    soloCity?.animatePlayer(simulationDelta, Math.hypot(player.position.x - beforeX, player.position.z - beforeZ), player.mounted);
+    const traveled=Math.hypot(player.position.x-beforeX,player.position.z-beforeZ);
+    travelSpeed=simulationDelta>0?traveled/simulationDelta:0;
+    soloCity?.animatePlayer(simulationDelta,traveled,player.mounted);
     if (connection) city.updateRemotePlayers(simulationDelta);
+    if (playable && playableCamera) {
+      // Lower the lens to see roofs without cropping the rider. Keep yaw,
+      // navigation and the horizontal collision ray independent of pitch.
+      tilt=THREE.MathUtils.damp(tilt,tiltTarget,12,simulationDelta);
+      cameraProfile.height=playableCamera.height-tilt*(tilt>0?2.55:5.4);
+      cameraProfile.lookHeight=playableCamera.lookHeight+Math.max(0,tilt)*1.94;
+    }
     updateFollowCamera(camera,player.position,playable ? viewYaw : Math.PI-player.facing,simulationDelta,cameraState,
       motion?.cameraHeight ?? (soloCity ? groundHeight(player.position.x, player.position.z) : 0), soloCity ? cameraProfile : undefined);
     if (prepareRenderResources) {
@@ -547,11 +569,12 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   }
 
   function updateDeliveryHud(): void {
+    let district=TIANFU_NAME as string;
     if (playable) {
-      hud.updateDistrict(playable.map.districtAt(player.position.x,player.position.z).name);
+      district=playable.map.districtAt(player.position.x,player.position.z).name;
       if (runtimeDiagnostics) {
         container.dataset.runtime=JSON.stringify({
-          position:player.position, facing:player.facing, cameraYaw:cameraState.yaw, mounted:player.mounted,
+          position:player.position, facing:player.facing, cameraYaw:cameraState.yaw, cameraTilt:tilt, mounted:player.mounted,
           ground:groundHeight(player.position.x,player.position.z), height:motion?.height, airborne:motion?.airborne,
           verticalSpeed:motion?.verticalSpeed, outfit:playableScene?.courier.outfit, ...playableScene?.diagnostics(),
           speed:motion?.speed, gear:local?.garage.gear,
@@ -559,16 +582,17 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       }
     } else if (slice) {
       const { x, z } = player.position;
-      hud.updateDistrict(x >= 151 ? '太古里' : x >= 101 ? '春熙路'
-        : x >= 42 ? '蜀都大道' : z <= -40 ? '成都体育中心' : z <= -11 ? '四川科技馆' : TIANFU_NAME);
+      district=x >= 151 ? '太古里' : x >= 101 ? '春熙路'
+        : x >= 42 ? '蜀都大道' : z <= -40 ? '成都体育中心' : z <= -11 ? '四川科技馆' : TIANFU_NAME;
     }
+    if (soloCity) hud.updateDistrict(district);
     const target = deliveryTarget(deliveryProfile?.order);
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
     const guide=routeGuide?.update(player.position,target && {...target.point,name:target.name},nearby);
     if (driving && local) {
-      driving.speed(local.garage,player.mounted,motion?.speed ?? 0);
-      driving.route(player.position,player.facing,guide,nearby && target
+      driving.speed(local.garage,player.mounted,motion?.speed ?? travelSpeed);
+      driving.route(player.position,player.facing,guide,district,nearby && target
         ? `${mobile?'点交互':'按 E'} ${target.action==='pickup'?'取餐':'送达'}` : undefined);
     }
     const turn=guide?.turn;

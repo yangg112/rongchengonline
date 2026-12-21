@@ -27,7 +27,7 @@ test('v9 routes detour around the plaza fountain and keep every segment traversa
 
 test('v9 RPhone can navigate from the spawn to each outdoor landmark entrance',()=>{
   const start=point(meta.start);
-  for(const coordinates of [[-.54,-20],meta.stadiumApproach,[-69.05,8.04],[-118.04,-65.98]]) {
+  for(const coordinates of [[-.54,-20],meta.stadiumApproach,[-17.8,4.9],[-23.8,-11.6],[-69.05,8.04],[-118.04,-65.98]]) {
     const route=findV9Route(nav,start,point(coordinates));
     assert.ok(route?.length>=2,JSON.stringify(coordinates));
     assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)));
@@ -83,7 +83,8 @@ test('museum treads and the two side paths are walkable, while the doors and wel
   }
   const outer=point([-.54,-11.68]);
   nav.move(outer,0,-15.8);
-  assert.ok(nav.groundHeight(outer.x,outer.z)>5.5,'outer stair tread should not be treated as a rooftop');
+  const height=nav.groundHeight(outer.x,outer.z);
+  assert.ok(height>1 && height<1.85,`outer stair apron height out of range: ${height}`);
 });
 
 test('the four museum outer stair joints allow crossing both ways without a jump',()=>{

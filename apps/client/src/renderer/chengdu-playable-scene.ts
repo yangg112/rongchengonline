@@ -43,6 +43,8 @@ export async function loadPlayableStage() {
       { ...position([-.54,-20]),name:'四川科技馆' },
       { ...stadium,name:'成都体育中心',
         arrivalArea:[west/meta.scale,north/meta.scale,east/meta.scale,south/meta.scale] },
+      { ...position([-17.8,4.9]),name:'成都博物馆' },
+      { ...position([-23.8,-11.6]),name:'四川省图书馆' },
       { ...position([-69.05,8.04]),name:'人民公园' },
       { ...position([-118.04,-65.98]),name:'宽窄巷子' },
     ],
@@ -259,14 +261,19 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     const sorted=nearest(x,z);
     const choose=(models:typeof sorted,max:number,range:number)=>models.filter(v=>v.distance<range).slice(0,max);
     const landmarks=sorted.filter(v=>landmark.has(v.id));
-    const close=choose(landmarks,mobile?1:2,mobile?17:24);
-    // The plaza bounds exclude the old elevated crosswalks. Bridge the
-    // narrow gap at the park handover without loading two mobile landmarks.
+    // The two ends of the plaza are visible together, including at spawn.
+    // Keep both modest landmark chunks here, without pairing the heavy park
+    // or alley chunks on touch devices. The extra views stream after boot.
+    const axis=landmarks.filter(v=>(v.id==='tianfu'||v.id==='museum') && v.distance<22);
+    const plaza=axis.length===2;
+    const close=mobile && plaza ? axis : choose(landmarks,mobile?1:2,mobile?17:24);
+    // Inside the gap between the park and square use physical distance,
+    // not the resident-chunk tie break, to hand over to the next landmark.
     if (mobile && !close.length) {
       const nearest=landmarks.sort((a,b)=>a.distance-b.distance)[0];
       if (nearest && nearest.distance<18.5) close.push(nearest);
     }
-    const context=choose(sorted.filter(v=>!landmark.has(v.id)),mobile?2:4,mobile?13:22);
+    const context=choose(sorted.filter(v=>!landmark.has(v.id)),mobile&&!plaza?2:4,mobile?13:22);
     wanted=new Set(['ground',...close.map(v=>v.id),...context.map(v=>v.id)]);
     for (const [id,model] of chunks) {
       // Keep a small hysteresis band for adjacent boundary tiles, then evict.

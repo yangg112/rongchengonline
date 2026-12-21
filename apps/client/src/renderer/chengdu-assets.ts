@@ -9,6 +9,8 @@ type Dimensions = readonly [Dimension, Dimension, Dimension];
 
 export const riderDimensions: Dimensions = [[.4, .5], 1.4, null];
 export const scooterDimensions: Dimensions = [[.4, .9], 1, 1.8];
+export const loadBicycle = () =>
+  createAssetLoader(modelRoot+'v9/')('bicycle.glb',[0,0,0],[.49,.91,1.752]).then(model=>model.scene);
 
 export function createAssetLoader(baseUrl=routeAssetRoot) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

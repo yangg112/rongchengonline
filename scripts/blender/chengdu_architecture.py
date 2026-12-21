@@ -43,6 +43,8 @@ SURFACES = {
     "low":("ceramic",3.2), "mid":("pale",4.6), "terrace":("apron",4.6),
 }
 PALETTE = {
+    "granite":"894e48","granitejoint":"ab786c","screen":"655448","fold":"99714e",
+    "atrium":"5d7885","canopy":"38716f",
     "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
     "portico":"ba7156", "redstone":"975641", "ink":"20282b", "mirror":"405866",
     "letter":"ac4636", "rail":"554c42", "basalt":"434649", "brass":"c89a45",
@@ -73,6 +75,19 @@ class Architecture:
     MUSEUM_OUTER_CROSSINGS = ((-2.70,-3.80,-12.72), (1.80,2.75,-12.72),
                               (-3.78,-2.84,-16.60), (2.68,1.63,-16.60))
     MUSEUM_OUTER_WEST_JOINT = ((-4.25,-17.36),(-2.30,-15.56))
+    FORECOURT_CORE = ("building-13038624022-0-0", "building-10621357600-0-0")
+    CHENGDU_MUSEUM = "building-9296664432-0-0"
+    LIBRARY_TOWERS = ("building-15350540840-0-0", "building-15350540840-0-1")
+    LIBRARY_PARTS = frozenset(("building-4300592792-0-0",
+        "building-15350540960-0-1","building-15350542580-0-1","building-15350542720-0-0",
+        "building-15350540920-0-0","building-15350540920-0-1",
+        "building-15350540930-0-0","building-15350540930-0-1",
+        "building-15350542540-0-0","building-15350542760-0-4",
+        "building-15350542772-0-0","building-15350542872-0-0","building-15350542902-0-0",
+        "building-15350542940-0-0","building-15350542940-0-1",
+        "building-15350543140-0-0","building-15350543140-0-1",
+        "building-210618850-0-0","building-210618850-0-1",
+        "building-210618860-0-0","building-210618860-0-1","building-210618893-0-0"))
 
     def __init__(self,root,model,unit,lookup,square,report,colors,views):
         self.model=model
@@ -117,10 +132,10 @@ class Architecture:
         for key,m in mats.items():
             tree=m.node_tree
             shader=tree.nodes.get("Principled BSDF")
-            if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper"]:
+            if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper","screen","fold"]:
                 shader.inputs["Metallic"].default_value=.65
                 shader.inputs["Roughness"].default_value=.27
-            if key in ["skylight","glass","mirror","pooltile"]:
+            if key in ["skylight","glass","mirror","pooltile","atrium","canopy"]:
                 shader.inputs["Metallic"].default_value=.43
                 shader.inputs["Roughness"].default_value=.18
                 shader.inputs["Coat Weight"].default_value=.35
@@ -227,8 +242,8 @@ class Architecture:
         link(mix.outputs[0],tree.nodes.get("World Output").inputs[0])
         self.report["lighting"].update(samples=scene.cycles.samples,sunAngleDegrees=5.8,fastGI="AO after two bounces")
 
-    def block(self,x,z,w,d,y,h,key):
-        self.solid(box(x-w*.5,z-d*.5,x+w*.5,z+d*.5),y,h,key)
+    def block(self,x,z,w,d,y,h,key,roof=None):
+        self.solid(box(x-w*.5,z-d*.5,x+w*.5,z+d*.5),y,h,key,roof)
 
     def rod(self,a,b,r,key,n=6,end=None):
         a,b=Vector(a),Vector(b)
@@ -493,6 +508,30 @@ class Architecture:
                 panel((i+.07)/n,(i+.95)/n,.14,.162,.028,"sill")
                 panel((i+.12)/n,(i+.90)/n,.32,.327,.02,"sash")
                 panel((i+.01)/n,(i+.055)/n,.111,.433,.025,"sill")
+        # The flanking wings have overlapping lower parts in v9. Their upper
+        # storeys remain visible above the low volumes seen from the stairs.
+        for a,b,sign,top in [
+                ((4.7,-15.26),(4.65,-17.11),-1,1.68),
+                ((4.55,-15.76),(4.55,-16.66),-1,1.51),
+                ((4.75,-17.11),(4.65,-19.56),-1,1.51),
+                ((-5.85,-14.96),(-5.9,-16.86),1,1.68),
+                ((-5.7,-15.46),(-5.75,-16.36),1,1.68),
+                ((-5.95,-16.86),(-6.05,-19.26),1,1.68)]:
+            def pt(t,y,depth):
+                return a[0]+(b[0]-a[0])*t+sign*depth,a[1]+(b[1]-a[1])*t,y
+            def strip(l,r,y,h,d,material):
+                self.face(material,[pt(l,y,d),pt(r,y,d),pt(r,h,d),pt(l,h,d)])
+            bays=round(math.dist(a,b)/.43)
+            for j in range(3):
+                y=.529+j*(top-.83)/2
+                for k in range(bays):
+                    l,r=(k+.16)/bays,(k+.84)/bays
+                    strip(l,r,y,y+.201,.018,"mirror")
+                    strip(l-.012,r+.012,y-.022,y,.025,"sill")
+                    strip(l,r,y+.138,y+.146,.021,"steel")
+                    strip((l+r)/2-.002,(l+r)/2+.002,y,y+.201,.023,"steel")
+            strip(0,1,top-.083,top-.052,.013,"seam")
+            strip(0,1,top-.052,top,.016,"sill")
         self.report["entryRevision"]=3
         self.report["estimatedDetails"].append("Museum forecourt step spacing, flanking windows, tree beds and trim")
 
@@ -511,7 +550,9 @@ class Architecture:
         filler=filler.intersection(joint).intersection(perimeter).difference(core)
         footprint=source.union(filler)
         # Offset a single outer perimeter so all five pieces agree on height.
-        grade,going,rise,treads=.052,.034,.016,37
+        # Keep the mapped outer footprint, with a low rise estimated from the
+        # front photographs and a separate treatment for the central podium.
+        grade,going,rise,treads=.052,.055,.0085,14
         inner=footprint
         for j in range(treads):
             next_inner=footprint.intersection(perimeter.buffer(-(j+1)*going,join_style="mitre"))
@@ -533,6 +574,203 @@ class Architecture:
             "westJoint":self.MUSEUM_OUTER_WEST_JOINT,"crossings":self.MUSEUM_OUTER_CROSSINGS,
         }
         self.report["estimatedDetails"].append("Museum outer stair risers and nosing heights; v9 plan retained")
+
+    def museum_forecourt_core(self):
+        # The overhead trace distinguishes a central stone podium from the
+        # surrounding steps. Model its courses, coping and recessed panels as
+        # an exterior structure only. The 8.1 m tag belongs to the compound.
+        self.model.group="04 | Science forecourt podium"
+        # Join the two survey parts before insetting the cap. Separate insets
+        # left a trench and an impossible double railing across the middle.
+        g=union_all([self.lookup[key][1] for key in self.FORECOURT_CORE])
+        top=.335
+        self.solid(g,-.006,.184,"granite","stone")
+        inner=g.buffer(-.045,join_style="mitre")
+        self.solid(inner,.177,top-.014,"granite","stone")
+        self.solid(g.buffer(-.026,join_style="mitre"),top-.018,top,"granitejoint","stone")
+        self.solid(g.difference(g.buffer(-.02)),-.003,.079,"wornstep")
+        # The red stone facing, fine joints and two horizontal rails are
+        # visible from the square. Keep the raised centre free of portraits.
+        for p in polys(inner):
+            for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
+                line=LineString([a,b])
+                n=max(1,round(line.length/.137))
+                for j in range(1,n):
+                    q=line.interpolate(j/n,normalized=True)
+                    self.rod((q.x,q.y,.184),(q.x,q.y,top-.014),.0016,"granitejoint",4)
+                for y in (.238,.291,top+.044,top+.091):
+                    self.rod((*a,y),(*b,y),.0014 if y<top else .003,"granitejoint" if y<top else "steel",5)
+                for j in range(0,n,2):
+                    q=line.interpolate(j/n,normalized=True)
+                    self.rod((q.x,q.y,top),(q.x,q.y,top+.093),.0032,"steel",5)
+        # Omit the portrait sculpture. A low planted terrace preserves the
+        # opening towards the colonnade without leaving a tall empty pedestal.
+        for w,d,lo,hi,material in [
+                (1.12,.97,top,.375,"granitejoint"),(1.04,.91,.375,.411,"granite"),
+                (.94,.84,.411,.441,"limestone"),(.88,.78,.441,.449,"moss")]:
+            self.block(-.55,-13.97,w,d,lo,hi,material)
+        for i in range(-4,5):
+            for j in range(-3,4):
+                self.shrub(-.55+.095*i,-13.97+.1*j,.449,.069+.013*cos(i+j))
+        for sign in (-1,1):
+            for i in range(11):
+                self.shrub(-.55+sign*(.67+i*.132),-13.49,top,.083+.018*cos(1.3*i))
+        self.report["estimatedDetails"].append("Forecourt red stone courses, handrails and low planting in lieu of portrait sculpture")
+
+    def chengdu_museum(self):
+        """Build the folded bronze elevation and recessed east entrance from the plaza photos."""
+        self.model.group="04 | Chengdu Museum"
+        b,g=self.lookup[self.CHENGDU_MUSEUM]
+        height=b["height"]["renderHeightM"]*self.u
+        sw,se,ne,nw=list(g.exterior.coords)[:4]
+        x0,z0=ne
+        x1,z1=se
+        def at(t,y,depth=0):
+            return x0+(x1-x0)*t-depth,z0+(z1-z0)*t,y
+        # Looking from the east, the high jamb is on the left (south).
+        # The recessed glazing turns under an asymmetric folded soffit.
+        left,right,peak=.385,.803,.784
+        bottom=.052
+        opening_top=height*.754
+        shell=Polygon([sw,at(1,0,.97)[:2],at(0,0,.97)[:2],nw])
+        self.solid(shell,-.006,height,"bronze","felt")
+        self.flat(g.difference(shell),height,"bronze")
+        self.solid(g,-.006,bottom,"basalt")
+        # Deep folded copper fins on the south return, distinct from the
+        # finer diamond lattice on the long square-facing elevation.
+        self.face("screen",[(*sw,bottom),(*se,bottom),(*se,height),(*sw,height)])
+        def south(u,v,depth=0):
+            return (sw[0]+(se[0]-sw[0])*u,sw[1]+(se[1]-sw[1])*u+depth,
+                    bottom+(height-bottom)*v)
+        for row in range(6):
+            for col in range(8):
+                a,c=col/8,(col+1)/8
+                low,high=row/6,(row+1)/6
+                ridge=south(a,low,.145 if (col+row)%3 else .085)
+                self.face("fold",[south(a,low),ridge,south(c,high),south(a,high)])
+                self.face("bronze",[ridge,south(c,low),south(c,high)])
+                self.face("sash",[ridge,south(a,low),south(c,low)])
+        self.face("screen",[(*ne,bottom),(*nw,bottom),(*nw,height),(*ne,height)])
+        def roofline(t):
+            return bottom+(opening_top-bottom)*max(0,min((t-left)/(peak-left),(right-t)/(right-peak)))
+        splits=sorted({0.,left,peak,right,1.,*(j/60 for j in range(1,60))})
+        for j,(a,c) in enumerate(zip(splits,splits[1:])):
+            lo,hi=roofline(a),roofline(c)
+            self.face("screen",[at(a,lo),at(c,hi),at(c,height),at(a,height)])
+            for k in range(4):
+                t=a+(c-a)*k/4
+                self.rod(at(t,roofline(t),-.004),at(t,height,-.004),.0038,"fold",4)
+        # Clip both diagonals to the actual portal, including its perimeter.
+        elevation=Polygon([(0,bottom),(left,bottom),(peak,opening_top),(right,bottom),
+                           (1,bottom),(1,height),(0,height)])
+        for slope in (-15.5,15.5):
+            for j in range(-22,29):
+                y=j*.77
+                cut=elevation.intersection(LineString([(0,y),(1,y+slope)]))
+                for segment in getattr(cut,"geoms",[cut]):
+                    if segment.length<.01:
+                        continue
+                    a,c=segment.coords[0],segment.coords[-1]
+                    self.rod(at(*a,-.012),at(*c,-.012),.013,"bronze",4)
+        for a,c in ((left,peak),(peak,right)):
+            self.face("canopy" if a==left else "ink",
+                      [at(a,roofline(a)),at(c,roofline(c)),at(c,roofline(c),.94),at(a,roofline(a),.94)])
+            self.rod(at(a,roofline(a),-.012),at(c,roofline(c),-.012),.028,"sash",4)
+        for j in range(22):
+            a=left+(right-left)*j/22
+            c=left+(right-left)*(j+1)/22
+            self.face("mirror",[at(a,bottom,.925),at(c,bottom,.925),at(c,roofline(c),.925),at(a,roofline(a),.925)])
+            self.rod(at(a,bottom,.923),at(a,max(bottom+.003,roofline(a)),.923),.008,"ink",4)
+        for j in range(1,23):
+            f=j/23
+            y=bottom+f*(opening_top-bottom)
+            self.rod(at(left+f*(peak-left),y,.922),at(right+f*(peak-right),y,.922),.009,"steel",4)
+        self.solid(Polygon([at(t,bottom,d)[:2] for t,d in ((left,0),(right,0),(right,.93),(left,.93))]),
+                   bottom-.002,bottom+.031,"limestone","stone")
+        for i in range(6):
+            a=.627+i*.018
+            self.face("atrium",[at(a,.083,.91),at(a+.017,.083,.91),at(a+.017,.355,.91),at(a,.355,.91)])
+            self.rod(at(a+.013,.155,.903),at(a+.013,.236,.903),.003,"steel",5)
+        self.rod(at(.617,.356,.902),at(.744,.356,.902),.016,"steel",4)
+        self.report["chengduMuseumExterior"]={"id":self.CHENGDU_MUSEUM,"heightTagM":b["height"]["renderHeightM"],
+            "source":"v9 footprint and local Chengdu Museum street photos; elevation inferred"}
+
+    def sichuan_library(self):
+        """Two stone volumes, deep roof caps and a recessed glazed connector."""
+        self.model.group="04 | Sichuan Library"
+        _,envelope=self.lookup["building-4300592792-0-0"]
+        towers=[self.lookup[key][1] for key in self.LIBRARY_TOWERS]
+        foundation=union_all([envelope,*towers])
+        self.solid(foundation,-.006,.124,"stone","limestone")
+        bridge=LineString([p.centroid for p in towers]).buffer(1.19,cap_style="flat").intersection(foundation)
+        self.solid(bridge,.12,2.59,"atrium","felt")
+        for part in polys(bridge):
+            for a,b in zip(part.exterior.coords,list(part.exterior.coords)[1:]):
+                edge=LineString([a,b])
+                for i in range(int(edge.length/.15)):
+                    x,z=edge.interpolate((i+.5)*.15).coords[0]
+                    self.block(x,z,.018,.03,.15,2.59,"steel")
+        # Shared glass lobby faces the square across the road. The small
+        # overlapping v9 parts here describe one doorway and stair assembly.
+        cx=-23.66
+        self.block(cx,-14.16,2.15,1.94,.122,2.59,"atrium")
+        for i in range(-5,6):
+            self.block(cx+i*.18,-13.18,.012,.024,.594,2.59,"ink")
+        for j in range(11):
+            self.block(cx,-13.18,1.94,.026,.591+j*.197,.602+j*.197,"ink")
+        for j in range(14):
+            self.block(cx,-12.32-j*.052,1.205,.053,.12,.124+.016*(j+1),"basalt","wornstep")
+        self.block(cx,-13.101,1.46,.21,.12,.348,"basalt","stone")
+        for side in (-1,1):
+            for j in range(4):
+                y=.14+.069*j
+                x=cx+side*.602
+                self.rod((x,-12.32-j*.221,y),(x,-12.32-j*.221,y+.099),.006,"steel")
+            self.rod((x,-12.32,.239),(x,-12.983,.446),.008,"steel")
+        for i in range(8):
+            x=cx+(i-3.5)*.134
+            self.block(x,-13.159,.127,.041,.348,.601,"mirror")
+            self.block(x+.06,-13.126,.009,.024,.348,.601,"steel")
+            self.block(x+.038*(-1 if i%2 else 1),-13.126,.005,.018,.432,.511,"steel")
+        self.block(cx,-12.985,1.57,.47,.61,.638,"ink")
+        self.block(cx,-12.75,1.57,.02,.629,.644,"steel")
+        for g in towers:
+            side=1 if g.centroid.x>cx else -1
+            wall=g.buffer(-.22,join_style="mitre")
+            wall=wall.intersection(box(cx+.936,-22,-17,-11) if side>0 else box(-30,-22,cx-.936,-11))
+            self.solid(wall,.112,2.84,"limestone","shadow")
+            for a,b in zip(wall.exterior.coords,list(wall.exterior.coords)[1:]):
+                line=LineString([a,b])
+                if line.length<.47:
+                    continue
+                az,bz=a[1],b[1]
+                if abs(bz-az)>.70 and line.length>3.8:
+                    continue
+                dx,dz=(b[0]-a[0])/line.length,(b[1]-a[1])/line.length
+                nx,nz=-dz,dx
+                center=line.interpolate(.5,normalized=True)
+                if wall.covers(Point(center.x+nx*.02,center.y+nz*.02)):
+                    nx,nz=-nx,-nz
+                def u(t,offset,y):
+                    return a[0]+dx*t+nx*offset,a[1]+dz*t+nz*offset,y
+                self.face("atrium",[u(0,.006,.236),u(line.length,.006,.236),u(line.length,.006,2.73),u(0,.006,2.73)])
+                for k in range(1,7):
+                    y=.21+k*.34
+                    self.face("shadow",[u(0,.012,y),u(line.length,.012,y),u(line.length,.012,y+.032),u(0,.012,y+.032)])
+                n=round(line.length/.165)
+                for k in range(n):
+                    t=(k+.5)*line.length/n
+                    strip=Polygon([u(t+a,b,0)[:2] for a,b in ((-.021,.003),(.021,.003),(.021,.103),(-.021,.103))])
+                    self.solid(strip,.158,2.82,"limestone")
+            self.solid(wall.buffer(-.113,join_style="mitre"),2.835,3.18,"ink")
+            for level in range(4):
+                cap=g.buffer(.036+level*.096,join_style="mitre")
+                y=2.925+.091*level
+                self.solid(cap,y,y+.038,"ink","coal")
+                self.flat(cap,y-.001,"ink")
+                self.solid(cap.difference(cap.buffer(-.02)),y+.037,y+.047,"seam")
+        self.report["sichuanLibraryExterior"]={"source":"v9 composite footprint and local library photos; elevation inferred",
+            "towerFootprints":self.LIBRARY_TOWERS,"consolidatedOverlappingParts":len(self.LIBRARY_PARTS)}
 
     def spiral(self,x,z,y,scale):
         # Generic helical fountain silhouette, without sculpted motifs or ornamental reliefs.

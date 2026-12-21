@@ -281,6 +281,34 @@ try {
     await stair.close();
   }
 
+  // Use the live PC controls and game assets. A saved camera alone would not
+  // catch a regression in vertical mouse input or a missing streamed facade.
+  report.plazaViews={};
+  for (const [name,x,z,yaw,drag,chunk] of [
+    ['science-forecourt',-3.30,-15.8,1.45,0,'block-2-1'],
+    ['chengdu-museum',-10,12,-.94,187,'block-2-2'],
+    ['sichuan-library',-20,-7,-.46,208,'block-2-1'],
+  ]) {
+    const view=await fixture(x,z,yaw);
+    await view.waitForFunction(id=>JSON.parse(document.querySelector('#app').dataset.runtime)
+      .chunks.includes(id),chunk,{timeout});
+    const initial=await state(view);
+    assert.ok(Math.hypot(initial.position.x*scale-x,initial.position.z*scale-z)<.01,name+' fixture moved');
+    if (drag) {
+      await view.mouse.move(350,250);
+      await view.mouse.down();
+      await view.mouse.move(350,250+drag,{steps:5});
+      await view.mouse.up();
+      await view.waitForFunction(delta=>Math.abs(JSON.parse(document.querySelector('#app').dataset.runtime)
+        .cameraTilt-delta*.004)<.002,drag,{timeout});
+    }
+    const frame=await state(view);
+    assert.ok(Math.abs(frame.cameraYaw-initial.cameraYaw)<.001);
+    assert.deepEqual(frame.position,initial.position);
+    await shot(view,name);
+    report.plazaViews[name]={chunk,tilt:frame.cameraTilt};
+    await view.close();
+  }
   assert.deepEqual(errors,[]);
   await writeFile(out+'/report.json',JSON.stringify(report,null,2));
   console.log(JSON.stringify(report,null,2));

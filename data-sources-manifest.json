@@ -10,6 +10,91 @@
   },
   "sources": [
     {
+      "id": "chengdu-v9-plaza-exterior-review",
+      "category": "private-reference",
+      "name": "Chengdu Museum, Sichuan Provincial Library and Tianfu Square exterior studies",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Tianfu_Square",
+      "author": "Wikimedia Commons photographers credited per file below",
+      "license": "Per file. Internal reference only.",
+      "downloadPath": "references/private/v9-architecture/",
+      "intendedUse": "Compare public exterior profiles, portico clearances, facade joints, roof eaves and street views. No image pixels in models, textures, Git or builds.",
+      "status": "private-reference-only",
+      "files": [
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:成都博物馆正门.jpg",
+          "author": "来斤小仓鼠吧",
+          "downloadPath": "references/private/v9-architecture/r5-cdm-0.jpg",
+          "license": "CC-BY-SA-4.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:青羊_成都博物馆_01.jpg",
+          "author": "Liuxingy",
+          "downloadPath": "references/private/v9-architecture/r5-cdm-18.jpg",
+          "license": "CC-BY-SA-4.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chengdu_Museum_20260513-1.jpg",
+          "author": "Suicasmo",
+          "downloadPath": "references/private/v9-architecture/r5-cdm-7.jpg",
+          "license": "CC0-1.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chengdu_Museum_20260513-2.jpg",
+          "author": "Suicasmo",
+          "downloadPath": "references/private/v9-architecture/r5-cdm-8.jpg",
+          "license": "CC0-1.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:四川省图书馆_20230830_01.jpg",
+          "author": "Kcx36",
+          "downloadPath": "references/private/v9-architecture/r5-lib-12.jpg",
+          "license": "CC-BY-SA-4.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:四川省图书馆_20230830_02.jpg",
+          "author": "Kcx36",
+          "downloadPath": "references/private/v9-architecture/r5-lib-13.jpg",
+          "license": "CC-BY-SA-4.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:天府广场西北角_Northwestern_view_at_Chengdu_Tianfu_Square.jpg",
+          "author": "HOUYIMIN",
+          "downloadPath": "references/private/v9-architecture/r5-lib-19.jpg",
+          "license": "CC-BY-SA-4.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sichuan_Provincial_Library_001.jpg",
+          "author": "寻森",
+          "downloadPath": "references/private/v9-architecture/r5-lib-8.jpg",
+          "license": "CC-BY-SA-4.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mao_statue_and_Science_and_Technology_Museum.jpg",
+          "author": "Charlie fong冯成",
+          "license": "Public domain",
+          "downloadPath": "references/private/v9-architecture/r5-tf-22.jpg"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-1.jpg",
+          "author": "Suicasmo",
+          "downloadPath": "references/private/v9-architecture/r5-tf-42.jpg",
+          "license": "CC0-1.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-2.jpg",
+          "author": "Suicasmo",
+          "downloadPath": "references/private/v9-architecture/r5-tf-43.jpg",
+          "license": "CC0-1.0"
+        },
+        {
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-3.jpg",
+          "author": "Suicasmo",
+          "downloadPath": "references/private/v9-architecture/r5-tf-44.jpg",
+          "license": "CC0-1.0"
+        }
+      ]
+    },
+    {
       "id": "rongcheng-v9-courier",
       "category": "original-asset",
       "name": "Original v9 courier, outfits and illustrated atlas",

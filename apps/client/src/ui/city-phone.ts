@@ -79,6 +79,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
 }, layout?: 'tianfu', slice?: SliceData, playable?: PlayableMap) {
   const isTianfu = layout === 'tianfu';
   const districtName = playable ? '天府广场 · 城西' : slice ? '天府广场 · 春熙路' : isTianfu ? TIANFU_NAME : '春熙路';
+  const garageEnabled = Boolean(callbacks.onSelectVehicle);
   const worldLimit = isTianfu ? TIANFU_LIMIT : CITY_WORLD_LIMIT;
   const districtId = isTianfu ? TIANFU_DISTRICT_ID : CHUNXI_DISTRICT.districtId;
   const districts = isTianfu ? CITY_DISTRICTS.map((district): CityDistrictConfig => {
@@ -121,7 +122,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   const inboxBadge = element('span', 'phone-badge');
   inboxBadge.hidden = true;
   for (const app of apps) {
-    if (app.id==='garage' && !playable) continue;
+    if (app.id==='garage' && !garageEnabled) continue;
     const item = button('phone-app', '', () => { page = app.id; render(); });
     const symbol=element('span','phone-app-icon');symbol.append(glyph(app.icon));
     item.append(symbol, element('span', '', app.title));
@@ -129,7 +130,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
     appButtons.set(app.id, item);
     tabs.append(item);
   }
-  if (playable) tabs.classList.add('has-garage');
+  if (garageEnabled) tabs.classList.add('has-garage');
 
   const content = element('section', 'phone-content');
   const feedback = element('p', 'phone-feedback');
@@ -201,7 +202,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   }
 
   function updateFeedback() {
-    const label = (page === 'garage' || page === 'wallet' && !playable ? vehicleNotice : notice)
+    const label = (page === 'garage' || page === 'wallet' && !garageEnabled ? vehicleNotice : notice)
       || (online && !profile ? '正在同步游客资料' : !online ? '联机恢复后可继续操作' : '');
     if (feedback.textContent !== label) feedback.textContent = label;
   }
@@ -478,7 +479,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
         element('span', '', '蓉币'),
       );
       content.append(wallet, element('p', 'phone-note', '订单结算和扣罚记录可在消息中查看。'));
-      if (playable) {
+      if (garageEnabled) {
         content.append(button('phone-read','前往车库',()=>{ page='garage';render(); }));
         updateFeedback();
         return;
@@ -507,10 +508,11 @@ export function createCityPhone(container: HTMLElement, callbacks: {
       speeds.setAttribute('aria-label','骑行速度档位');
       gears.forEach((label,i)=>{
         const item=button('phone-read',label,()=>callbacks.onSelectGear?.(i as RideGear));
+        item.title=`${Math.round(current.speeds[i as RideGear]*3.6)} km/h`;
         item.setAttribute('aria-pressed',String(i===garage!.gear));
         speeds.append(item);
       });
-      active.append(speeds);
+      active.append(speeds,element('p','phone-note',`当前上限 ${Math.round(current.speeds[garage.gear]*3.6)} km/h`));
       const filters=element('div','garage-filters');
       filters.setAttribute('aria-label','载具分类');
       for (const kind of ['全部','自行车','电摩'] as const) {
@@ -570,6 +572,7 @@ export function createCityPhone(container: HTMLElement, callbacks: {
   return {
     get open() { return dialog.open; },
     showMap() { page='map'; if (dialog.open) render(); else setOpen(true); },
+    showGarage() { page='garage'; if (dialog.open) render(); else setOpen(true); },
     update(next: DeliveryUpdate['profile'], isOnline: boolean, isPending: boolean, status: string,
       nextVehicle?: VehicleState, nextVehicleNotice = '', availableRoute: JobRoute = defaultRoute, nextGarage?:GarageState) {
       profile = next;

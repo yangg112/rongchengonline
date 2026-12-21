@@ -25,6 +25,25 @@ The user-provided GeoTIFF and street-photo packages remain under `references/pri
 
 Public visitor photos from [Tianfu Square](https://you.ctrip.com/sight/chengdu104/50285.html), [Sichuan Science and Technology Museum](https://you.ctrip.com/sight/chengdu104/1475857.html), [Kuanzhai](https://you.ctrip.com/sight/chengdu104/63456.html) and [People’s Park](https://you.ctrip.com/sight/chengdu104/11693.html) were viewed alongside the private street-photo packages. Photos are credited to their respective contributors on Ctrip. Individual authors and reuse licenses are unverified. The images and per-image URL mapping remain in ignored `references/private/v9-architecture/` and are excluded from render materials and deliverable ZIPs.
 
+## Plaza exterior comparisons
+
+The images below stay in the ignored directory `references/private/v9-architecture/`. Only the exterior proportions and material relationships informed the Blender models. The game and review screenshots contain no source images.
+
+| Wikimedia Commons file | Photographer | File license | Local file |
+| --- | --- | --- | --- |
+| [成都博物馆正门.jpg](https://commons.wikimedia.org/wiki/File:成都博物馆正门.jpg) | 来斤小仓鼠吧 | CC-BY-SA-4.0 | r5-cdm-0.jpg |
+| [青羊 成都博物馆 01.jpg](https://commons.wikimedia.org/wiki/File:青羊_成都博物馆_01.jpg) | Liuxingy | CC-BY-SA-4.0 | r5-cdm-18.jpg |
+| [Chengdu Museum 20260513-1.jpg](https://commons.wikimedia.org/wiki/File:Chengdu_Museum_20260513-1.jpg) | Suicasmo | CC0-1.0 | r5-cdm-7.jpg |
+| [Chengdu Museum 20260513-2.jpg](https://commons.wikimedia.org/wiki/File:Chengdu_Museum_20260513-2.jpg) | Suicasmo | CC0-1.0 | r5-cdm-8.jpg |
+| [四川省图书馆 20230830 01.jpg](https://commons.wikimedia.org/wiki/File:四川省图书馆_20230830_01.jpg) | Kcx36 | CC-BY-SA-4.0 | r5-lib-12.jpg |
+| [四川省图书馆 20230830 02.jpg](https://commons.wikimedia.org/wiki/File:四川省图书馆_20230830_02.jpg) | Kcx36 | CC-BY-SA-4.0 | r5-lib-13.jpg |
+| [天府广场西北角 Northwestern view at Chengdu Tianfu Square.jpg](https://commons.wikimedia.org/wiki/File:天府广场西北角_Northwestern_view_at_Chengdu_Tianfu_Square.jpg) | HOUYIMIN | CC-BY-SA-4.0 | r5-lib-19.jpg |
+| [Sichuan Provincial Library 001.jpg](https://commons.wikimedia.org/wiki/File:Sichuan_Provincial_Library_001.jpg) | 寻森 | CC-BY-SA-4.0 | r5-lib-8.jpg |
+| [Mao statue and Science and Technology Museum.jpg](https://commons.wikimedia.org/wiki/File:Mao_statue_and_Science_and_Technology_Museum.jpg) | Charlie fong冯成 | Public domain | r5-tf-22.jpg |
+| [Tianfu Square 20260513-1.jpg](https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-1.jpg) | Suicasmo | CC0-1.0 | r5-tf-42.jpg |
+| [Tianfu Square 20260513-2.jpg](https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-2.jpg) | Suicasmo | CC0-1.0 | r5-tf-43.jpg |
+| [Tianfu Square 20260513-3.jpg](https://commons.wikimedia.org/wiki/File:Tianfu_Square_20260513-3.jpg) | Suicasmo | CC0-1.0 | r5-tf-44.jpg |
+
 ## Conditional model reviewed but not imported
 
 The user-provided GLB from 造形家 (GISBox / 杭州多算科技有限公司) is held at an external local path and is not tracked, copied into `public/`, or included in builds. The provider's [Export Model Authorization Statement](https://shapezo.gisbox.com.cn/authorization-statement), effective 2026-08-01, grants commercial project use only when the model was lawfully generated and obtained with valid export permission. It allows project integration and modification, while prohibiting distribution of the original or independently extractable model as a standalone asset or resource pack. It does not expand rights to underlying third-party imagery or map data. The account export record and the imagery/data license are not verified, so the GLB remains local-only and is used only for spatial comparison. Details are in [`shapezo-model-review.md`](../docs/map-check/shapezo-model-review.md).

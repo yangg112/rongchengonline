@@ -8,6 +8,7 @@ import {
 import type { PlayerPosition } from '../simulation/player.js';
 import type { CityScene } from './city-scene.js';
 import { createQRider } from './q-rider.ts';
+import type { VehicleId } from '../simulation/garage.js';
 import { addTianfuRing } from './tianfu-landmarks.ts';
 import { createTianfuPavingCanvas } from './tianfu-paving.ts';
 
@@ -18,8 +19,9 @@ const GREEN = '#748f79';
 const BRASS = '#ddb65c';
 const TAU = Math.PI * 2;
 
-export function createTianfuScene(): CityScene & {
+export function createTianfuScene(bicycle?: THREE.Group): CityScene & {
   animatePlayer(deltaSeconds: number, distance: number, mounted: boolean): void;
+  selectRide(value: VehicleId): void;
 } {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#cbdce2');
@@ -394,6 +396,13 @@ export function createTianfuScene(): CityScene & {
   }
 
   const rider = createQRider();
+  let selectedRide: VehicleId = bicycle ? 'bicycle' : 'scooter';
+  let wheelSpin=0;
+  const wheels=['rearWheel','frontWheel'].flatMap(name=>{
+    const wheel=bicycle?.getObjectByName(name);
+    return wheel?[wheel]:[];
+  });
+  if (bicycle) { bicycle.visible=false; rider.root.add(bicycle); }
   scene.add(rider.root);
   const shadowGeometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
   const shadowMaterial = new THREE.MeshBasicMaterial({ color: '#3d4c4a', transparent: true, opacity: 0.27, depthWrite: false });
@@ -414,6 +423,7 @@ export function createTianfuScene(): CityScene & {
   return {
     scene,
     player: rider.root,
+    selectRide(value) { selectedRide=value; },
     setPlayerTransform(position: PlayerPosition, facing: number, mounted = false) {
       centerY = tianfuGroundHeight(position.x, position.z);
       yaw = facing;
@@ -431,6 +441,14 @@ export function createTianfuScene(): CityScene & {
       sine = Math.sin(yaw);
       cosine = Math.cos(yaw);
       rider.update(deltaSeconds, distance, mounted, footHeight);
+      if (bicycle) {
+        bicycle.visible=selectedRide==='bicycle' && rider.scooter.visible;
+        if (bicycle.visible) {
+          rider.scooter.visible=false;
+          wheelSpin=(wheelSpin+distance/.326)%(2*Math.PI);
+          for (const wheel of wheels) wheel.rotation.x=wheelSpin;
+        }
+      }
     },
     syncRemotePlayers() {},
     updateRemotePlayers() {},
@@ -451,6 +469,14 @@ export function createTianfuScene(): CityScene & {
       }
     },
     dispose() {
+      bicycle?.traverse(node=>{
+        if (!(node instanceof THREE.Mesh)) return;
+        node.geometry.dispose();
+        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+          if (material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
+          material.dispose();
+        }
+      });
       rider.dispose();
       staticGeometry.forEach((geometry) => geometry.dispose());
       labelMaterials.forEach((material) => material.dispose());

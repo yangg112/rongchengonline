@@ -93,7 +93,7 @@ export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage,
   if (layout) saved.layout = layout;
   else delete saved.layout;
   const garage=restoreGarage(saved.garage,player.vehicleUpgraded);
-  if (layout==='chengdu-v9') saved.garage=garage;
+  if (layout) saved.garage=garage;
 
   let persisted: string | undefined;
   let storageAvailable = Boolean(storage);
@@ -158,7 +158,7 @@ export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage,
         break;
       }
       case 'upgrade_vehicle':
-        if (layout === 'chengdu-v9') { error = 'vehicle_unavailable'; break; }
+        if (layout) { error = 'vehicle_unavailable'; break; }
         if (!phoneOpen) error = 'phone_closed';
         else if (!player.vehicleUpgraded) {
           if (saved.balance < CITY_VEHICLE_UPGRADE_COST) error = 'insufficient_funds';
@@ -205,7 +205,7 @@ export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage,
   }
 
   function selectVehicle(id: unknown, buy: boolean, phoneOpen: boolean): string | undefined {
-    if (layout!=='chengdu-v9' || !isVehicleId(id)) return 'vehicle_unavailable';
+    if (!layout || !isVehicleId(id)) return 'vehicle_unavailable';
     if (!phoneOpen) return 'phone_closed';
     if (player.mounted) return 'vehicle_mounted';
     if (!garage.owned.includes(id)) {
@@ -219,7 +219,7 @@ export function createLocalDelivery(player: PlayerState, storage?: Pick<Storage,
     save();
   }
   function selectGear(gear: RideGear) {
-    if (layout!=='chengdu-v9' || ![0,1,2].includes(gear)) return;
+    if (!layout || ![0,1,2].includes(gear)) return;
     garage.gear=gear;
     save();
   }

@@ -287,6 +287,19 @@ test('keeps a fixed follow distance and height while the camera orbits', () => {
   assert.ok(Math.abs(pitch - Math.atan2(5.2 - 1.9, 6)) < 1e-10);
 });
 
+test('looking up near a wall still leaves the rider feet in the desktop viewport', () => {
+  for (const available of [.75,2.4,5,9.6]) {
+    const camera = new THREE.PerspectiveCamera(49,16/9,.38,950);
+    const state = createFollowCameraState();
+    updateFollowCamera(camera,{x:0,z:0},0,0,state,0,{
+      height:1.45,lookHeight:3.21,lookAhead:1.9,distance:9.6,frameFeet:true,clearance:()=>available,
+    });
+    camera.updateMatrixWorld();
+    const feet=new THREE.Vector3(0,0,0).project(camera);
+    assert.ok(feet.y>-.95 && feet.y<1,JSON.stringify({available,feet}));
+  }
+});
+
 test('follows player translation consistently at different frame rates', () => {
   const thirtyFpsCamera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
   const sixtyFpsCamera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);

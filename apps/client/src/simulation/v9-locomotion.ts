@@ -1,9 +1,21 @@
-import { updatePlayer, type PlayerState, type MovementInput } from './player.ts';
+import { DELIVERY_RADIUS } from '@rongcheng/shared';
+import { updatePlayer, type PlayerState, type MovementInput, type PlayerPosition } from './player.ts';
 import type { decodeV9Navigation } from './v9-navigation.ts';
 
 type Navigation = ReturnType<typeof decodeV9Navigation>;
 const gravity = 15.8;
 const liftSpeed = 5.05;
+const approachSpeed = 3.2;
+
+// Only slow down if this heading would actually cross the interaction area.
+// Reserve enough distance to brake before entering it, even in the top gear.
+function deliverySpeed(limit:number, p:PlayerPosition, input:MovementInput, stop:PlayerPosition) {
+  const dx=stop.x-p.x, dz=stop.z-p.z;
+  const distance=Math.hypot(dx,dz);
+  if (distance<=DELIVERY_RADIUS) return Math.min(limit,approachSpeed);
+  if (dx*input.x+dz*input.z<=0 || Math.abs(dx*input.z-dz*input.x)>DELIVERY_RADIUS*Math.hypot(input.x,input.z)) return limit;
+  return Math.min(limit,Math.sqrt(approachSpeed**2+2*20*(distance-DELIVERY_RADIUS)));
+}
 
 /** Transient vertical state. A save always restores on the local walking surface. */
 export function createLocomotion(nav: Navigation, player: PlayerState, rideSpeed?:()=>number) {
@@ -33,7 +45,7 @@ export function createLocomotion(nav: Navigation, player: PlayerState, rideSpeed
       verticalSpeed = liftSpeed;
       return true;
     },
-    advance(input: MovementInput, elapsed: number) {
+    advance(input: MovementInput, elapsed: number, stop?:PlayerPosition) {
       // Resolve vertical and horizontal movement together so a slow frame
       // cannot tunnel through the lip of a stair or a nearby solid wall.
       const count = Math.max(1, Math.ceil(elapsed * 120));
@@ -48,7 +60,8 @@ export function createLocomotion(nav: Navigation, player: PlayerState, rideSpeed
           verticalSpeed -= gravity*dt;
         }
         const x=player.position.x,z=player.position.z;
-        const target=wantsMove ? rideLimit ?? (rideSpeed ? 5.8 : undefined) : 0;
+        const limit=rideLimit && stop && wantsMove ? deliverySpeed(rideLimit,player.position,input,stop) : rideLimit;
+        const target=wantsMove ? limit ?? (rideSpeed ? 5.8 : undefined) : 0;
         // Releasing a direction, pausing, and losing focus stop immediately.
         // Acceleration applies only to an engaged ride, including gear changes.
         const requested=rideLimit && wantsMove && target!==undefined

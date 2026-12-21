@@ -222,6 +222,16 @@ if "streetProbes" in build:
         raise ValueError("Missing recesses or obstructed tea gate")
     street_checks["unobstructedGateRays"] = len(gates)
 
+    if "sichuanLibraryExterior" in build:
+        # A legacy OSM part formerly occluded the complete glazed entrance.
+        count("libraryEntrance", (nearest_hit("04",[(x,-12.12,.50),(x,-13.08,.50)]) is None
+                                   and nearest_hit("04",[(x,-13.08,.50),(x,-13.25,.50)]) is not None
+                                   for x in (-24.,-23.72,-23.34)))
+    if "chengduMuseumExterior" in build:
+        # Inspect the opening and its recessed glass, not just the outer box.
+        count("bronzePortal", (nearest_hit("04",[(-18.24,z,1.05),(-19.16,z,1.05)]) is None
+                               and nearest_hit("04",[(-19.16,z,1.05),(-19.41,z,1.05)]) is not None
+                               for z in (3.22,4.12,5.28)))
     if "museumNorthWing" in build:
         wing=build["museumNorthWing"]
         def recessed(ray):

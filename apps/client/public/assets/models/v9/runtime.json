@@ -121,9 +121,9 @@
         -102.1500015258789,
         -53.40999984741211
       ],
-      "bytes": 288892,
+      "bytes": 298880,
       "meshes": 15,
-      "triangles": 9509
+      "triangles": 9846
     },
     "block-0-1": {
       "bounds": [
@@ -132,9 +132,9 @@
         -101.69999694824219,
         -1.809999942779541
       ],
-      "bytes": 88780,
-      "meshes": 14,
-      "triangles": 2507
+      "bytes": 155236,
+      "meshes": 16,
+      "triangles": 4714
     },
     "block-0-2": {
       "bounds": [
@@ -143,9 +143,9 @@
         -103.3499984741211,
         45.59000015258789
       ],
-      "bytes": 43176,
-      "meshes": 11,
-      "triangles": 1028
+      "bytes": 45716,
+      "meshes": 12,
+      "triangles": 1069
     },
     "block-1--1": {
       "bounds": [
@@ -165,9 +165,9 @@
         -51.25,
         -52.82048797607422
       ],
-      "bytes": 60592,
+      "bytes": 63812,
       "meshes": 6,
-      "triangles": 2033
+      "triangles": 2148
     },
     "block-1-1": {
       "bounds": [
@@ -176,9 +176,9 @@
         -49.79999923706055,
         -2.7100000381469727
       ],
-      "bytes": 687344,
-      "meshes": 15,
-      "triangles": 23548
+      "bytes": 890544,
+      "meshes": 19,
+      "triangles": 30685
     },
     "block-1-2": {
       "bounds": [
@@ -187,9 +187,9 @@
         -49.04999923706055,
         46.2400016784668
       ],
-      "bytes": 520728,
-      "meshes": 20,
-      "triangles": 16879
+      "bytes": 566080,
+      "meshes": 24,
+      "triangles": 19623
     },
     "block-2--1": {
       "bounds": [
@@ -198,9 +198,9 @@
         5.050000190734863,
         -105.95999908447266
       ],
-      "bytes": 2128,
-      "meshes": 1,
-      "triangles": 7
+      "bytes": 5892,
+      "meshes": 3,
+      "triangles": 11
     },
     "block-2-0": {
       "bounds": [
@@ -209,20 +209,20 @@
         8.0,
         -53.74187469482422
       ],
-      "bytes": 2663784,
-      "meshes": 25,
-      "triangles": 91877
+      "bytes": 3390400,
+      "meshes": 24,
+      "triangles": 122375
     },
     "block-2-1": {
       "bounds": [
-        -49.900001525878906,
+        -50.13036346435547,
         -56.22764587402344,
         5.949999809265137,
         -1.3899999856948853
       ],
-      "bytes": 3154648,
-      "meshes": 35,
-      "triangles": 116955
+      "bytes": 4426644,
+      "meshes": 56,
+      "triangles": 188445
     },
     "block-2-2": {
       "bounds": [
@@ -231,9 +231,9 @@
         6.150000095367432,
         49.540000915527344
       ],
-      "bytes": 1423060,
-      "meshes": 35,
-      "triangles": 62414
+      "bytes": 2256736,
+      "meshes": 47,
+      "triangles": 120163
     },
     "block-3-0": {
       "bounds": [
@@ -242,9 +242,9 @@
         57.04999923706055,
         -52.060001373291016
       ],
-      "bytes": 2510236,
-      "meshes": 26,
-      "triangles": 86145
+      "bytes": 2891732,
+      "meshes": 32,
+      "triangles": 120996
     },
     "block-3-1": {
       "bounds": [
@@ -253,9 +253,9 @@
         54.54999923706055,
         1.940000057220459
       ],
-      "bytes": 2998232,
+      "bytes": 3613052,
       "meshes": 31,
-      "triangles": 120631
+      "triangles": 174396
     },
     "block-3-2": {
       "bounds": [
@@ -264,9 +264,9 @@
         56.150001525878906,
         50.290000915527344
       ],
-      "bytes": 531512,
-      "meshes": 30,
-      "triangles": 27179
+      "bytes": 1117572,
+      "meshes": 32,
+      "triangles": 73965
     },
     "ground": {
       "bounds": [
@@ -275,9 +275,9 @@
         508.0,
         434.0
       ],
-      "bytes": 771528,
+      "bytes": 805600,
       "meshes": 15,
-      "triangles": 24246
+      "triangles": 25727
     },
     "tianfu": {
       "bytes": 1858480,
@@ -293,9 +293,9 @@
       ]
     },
     "museum": {
-      "bytes": 1713004,
+      "bytes": 1723636,
       "meshes": 32,
-      "triangles": 67730,
+      "triangles": 68330,
       "normalMappedMaterials": 9,
       "textureMaps": 25,
       "bounds": [

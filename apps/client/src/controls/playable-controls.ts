@@ -1,6 +1,6 @@
 export function bindPlayableControls(
   container: HTMLElement, canvas: HTMLCanvasElement,
-  move: (code: string, down: boolean)=>void, interact: (code: string)=>void, rotate: (delta:number)=>void,
+  move: (code: string, down: boolean)=>void, interact: (code: string)=>void, rotate: (yaw:number,tilt:number)=>void,
 ) {
   const controls=document.createElement('div');
   controls.className='playable-touch';
@@ -31,16 +31,17 @@ export function bindPlayableControls(
     actions.append(button);
   }
   container.append(controls,actions);
-  let drag: { id:number; x:number } | undefined;
+  let drag: { id:number; x:number; y:number } | undefined;
   const start=(event:PointerEvent)=>{
     if (event.button!==0 || drag) return;
-    drag={id:event.pointerId,x:event.clientX};
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY};
     canvas.setPointerCapture(event.pointerId);
   };
   const update=(event:PointerEvent)=>{
     if (drag?.id!==event.pointerId) return;
-    rotate((event.clientX-drag.x)*.007);
+    rotate((event.clientX-drag.x)*.007,(event.clientY-drag.y)*.004);
     drag.x=event.clientX;
+    drag.y=event.clientY;
   };
   const end=(event:PointerEvent)=>{ if (drag?.id===event.pointerId) drag=undefined; };
   canvas.addEventListener('pointerdown',start);
