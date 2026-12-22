@@ -3,6 +3,7 @@ import { cityMovementSpeed, type CityMovementInput, type DeliveryCommand, type D
 import { createCityPhone } from '../ui/city-phone.js';
 import { deliveryTarget, getDeliveryNavigation } from '../ui/delivery-navigation.js';
 import { createDeliveryMarker } from '../renderer/delivery-marker.js';
+import { createRouteArrows } from '../renderer/route-arrows.js';
 import '../ui/city-phone.css';
 import { createInputController, movementVectorRelativeToCamera } from '../controls/input.js';
 import { bindPlayableControls } from '../controls/playable-controls.js';
@@ -186,6 +187,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
   let wardrobeOpen = false;
   const routing=playable?.routing();
   const routeGuide=routing && createRouteGuidance(routing.request,playable?.navigation.canTraverse);
+  const routeArrows=playable && createRouteArrows(city.scene,playable.navigation);
   const phone = createCityPhone(container, {
     canOpen:()=>!wardrobeOpen,
     onToggle(open) {
@@ -537,7 +539,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const simulationDelta = Math.min(deltaSeconds, 0.1);
     const beforeX = player.position.x;
     const beforeZ = player.position.z;
-    if (motion) motion.advance(movement,simulationDelta,deliveryTarget(deliveryProfile?.order)?.point);
+    if (motion) motion.advance(movement,simulationDelta,deliveryTarget(deliveryProfile?.order)?.point,input.walking());
     else updatePlayer(player, movement, simulationDelta, soloCity ? collision?.move ?? moveWithinTianfu : undefined,
       local && player.mounted ? rideLimit(local.garage) : undefined);
     if (connection) movementSync.update(player, movement, simulationDelta);
@@ -609,7 +611,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
           position:player.position, facing:player.facing, cameraYaw:cameraState.yaw, cameraTilt:tilt, mounted:player.mounted,
           ground:groundHeight(player.position.x,player.position.z), height:motion?.height, airborne:motion?.airborne,
           verticalSpeed:motion?.verticalSpeed, outfit:playableScene?.courier.outfit, ...playableScene?.diagnostics(),
-          speed:motion?.speed, gear:local?.garage.gear,
+          speed:motion?.speed, gear:local?.garage.gear,arrows:routeArrows?.count,
         });
       }
     } else if (slice) {
@@ -622,6 +624,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
     const position = interactionPosition();
     const nearby = Boolean(target && position && getDeliveryNavigation(position, cameraForward, target.point).nearby);
     const guide=routeGuide?.update(player.position,target && {...target.point,name:target.name},nearby);
+    routeArrows?.update(guide);
     camera.getWorldDirection(cameraForward);
     cameraForward.y=0;
     cameraForward.normalize();
@@ -632,7 +635,8 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
         ? `${mobile?'点交互':'按 E'} ${target.action==='pickup'?'取餐':'送达'}` : undefined);
     }
     const turn=guide?.turn;
-    const turnHint=turn && turn.meters<=80 ? `${turn.meters} 米后${turn.direction}` : '';
+    const turnHint=guide?.rerouting ? '正在重新规划路线' : guide?.currentStreet ??
+      (turn && turn.meters<=80 ? `${turn.meters} 米后${turn.direction}` : '');
     if (guide?.manual && !nearby && guide.goal) {
       const detail=guide.status==='arrived' ? '已抵达'
         : guide.status==='unavailable' ? '暂无可通行路线' : guide.meters===undefined ? '正在规划' : `约 ${Math.ceil(guide.meters)} 米`;
@@ -678,6 +682,7 @@ export async function createGame(container: HTMLElement): Promise<{ dispose(): v
       if (attribution) attribution.remove();
       phone.dispose();
       driving?.dispose();
+      routeArrows?.dispose();
       hud.dispose();
       marker.dispose();
       city.dispose();

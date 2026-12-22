@@ -14,6 +14,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(Path(__file__).parent), str(ROOT/"work/map-geometry")]
+ground_only = "--ground-only" in sys.argv
+
 source = Path(bpy.data.filepath)
 report = json.loads((source.parent / "orthographic-audit.json").read_bytes())
 data = ROOT / "data/processed/chengdu-core-v9"
@@ -25,7 +28,10 @@ if (not report["pass"] or not report.get("streetDetails")
     or hashlib.sha256(metadata.read_bytes()).hexdigest() != report["manifestSha256"]):
     raise ValueError("The saved v9 street model and ground contacts must pass review before runtime export.")
 model_info = json.loads(metadata.read_bytes())
-out = ROOT / (sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "apps/client/public/assets/models/v9")
+args = [item for item in sys.argv[sys.argv.index("--")+1:] if item!="--ground-only"] if "--" in sys.argv else []
+out = ROOT / (args[0] if args else "outputs/v9-r11-road" if ground_only else "apps/client/public/assets/models/v9")
+if ground_only and out.resolve().is_relative_to((ROOT/"apps/client/public").resolve()):
+    raise ValueError("Road review needs a local output directory, outside the client public tree")
 out.mkdir(parents=True, exist_ok=True)
 review = json.loads((source.parent / "models/manifest.json").read_bytes())
 if review.get("detailRevision") != 2:
@@ -77,7 +83,7 @@ def save_crop(obj, polygons, tag):
 
 skip = {"spray", "foliage", "cedar", "celadon", "fern", "gold", "cotton", "sand", "roadpaint"}
 for obj in list(bpy.context.scene.objects):
-    if obj.type != "MESH":
+    if obj.type != "MESH" or (ground_only and obj["layer"][:2] not in ("01","02","03")):
         continue
     category = obj["layer"][:2]
     material = obj.active_material.name
@@ -98,13 +104,75 @@ for obj in list(bpy.context.scene.objects):
         # the arcade and rooftop garden do not define street elevation.
         navigable_geometry = (obj["layer"] not in ("04 | Tianfu facade","04 | Museum trim")
                               and obj["layer"]!="11 | Chunxi IFS")
-        if material not in skip and navigable_geometry and overlaps(xs,zs,bounds):
+        if not ground_only and material not in skip and navigable_geometry and overlaps(xs,zs,bounds):
             start=len(nav_verts)
             nav_verts.extend(points)
             nav_faces.append(tuple(range(start,len(nav_verts))))
             face_info.append((category,material,obj["layer"]))
     for tag, polygons in crop.items():
         save_crop(obj,polygons,tag)
+
+# Preserve the audited collision surfaces. Only the rendered markings and
+# asphalt albedo change, after the walkable geometry has been collected.
+from chengdu_road_finish import finish_roads
+review_roads = out if ground_only else source.parent/"road-review"
+review_roads.mkdir(exist_ok=True)
+finish_roads(tiles["ground"], layer, bounds, review_roads, scale)
+
+
+def share_materials(out, expected):
+    # Preserve Meshopt streams. Emit just one copy of each image across tiles.
+    surfaces=out/"surfaces"
+    surfaces.mkdir(exist_ok=True)
+    used_images=set()
+    for name,chunk in expected.items():
+        path=out/(name+".glb")
+        original=path.read_bytes()
+        header_size=struct.unpack_from("<I",original,12)[0]
+        gltf=json.loads(original[20:20+header_size])
+        old=memoryview(original)[28+header_size:]
+        views=gltf["bufferViews"]
+        freed=set()
+        for image in gltf.get("images",[]):
+            index=image.pop("bufferView")
+            view=views[index]
+            assert view["buffer"]==0 and not view.get("extensions")
+            image_start=view.get("byteOffset",0)
+            image_bytes=old[image_start:image_start+view["byteLength"]]
+            extension={"image/jpeg":"jpg","image/png":"png"}[image.pop("mimeType")]
+            name_hash=hashlib.sha256(image_bytes).hexdigest()[:24]+"."+extension
+            if name_hash not in used_images:
+                (surfaces/name_hash).write_bytes(image_bytes)
+                used_images.add(name_hash)
+            freed.add(index)
+            image["uri"]="surfaces/"+name_hash
+        if not freed:
+            continue
+        binary=bytearray()
+        def copy_range(value):
+            if value["buffer"]!=0:
+                return
+            start=value.get("byteOffset",0)
+            binary.extend(bytes((-len(binary))%4))
+            value["byteOffset"]=len(binary)
+            binary.extend(old[start:start+value["byteLength"]])
+        for index,view in enumerate(views):
+            if index in freed:
+                views[index]={"buffer":0,"byteOffset":0,"byteLength":1}
+                continue
+            copy_range(view)
+            if "EXT_meshopt_compression" in view.get("extensions",{}):
+                copy_range(view["extensions"]["EXT_meshopt_compression"])
+        gltf["buffers"][0]["byteLength"]=len(binary)
+        binary.extend(bytes((-len(binary))%4))
+        packed=json.dumps(gltf,separators=(",",":")).encode()
+        packed+=b" "*((-len(packed))%4)
+        total=28+len(packed)+len(binary)
+        path.write_bytes(struct.pack("<4sII",b"glTF",2,total)+struct.pack("<I4s",len(packed),b"JSON")+packed
+                         +struct.pack("<I4s",len(binary),b"BIN\x00")+binary)
+        chunk["bytes"]=total
+    return surfaces, used_images
+
 
 from io_scene_gltf2.io.exp import meshopt
 meshopt.EXP_FILTER_BITS=24
@@ -124,6 +192,13 @@ for name, patches in sorted(tiles.items()):
                     "bytes":path.stat().st_size, "meshes":len(patches),
                     "triangles":sum(len(p.data.loop_triangles) for p in patches)}
 print("Runtime terrain and context exported", flush=True)
+if ground_only:
+    # Local review mode. No runtime manifest or navigation grid is written.
+    surfaces,images=share_materials(out,expected)
+    (out/"ground-patch.json").write_text(json.dumps({
+        "chunks":expected,"images":{f:(surfaces/f).stat().st_size for f in sorted(images)}
+    },indent=2),encoding="utf8")
+    sys.exit(0)
 for name in landmarks.values():
     src=source.parent / "models" / (name+".glb")
     summary=review["chunks"][name]
@@ -307,57 +382,7 @@ for j in range(stadium_entry["treads"]+1):
 map_parts.append('</g></svg>')
 (out/"map.svg").write_text("".join(map_parts),encoding="utf8")
 
-# Runtime tiles share material images. Keep the original image bytes and
-# Meshopt geometry, but store only one copy of each image in the client.
-surfaces=out/"surfaces"
-surfaces.mkdir(exist_ok=True)
-used_images=set()
-for name,chunk in expected.items():
-    path=out/(name+".glb")
-    original=path.read_bytes()
-    header_size=struct.unpack_from("<I",original,12)[0]
-    gltf=json.loads(original[20:20+header_size])
-    old=memoryview(original)[28+header_size:]
-    views=gltf["bufferViews"]
-    freed=set()
-    for image in gltf.get("images",[]):
-        index=image.pop("bufferView")
-        view=views[index]
-        assert view["buffer"]==0 and not view.get("extensions")
-        image_start=view.get("byteOffset",0)
-        image_bytes=old[image_start:image_start+view["byteLength"]]
-        extension={"image/jpeg":"jpg","image/png":"png"}[image.pop("mimeType")]
-        name_hash=hashlib.sha256(image_bytes).hexdigest()[:24]+"."+extension
-        if name_hash not in used_images:
-            (surfaces/name_hash).write_bytes(image_bytes)
-            used_images.add(name_hash)
-        freed.add(index)
-        image["uri"]="surfaces/"+name_hash
-    if not freed:
-        continue
-    binary=bytearray()
-    def copy_range(value):
-        if value["buffer"]!=0:
-            return
-        start=value.get("byteOffset",0)
-        binary.extend(bytes((-len(binary))%4))
-        value["byteOffset"]=len(binary)
-        binary.extend(old[start:start+value["byteLength"]])
-    for index,view in enumerate(views):
-        if index in freed:
-            views[index]={"buffer":0,"byteOffset":0,"byteLength":1}
-            continue
-        copy_range(view)
-        if "EXT_meshopt_compression" in view.get("extensions",{}):
-            copy_range(view["extensions"]["EXT_meshopt_compression"])
-    gltf["buffers"][0]["byteLength"]=len(binary)
-    binary.extend(bytes((-len(binary))%4))
-    packed=json.dumps(gltf,separators=(",",":")).encode()
-    packed+=b" "*((-len(packed))%4)
-    total=28+len(packed)+len(binary)
-    path.write_bytes(struct.pack("<4sII",b"glTF",2,total)+struct.pack("<I4s",len(packed),b"JSON")+packed
-                     +struct.pack("<I4s",len(binary),b"BIN\x00")+binary)
-    chunk["bytes"]=total
+surfaces,used_images=share_materials(out,expected)
 (out/"runtime.json").write_text(json.dumps({
     "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,"entry":entry,
     "start":start,"stops":stops,"stadiumApproach":stadium_approach,

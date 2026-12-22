@@ -10,6 +10,53 @@
   },
   "sources": [
     {
+      "id": "rongcheng-v9-roads-r11",
+      "category": "generated-art-and-map-data",
+      "name": "v9 street finish and in-game route preference lines",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chengdu_road_finish.py",
+      "upstreamUrl": "https://www.openstreetmap.org/copyright",
+      "author": "RongchengOnline project and OpenStreetMap contributors",
+      "license": "ODbL-1.0 for the OSM-derived road database. Project-authored road finish and procedural asphalt texture.",
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+      "intendedUse": "Guide in-game routes on the existing v9 pedestrian and street network. Markings, widths, kerb bands and drainage grates are estimates for visual guidance. No survey, private image pixels or real navigation service.",
+      "downloadPath": [
+        "apps/client/public/assets/models/v9/ground.glb",
+        "apps/client/public/assets/models/v9/runtime.json",
+        "apps/client/public/assets/models/v9/surfaces/53b2898c9f70a68ce477ee1f.jpg",
+        "apps/client/src/simulation/v9-route-roads.ts"
+      ],
+      "generators": [
+        "scripts/blender/chengdu_road_finish.py",
+        "scripts/blender/export-chengdu-playable.py",
+        "tools/maps/prepare-v9-route-roads.mjs"
+      ],
+      "relatedSourceIds": [
+        "osm-openfreemap-v8",
+        "chengdu-v9-procedural-surfaces"
+      ],
+      "evidence": {
+        "roadSource": "data/processed/chengdu-core-v9/roads.json",
+        "roadSourceSha256": "070701eead8c32af0cb2db7ba32596679c6125b57e4c3f64fea308858f163526",
+        "routeLines": "112 named segments and 555 other segments from surface-grade OSM vector tile lines. Widths are gameplay estimates. The unchanged navigation.bin grid determines traversability.",
+        "streetFinish": "A local Blender pass places estimated markings on the existing deck. It projects the Chunxi pedestrian endpoint onto road-737039920-0-14 and the museum entrance onto road-13959373382-0-0. The asphalt albedo uses procedural noise only."
+      },
+      "hashScope": "Whole binary files or UTF-8 text normalized to LF. The shared ground.glb and runtime.json digests are kept in rongcheng-v9-chengdu-museum-chunxi-r10 alongside the other district assets.",
+      "files": [
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/surfaces/53b2898c9f70a68ce477ee1f.jpg",
+          "intendedUse": "Original 1024 × 1024 asphalt albedo for primary and street materials",
+          "sha256": "53b2898c9f70a68ce477ee1fbe6c697b14b21ec57332a388b6e80959279ba3a8"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/maps/prepare-v9-route-roads.mjs",
+          "downloadPath": "apps/client/src/simulation/v9-route-roads.ts",
+          "intendedUse": "Local game-space street lines, labels and estimated half widths for route guidance",
+          "sha256": "b51e382c71901671fc4f4eeb7fae7ed78486a03b9c51c9a3516ddb8453eed1a5"
+        }
+      ],
+      "status": "generated-and-used"
+    },
+    {
       "id": "rongcheng-v9-chengdu-museum-chunxi-r10",
       "category": "generated-art-and-map-data",
       "name": "Chengdu Museum and adjoining blocks, Chunxi pedestrian street and IFS exterior",
@@ -46,7 +93,7 @@
         "ifs": "OSM ways 653498824, 653498825, 653498823 and 653498822 give nominal heights of 248, 248, 188 and 198 m. Their source:height tags refer to emporis.com. The podium on way 430060724 has an estimated height of 21 m. Eight external model views inform the facade. Store lettering is fictional and the panda silhouette is original.",
         "limits": "No height has been independently surveyed. Unseen elevations, rooftop features, facade dimensions and planting are estimates."
       },
-      "hashScope": "Selected complete r10d client files. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
+      "hashScope": "Selected whole client files from r10d with ground.glb and runtime.json refreshed by rongcheng-v9-roads-r11. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
       "files": [
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-2-1.glb",
@@ -85,8 +132,8 @@
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/ground.glb",
-          "intendedUse": "Expanded street surfaces and pedestrian paving",
-          "sha256": "53a4088fcc9938787d0b0e6a25bb88fb36ba59f0707a58692ce07a3f2042831a"
+          "intendedUse": "Expanded street surfaces and pedestrian paving with r11 markings and aggregate finish",
+          "sha256": "ed46589fb00b5672738c6f35373e12c6ba1de0dc878f92fe7044dcedb8b9274b"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/navigation.bin",
@@ -101,7 +148,7 @@
         {
           "downloadPath": "apps/client/public/assets/models/v9/runtime.json",
           "intendedUse": "Chunk metadata and destination approaches",
-          "sha256": "c51c8d4f6e764570f8ee38084c2c372497dd9ca6b6efe72447cd0cab85e4f523"
+          "sha256": "a7623e28bd9d1518c2c549c7b6f0cc236baf47e9f908aa35bd307780e645d8f6"
         }
       ],
       "status": "generated-and-used"
@@ -509,7 +556,8 @@
         "scripts/blender/build-v9-courier.py",
         "apps/client/public/assets/models/v9/courier.glb"
       ],
-      "sha256": "9db7fd35ee2a1c07d2161ab4cde8de75b4e231183db917c5583c8314b2715062",
+      "hashScope": "Complete r11 courier.glb, including the original illustrated face, fabric and wardrobe atlas.",
+      "sha256": "0c5e56200f714ec46d586db9ace3efb961b0f7e532202e59a073d394afdebb08",
       "status": "generated-and-used",
       "access": "Generated locally with Blender; no third-party imagery or mesh used."
     },
@@ -847,7 +895,8 @@
         "chengdu-v9-procedural-surfaces",
         "polyhaven-grey-roof-01",
         "noto-sans-sc",
-        "rongcheng-v9-chengdu-museum-chunxi-r10"
+        "rongcheng-v9-chengdu-museum-chunxi-r10",
+        "rongcheng-v9-roads-r11"
       ],
       "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
       "status": "used"

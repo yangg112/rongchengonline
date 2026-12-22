@@ -5,7 +5,7 @@ import { decodeV9Navigation, districtForV9, v9StreetLandmarks } from '../src/sim
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
 import { createPlayerState } from '../src/simulation/player.ts';
 import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
-import { findV9Route,followRoute } from '../src/simulation/v9-route.ts';
+import { currentStreet,findV9Route,followRoute,routeLength } from '../src/simulation/v9-route.ts';
 import { createRouteGuidance } from '../src/ui/route-guidance.ts';
 
 const load = file => readFileSync(new URL('../public/assets/models/v9/'+file,import.meta.url));
@@ -48,6 +48,32 @@ test('the east map publishes physical approaches together with the dedicated IFS
     const {x,z}=point(coordinate);
     assert.deepEqual(districtForV9(x,z,meta.scale),{id:'chunxi-taikoo',name});
   }
+});
+
+test('the east route stays on street corridors with clearance instead of grazing the backs of buildings',()=>{
+  const start=point(meta.start), destination=point(meta.chunxiApproaches.ifs);
+  const route=findV9Route(nav,start,destination);
+  const streets=new Set();
+  let nearWalls=0;
+  for (const [i,b] of route.slice(1).entries()) {
+    const a=route[i], length=Math.hypot(b.x-a.x,b.z-a.z);
+    for (let d=.5;d<length;d++) {
+      const x=a.x+(b.x-a.x)*d/length,z=a.z+(b.z-a.z)*d/length;
+      streets.add(currentStreet({x,z}));
+      if (!nav.canStand(x-1,z) || !nav.canStand(x+1,z) || !nav.canStand(x,z-1) || !nav.canStand(x,z+1)) nearWalls++;
+    }
+  }
+  assert.ok(streets.has('东御街') && streets.has('东大街上东大街段'));
+  assert.ok(nearWalls<20,`${nearWalls} samples too close to obstructions`);
+  assert.ok(routeLength(route)<1700,'Excessive detour to prefer roads');
+});
+
+test('the street preference does not cut off routes from the western alleys to IFS',()=>{
+  const start=point([-118.04,-65.98]), goal=point(meta.chunxiApproaches.ifs);
+  const route=findV9Route(nav,start,goal);
+  assert.ok(route?.length>2);
+  assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)));
+  assert.deepEqual(route.at(-1),goal);
 });
 
 test('v9 has registered stop positions, continuous plaza paving and solid fountain and well',()=>{

@@ -98,9 +98,24 @@ Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia
 - Source: [build-v9-courier.py](../scripts/blender/build-v9-courier.py). No third-party model, texture or photo pixels are embedded.
 - Runtime path: `apps/client/public/assets/models/v9/courier.glb`. The game's avatar and four wardrobe slots use this GLB.
 - Rights: project-owned original asset. No separate third-party asset license or redistribution grant.
-- SHA-256: `9db7fd35ee2a1c07d2161ab4cde8de75b4e231183db917c5583c8314b2715062`.
+- The r11 courier GLB includes the original illustrated face, fabric and interchangeable outfit atlas. Its SHA-256 is `0c5e56200f714ec46d586db9ace3efb961b0f7e532202e59a073d394afdebb08`.
 
 - The v9 articulated scooter has its own [Blender generator and atlas](../scripts/blender/build-v9-scooter.py). Runtime path: `apps/client/public/assets/models/v9/scooter.glb`. No third-party assets are embedded. SHA-256: `0c8f92e5c32384c5f6a5bf619fc3e4c7892b7829df15da58d82e1a7cc9f62112`.
+
+## Street finish and route guidance · r11
+
+RongchengOnline authored the [Blender street finish](../scripts/blender/chengdu_road_finish.py) and [ground export](../scripts/blender/export-chengdu-playable.py). The 1024 × 1024 asphalt albedo uses procedural noise. The markings, edge bands and drainage grates are visual estimates. No private photographs, map imagery or third-party textures were used to generate these additions.
+
+The [road data generator](../tools/maps/prepare-v9-route-roads.mjs) selects 112 named and 555 other surface segments from the existing [v9 road layer](../data/processed/chengdu-core-v9/roads.json). The layer comes from © OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the [OSM attribution](https://www.openstreetmap.org/copyright) with the derived data. Local game units and estimated road widths support in-game routing. The existing collision grid remains unchanged.
+
+The [source manifest](../data-sources-manifest.json) lists these sources under `rongcheng-v9-roads-r11`. The district file list under `rongcheng-v9-chengdu-museum-chunxi-r10` carries the updated shared ground and runtime digests. SHA-256 values cover whole files with LF normalization for UTF-8 text.
+
+| File | Purpose | SHA-256 |
+| --- | --- | --- |
+| `apps/client/public/assets/models/v9/ground.glb` | Street surfaces and markings | `ed46589fb00b5672738c6f35373e12c6ba1de0dc878f92fe7044dcedb8b9274b` |
+| `apps/client/public/assets/models/v9/surfaces/53b2898c9f70a68ce477ee1f.jpg` | Original asphalt albedo | `53b2898c9f70a68ce477ee1fbe6c697b14b21ec57332a388b6e80959279ba3a8` |
+| `apps/client/public/assets/models/v9/runtime.json` | Shared district metadata | `a7623e28bd9d1518c2c549c7b6f0cc236baf47e9f908aa35bd307780e645d8f6` |
+| `apps/client/src/simulation/v9-route-roads.ts` | Game-space route lines, estimated widths and names | `b51e382c71901671fc4f4eeb7fae7ed78486a03b9c51c9a3516ddb8453eed1a5` |
 
 ## Chengdu Museum, its neighbors and Chunxi Road · r10
 

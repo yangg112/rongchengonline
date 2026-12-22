@@ -54,7 +54,7 @@ export function createHud(container: HTMLElement, districtName = '春熙路街�
   const controls = document.createElement('p');
   controls.className = 'controls-hint';
   controls.setAttribute('aria-label', '移动控制');
-  controls.textContent = playable ? 'W A S D 移动 · 空格跳跃 · 拖动转视角' : 'W A S D  或  方向键移动';
+  controls.textContent = playable ? 'W A S D 移动 · Shift 慢走 · 空格跳跃 · 拖动转视角' : 'W A S D  或  方向键移动';
   const vehicle = document.createElement('span');
   vehicle.className = 'vehicle-hint';
   vehicle.hidden = true;

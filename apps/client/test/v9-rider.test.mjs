@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {createCourier} from '../src/renderer/courier.ts';
+import {createCourier,gait,walkFoot} from '../src/renderer/courier.ts';
 import {bindRide,spinRide} from '../src/renderer/ride-models.ts';
 
 // Decode the actual compressed vertices and transforms. Image decoding and
@@ -17,6 +17,45 @@ async function actor(name) {
   const {scene}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
   return scene;
 }
+
+test('planted feet stay put and the compressed shoes alternate contact at a walk',async()=>{
+  const [rider,scooter]=await Promise.all([actor('courier'),actor('scooter')]);
+  const courier=createCourier(rider,scooter);
+  const shoes=['left','right'].map(s=>rider.getObjectByName(s+'Sneaker'));
+  for (const speed of [1.35,5.8]) {
+    const pace=gait(speed);
+    const tracked=[.1,.5,.9].map(fraction=>{
+      const cycle=pace.contact*fraction;
+      return walkFoot(cycle,pace,speed/5.8).z+speed*cycle/pace.hz;
+    });
+    assert.ok(Math.max(...tracked)-Math.min(...tracked)<1e-6);
+    const lifts=[0,0];
+    let airborne=0;
+    for (let frame=0;frame<480;frame++) {
+      courier.pose(1/120,speed/120,false);
+      if (frame<120) continue;
+      rider.updateMatrixWorld(true);
+      const soles=shoes.map(shoe=>new THREE.Box3().setFromObject(shoe,true).min.y);
+      assert.ok(Math.min(...soles)>-.001,'shoe penetrated ground '+soles);
+      if (Math.min(...soles)>.004) airborne++;
+      for (const [i,y] of soles.entries()) lifts[i]=Math.max(lifts[i],y);
+    }
+    assert.ok(lifts.every(h=>h>(speed<2?.05:.10)));
+    if (speed<2) assert.equal(airborne,0);
+    else assert.ok(airborne>40 && airborne<200);
+  }
+});
+
+test('ankles adapt independently to different tread heights',async()=>{
+  const [rider,scooter]=await Promise.all([actor('courier'),actor('scooter')]);
+  const courier=createCourier(rider,scooter,undefined,x=>x<0?.145:0);
+  for(let i=0;i<90;i++) courier.pose(1/60,0,false);
+  rider.updateMatrixWorld(true);
+  for (const side of ['left','right']) {
+    const y=new THREE.Box3().setFromObject(rider.getObjectByName(side+'Sneaker'),true).min.y;
+    assert.ok(Math.abs(y-(side==='left'?.145:0))<.003,side+' sole '+y);
+  }
+});
 
 test('wheel radius, contact and pivot stay consistent through one revolution',async()=>{
   const scooter=await actor('scooter');

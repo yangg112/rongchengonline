@@ -14,14 +14,26 @@ export function dressCourier(rider:THREE.Object3D, outfit:Outfit) {
 const tau=2*Math.PI;
 const damp=(a:number,b:number,rate:number,dt:number)=>a+(b-a)*-Math.expm1(-rate*dt);
 
-/** Continuous sole trajectory with separate ground contact and swing phases. */
-export function walkFoot(cycle:number,stride:number) {
+// The support foot travels backwards in rider space at the speed of the
+// ground. At a run the contact interval shortens, leaving a flight phase.
+export function gait(speed:number) {
+  // The short legs alternate support at walking speed. Both feet should
+  // only leave the ground together at a run.
+  const hz=Math.min(2.16,.90+.44*speed,1.29+.15*speed);
+  const reach=Math.min(.249,.10+.097*speed,speed*.59/(2*hz));
+  return { hz,reach,contact:speed>.0001 ? 2*reach*hz/speed : .59 };
+}
+
+export function walkFoot(cycle:number,pace:ReturnType<typeof gait>,stride:number) {
+  const {contact,reach}=pace;
   const p=((cycle%1)+1)%1;
-  const contact=.62-.27*stride;
   const swing=Math.max(0,(p-contact)/(1-contact));
+  const lift=Math.sin(Math.PI*swing)**2;
   const ease=swing*swing*(3-2*swing);
-  return { z:(p<contact ? 1-2*p/contact : 2*ease-1)*(.15+.113*stride)*stride,
-    y:Math.sin(Math.PI*swing)**2*.115*stride };
+  // Recover heel first, then bring the toe up a little for the next landing.
+  const toe=lift*(.17+.48*stride)*Math.cos(Math.PI*(swing-.11));
+  return { z:(p<contact ? 1-2*p/contact : 2*ease-1)*reach,
+    y:lift*(.055+.095*stride)*(1+.25*Math.cos(Math.PI*swing)),toe };
 }
 
 // Solve the two bone lengths in chest space. The grip anchors are on the
@@ -50,7 +62,8 @@ function armSolver(arm:THREE.Object3D,elbow:THREE.Object3D) {
   };
 }
 
-export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:THREE.Group) {
+export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:THREE.Group,
+  floor?:(side:number,forward:number)=>number) {
   const joint=(name:string)=>{
     const part=rider.getObjectByName(name);
     if (!part) throw new Error('骑手缺少关节 '+name);
@@ -76,8 +89,11 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
     if (!grip) throw Error('电摩缺少握把 '+side);
     const bikeGrip=bicycle?.getObjectByName(side+'Grip'), pedal=bicycle?.getObjectByName(side+'Pedal');
     if (bicycle && (!bikeGrip || !pedal)) throw Error('自行车缺少骑姿锚点 '+side);
-    return {arm,elbow,hip:joint(side+'Leg'),knee:joint(side+'Knee'),ankle:joint(side+'Ankle'),
-      grip,bikeGrip,pedal,solve:armSolver(arm,elbow)};
+    const knee=joint(side+'Knee'),ankle=joint(side+'Ankle');
+    const thighRest=Math.atan2(knee.position.z,-knee.position.y);
+    const shinRest=Math.atan2(ankle.position.z,-ankle.position.y);
+    return {arm,elbow,hip:joint(side+'Leg'),knee,ankle,thighRest,shinRest,
+      grip,bikeGrip,pedal,sole:0,solve:armSolver(arm,elbow)};
   });
   dressCourier(rider,defaultOutfit);
   const fittingModel = rider.clone(true);
@@ -90,7 +106,7 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
   const liveUV=cheeks.geometry.getAttribute('uv');
   const contactPoint=new THREE.Vector3(),handle=new THREE.Vector3();
   const pedalPoint=new THREE.Vector3();
-  let stride=0, phase=0, time=0, seat=0, jump=0, settle=0;
+  let speed=0, phase=0, time=0, seat=0, jump=0, settle=0,turn=0;
   let bikePose=false;
   let activeRide: RideModel | undefined;
   let worn={...defaultOutfit};
@@ -107,14 +123,17 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
     },
     get outfit() { return worn; },
     wear(outfit:Outfit) { worn={...outfit}; dressCourier(rider,worn); },
-    pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion,ridingLean=0,onBicycle=false,ride?:RideModel) {
+    pose(dt:number,distance:number,mounted:boolean,motion?:Locomotion,ridingLean=0,onBicycle=false,ride?:RideModel,yawRate=0) {
       bikePose=onBicycle;
       activeRide=ride;
       const air=motion?.airborne ?? false;
       const landing=motion?.landing ?? 0;
       const step=motion?.stepLift ?? 0;
       const velocity=dt>0 ? distance/dt : 0;
-      stride=damp(stride,mounted || air ? 0 : THREE.MathUtils.clamp(velocity/4.6,0,1),15,dt);
+      speed=damp(speed,mounted || air ? 0 : Math.min(5.8,velocity),velocity>speed?16:23,dt);
+      const stride=Math.min(1,speed/5.8), pace=gait(speed);
+      const moving=Math.min(1,speed/1.3);
+      turn=damp(turn,THREE.MathUtils.clamp(yawRate*.036,-.24,.24)*moving,11,dt);
       seat=damp(seat,mounted?1:0,11,dt);
       jump=damp(jump,air?1:0,20,dt);
       settle=damp(settle,landing,18,dt);
@@ -127,24 +146,35 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
         for (let i=0;i<liveUV.count;i++) liveUV.setXY(i,openUV.getX(i)+offset,openUV.getY(i)+offset);
         liveUV.needsUpdate=true;
       }
-      phase=(phase+dt*(.92+2.40*stride)*stride)%1;
-      const strideWave=Math.sin(phase*tau)*stride;
-      const bodyDrop=.094*stride+.047*settle;
-      const bob=.007*(1-Math.cos(phase*tau*2))*stride;
+      if (speed>.01) phase=(phase+dt*pace.hz)%1;
+      const angle=(phase-pace.contact*.5)*tau;
+      const swing=-Math.sin(angle)*moving;
+      const weight=Math.cos(angle)*moving;
+      const run=THREE.MathUtils.smoothstep(speed,1.45,3.5);
+      const bodyDrop=(.084+.011*run)*(pace.reach/.249)**2+.055*settle;
+      // Rise above a planted foot on a stroll. At a run the body is
+      // lowest at mid-stance and highest between support phases.
+      const bob=(.018*run*(1-Math.cos(angle*2))+.023*(1-run)*(1+Math.cos(angle*2)))*moving;
+      const quiet=(1-moving)*(1-seat)*(1-jump);
+      const breath=Math.sin(time*2.68);
+      const pedalRock=onBicycle && ride?.crank ? Math.sin(ride.crank.rotation.x)*seat*Math.min(1,velocity/5) : 0;
       rider.position.set(0,(onBicycle?.229:.134)*seat,(onBicycle?-.205:-.158)*seat);
-      chest.rotation.set(.092*stride+(onBicycle?.36:.22)*seat+.18*settle+.085*jump,
-        -.105*strideWave,Math.sin(time*1.9)*.018*(1-stride)-.031*strideWave);
-      chest.position.set(0,.545-bodyDrop+bob+.004*Math.sin(time*3.15)*(1-stride),(onBicycle?.063:.036)*seat);
-      head.rotation.set(-.83*chest.rotation.x+.023*Math.sin(time*2.4),.07*strideWave,
-        .036*Math.sin(time*1.52)*(1-stride)+.035*strideWave-.31*ridingLean);
+      chest.rotation.set(.135*stride+(onBicycle?.36:.22)*seat+.21*settle+.085*jump+.011*breath*quiet,
+        -(.05+.10*stride)*swing+.32*turn,
+        Math.sin(time*1.9)*.018*quiet+.044*weight-.32*turn+.012*pedalRock);
+      chest.position.set(-.016*weight,.545-bodyDrop+bob+.005*breath*quiet,(onBicycle?.063:.036)*seat);
+      head.rotation.set(-.84*chest.rotation.x+.016*Math.sin(time*2.4)+.018*moving*Math.sin(2*angle-.3),
+        .106*swing+.68*turn+.112*quiet*Math.sin(time*1.37)*Math.sin(time*.73),
+        .035*Math.sin(time*1.52)*quiet-.031*weight-.38*ridingLean-.014*pedalRock);
       for (const [i,side] of limbs.entries()) {
         const sign=i===0?-1:1;
-        const forward=sign*strideWave;
-        const f=walkFoot(phase+i*.5,stride);
+        const f=walkFoot(phase+i*.5,pace,stride);
         side.hip.position.y=.533-bodyDrop+bob;
-        const y=side.hip.position.y-.105-f.y*(1+step*.52);
+        const offset=floor && !air && !mounted ? floor(side.hip.position.x,f.z+.04) : 0;
+        side.sole=damp(side.sole,THREE.MathUtils.clamp(offset,-.10,.18),40,dt);
+        const y=side.hip.position.y-.105-f.y*(1+step*.52)*moving-side.sole;
         const z=f.z;
-        const upper=.231, lower=.197;
+        const upper=side.knee.position.length(),lower=side.ankle.position.length();
         const extension=Math.min(Math.hypot(y,z),upper+lower-.00015);
         const kneeWalk=Math.acos(THREE.MathUtils.clamp((extension**2-upper**2-lower**2)/(2*upper*lower),-1,1));
         const hipWalk=-Math.atan2(z,y)-Math.atan2(lower*Math.sin(kneeWalk),upper+lower*Math.cos(kneeWalk));
@@ -161,14 +191,18 @@ export function createCourier(rider:THREE.Group, scooter:THREE.Group, bicycle?:T
           hipRide=-Math.atan2(ahead,down)-Math.atan2(lower*Math.sin(kneeRide),upper+lower*Math.cos(kneeRide));
           toeAngle=.07*Math.sin(hipRide);
         }
-        const knee=kneeWalk*(1-seat)*(1-jump)+kneeRide*seat+(.97-.19*sign)*jump;
-        const hip=hipWalk*(1-seat)*(1-jump)+hipRide*seat-(.73-.29*sign)*jump;
+        const walking=(1-seat)*(1-jump);
+        // Subtract the bend already present in the exported rest pose.
+        const knee=(kneeWalk+side.shinRest-side.thighRest)*walking+kneeRide*seat+(.97-.19*sign)*jump;
+        const hip=(hipWalk+side.thighRest)*walking+hipRide*seat-(.73-.29*sign)*jump;
         side.hip.rotation.set(hip,0,sign*(.025*(1-seat)+.08*jump));
         side.knee.rotation.x=knee;
-        side.ankle.rotation.x=-(hip+knee)+.24*jump+toeAngle*seat;
-        side.arm.rotation.set(.41*forward+.11*stride+(.10+.37*sign)*jump,
-          0,sign*(.055+.10*seat+.21*jump+.10*stride));
-        side.elbow.rotation.set(-.10-.38*stride-.57*jump,0,0);
+        side.ankle.rotation.set(-(hip+knee)+.24*jump+toeAngle*seat+f.toe*moving*walking,
+          sign*.085*quiet,-side.hip.rotation.z*walking);
+        const armWave=-sign*swing;
+        side.arm.rotation.set((.24+.38*stride)*armWave+.29*stride+.06*quiet+(.10+.37*sign)*jump,
+          sign*.105*stride,sign*(.095+.10*seat+.21*jump+.045*stride+.018*breath*quiet));
+        side.elbow.rotation.set(-.17-.71*stride+.19*armWave*stride-.57*jump,0,0);
         if (seat>.001) side.solve(ride?.grips[i] ?? (onBicycle ? side.bikeGrip ?? side.grip : side.grip),seat);
       }
       return seat;
@@ -183,6 +217,14 @@ export function createFittingView(model:THREE.Group, canvas:HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   const stage=new THREE.Scene();
+  // Pose only the fitting copy. Live joints stay under the IK solver.
+  model.getObjectByName('head')!.rotation.set(-.035,.045,-.043);
+  model.getObjectByName('chest')!.rotation.y=-.055;
+  for (const [side,sign] of [['left',-1],['right',1]] as const) {
+    model.getObjectByName(side+'Arm')!.rotation.set(.12+sign*.07,0,sign*.14);
+    model.getObjectByName(side+'Elbow')!.rotation.x=-.28-sign*.11;
+    model.getObjectByName(side+'Ankle')!.rotation.y=sign*.12;
+  }
   const camera=new THREE.OrthographicCamera(-1,1,1,-1,.05,12);
   camera.position.set(0,1.05,4.6);
   camera.lookAt(0,.7,0);

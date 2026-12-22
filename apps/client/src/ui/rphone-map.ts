@@ -114,7 +114,7 @@ export function createStreetMap(city:PlayableMap,navigate:(goal:Place|undefined)
     const targets=manual?[manual]:job?[job.pickup,job.delivery]:[];
     const [x,z,X,Z]=selected==='overview' ? city.bounds :
       focusBounds(city.bounds,selected==='nearby'?[p]:[p,...path,...targets],selected==='nearby');
-    find('.phone-map-location').textContent='当前位置 · '+city.districtAt(p.x,p.z).name;
+    find('.phone-map-location').textContent='当前位置 · '+(route?.currentStreet??city.districtAt(p.x,p.z).name);
     if (selected==='overview') image.removeAttribute('style');
     else Object.assign(image.style,{left:`${(a-x)*100/(X-x)}%`,top:`${(b-z)*100/(Z-z)}%`,
       width:`${(c-a)*100/(X-x)}%`,height:`${(d-b)*100/(Z-z)}%`});
@@ -183,11 +183,13 @@ export function createStreetMap(city:PlayableMap,navigate:(goal:Place|undefined)
     shortcuts.forEach((button,i)=>button.setAttribute('aria-pressed',String(city.exits[i]?.name===manual?.name)));
     summary.dataset.status=route?.status ?? 'idle';
     const turn=route?.turn;
-    const instruction=turn?`${turn.meters} 米后${turn.direction}`:'沿蓝线前行';
+    const second=route?.followingTurn;
+    const instruction=turn?`${turn.meters} 米后${turn.direction}`+
+      (second && turn.meters<=80 ? `，再行 ${second.meters} 米${second.direction}`:''):'沿蓝线前行';
     find('.street-symbol').textContent=route?.status==='arrived'?'✓':turn?.direction==='右转'?'↱':
       turn?.direction==='左转'?'↰':turn?'↶':goal?'↑':'◎';
     find('.phone-nav-text strong').textContent=goal?(manual?'导航至 · ':'')+goal.name:'探索成都核心街区';
-    find('.phone-nav-text span').textContent=route?.status==='searching'?'正在查找可通行路线…':
+    find('.phone-nav-text span').textContent=route?.status==='searching'?(route.rerouting?'正在重新规划路线…':'正在查找可通行路线…'):
       route?.status==='ready'?instruction+(route.meters===undefined?'':` · 剩余 ${Math.ceil(route.meters)} 米`):
       route?.status==='unavailable'?'暂未找到可通行路线':route?.status==='arrived'?'已抵达目的地':'点选地标开始导航';
     end.hidden=!manual;

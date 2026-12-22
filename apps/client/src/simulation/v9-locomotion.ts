@@ -45,12 +45,13 @@ export function createLocomotion(nav: Navigation, player: PlayerState, rideSpeed
       verticalSpeed = liftSpeed;
       return true;
     },
-    advance(input: MovementInput, elapsed: number, stop?:PlayerPosition) {
+    advance(input: MovementInput, elapsed: number, stop?:PlayerPosition, walking=false) {
       // Resolve vertical and horizontal movement together so a slow frame
       // cannot tunnel through the lip of a stair or a nearby solid wall.
       const count = Math.max(1, Math.ceil(elapsed * 120));
       const dt = elapsed / count;
       const rideLimit = player.mounted ? rideSpeed?.() : undefined;
+      const footSpeed = !player.mounted && walking ? 1.35 : rideSpeed ? 5.8 : undefined;
       const wantsMove = input.x!==0 || input.z!==0;
       for (let i=0; i<count; i++) {
         landing = Math.max(0, landing - dt*6);
@@ -61,7 +62,7 @@ export function createLocomotion(nav: Navigation, player: PlayerState, rideSpeed
         }
         const x=player.position.x,z=player.position.z;
         const limit=rideLimit && stop && wantsMove ? deliverySpeed(rideLimit,player.position,input,stop) : rideLimit;
-        const target=wantsMove ? limit ?? (rideSpeed ? 5.8 : undefined) : 0;
+        const target=wantsMove ? limit ?? footSpeed : 0;
         // Releasing a direction, pausing, and losing focus stop immediately.
         // Acceleration applies only to an engaged ride, including gear changes.
         const requested=rideLimit && wantsMove && target!==undefined

@@ -10,7 +10,7 @@ import {chromium} from 'playwright-core';
 import {writeFileSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const goal=p(m.chunxiApproaches.ifs);
-const out=process.env.CHENGDU_RIDE_OUTPUT??'outputs/v9-r10d/ride';
+const out=process.env.CHENGDU_RIDE_OUTPUT??'outputs/v9-r11/ride';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',args:['--use-angle=d3d11']});
 const page=await browser.newPage({viewport:{width:1440,height:960}});
@@ -35,7 +35,12 @@ try {
  const startTime=Date.now();
  report.start=await state();
  let next=findV9Route(nav,report.start.position,goal).slice(1);
- await page.evaluate(()=>{window.checks=[];setInterval(()=>{const s=JSON.parse(document.querySelector('#app').dataset.runtime); window.checks.push([Date.now(),s.position,s.speed,s.chunks.length,s.glassProbe,performance.memory.usedJSHeapSize,document.querySelector('.performance-stats').textContent]);},500)});
+ await page.evaluate(()=>{window.checks=[];setInterval(()=>{
+   const s=JSON.parse(document.querySelector('#app').dataset.runtime);
+   window.checks.push([Date.now(),s.position,s.speed,s.chunks.length,s.glassProbe,
+     performance.memory.usedJSHeapSize,document.querySelector('.performance-stats').textContent,
+     document.querySelector('.driving-nav').dataset.guidance,s.arrows]);
+ },500)});
  for(let j=1;j<=65;j++){
    const entry=await state();
    if(dist(entry.position,goal)<1.25)break;
@@ -78,6 +83,9 @@ try {
  report.end=await state();
  report.remaining=dist(report.end.position,goal);
  report.samples=await page.evaluate(()=>window.checks);
+ assert.ok(report.samples.some(s=>s[2]>0 && s[7]==='ready' && s[8]>0),'Missing road guidance while riding');
+ await page.locator('.driving-nav[data-guidance="arrived"]').waitFor({timeout:3000});
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('#app').dataset.runtime).arrows===0);
  await snap('arrival');
  assert.ok(report.remaining<1.25 && report.end.mounted && report.end.chunks.includes('chunxi-ifs'));
  assert.ok(!report.end.chunks.includes('tianfu'));

@@ -78,6 +78,7 @@ canvas {
 .driving-map polyline { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .driving-map .trace-casing { stroke:white; stroke-width:7; }
 .driving-map .trace { stroke:#1269d5; stroke-width:4.3; }
+.driving-map .trace-bend { fill:#fff;stroke:#1358af;stroke-width:2.8;vector-effect:non-scaling-stroke; }
 .trace-player circle,.trace-goal { fill:#165eab; stroke:white; stroke-width:1.3; }
 .driving-map .trace-goal { fill:#985220; vector-effect:non-scaling-stroke; stroke-width:2; }
 .trace-player path { fill:white; }
@@ -87,6 +88,25 @@ canvas {
 .drive-copy { min-width:0; display:grid; gap:2px; }
 .drive-copy strong { font-size:14px; }
 .drive-copy small { font-size:11px; color:#c5d7d3; }
+.driving-nav[data-guidance=ready] .drive-turn {
+  display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;
+  background:#176bcb;color:#fff;font:700 23px/1 system-ui;
+}
+.drive-after {
+  margin-left:auto;white-space:pre;padding-left:8px;border-left:1px solid #c4d8db52;
+  color:#ffd7a2;font-size:11px;font-weight:650;text-align:center;line-height:1.55;
+}
+@media (min-width:821px) and (min-height:640px) {
+  .driving-nav { width:264px; }
+  .driving-garage { right:298px; }
+  .drive-instruction { padding:10px 12px;gap:10px; }
+  .drive-copy strong { font-size:16px;font-variant-numeric:tabular-nums; }
+  .drive-copy small { font-size:12px; }
+}
+@media (max-width:820px),(max-height:520px) {
+  .drive-after { display:none; }
+  .driving-nav[data-guidance=ready] .drive-turn { width:22px;height:22px;font-size:17px; }
+}
 .drive-speed { bottom:88px; padding:7px; text-align:center; }
 .drive-speed output { display:block; margin:1px 2px 5px; font-size:13px; font-variant-numeric:tabular-nums; }
 .drive-gears { display:flex; gap:4px; }

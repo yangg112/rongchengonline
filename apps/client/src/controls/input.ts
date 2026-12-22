@@ -52,6 +52,7 @@ export function createInputController(
   visibilityTarget?: EventTarget & { hidden?: boolean },
 ): {
   movementVector(): MovementVector;
+  walking(): boolean;
   setDirection(code: string, down: boolean): void;
   setEnabled(enabled: boolean): void;
   dispose(): void;
@@ -66,7 +67,8 @@ export function createInputController(
   }
 
   function handleKeyDown(event: KeyboardEvent): void {
-    if (!enabled || !MOVEMENT_KEYS.has(event.code) || event.repeat) {
+    if (!enabled || event.repeat ||
+      (!MOVEMENT_KEYS.has(event.code) && event.code!=='ShiftLeft' && event.code!=='ShiftRight')) {
       return;
     }
 
@@ -94,6 +96,7 @@ export function createInputController(
   visibilityTarget?.addEventListener('visibilitychange', handleVisibilityChange);
 
   return {
+    walking: () => pressedKeys.has('ShiftLeft') || pressedKeys.has('ShiftRight'),
     movementVector: () => enabled ? movementVectorFromKeys(touchKeys.size ? new Set([...pressedKeys,...touchKeys]) : pressedKeys)
       : { x: 0, z: 0 },
     setDirection(code, down) {

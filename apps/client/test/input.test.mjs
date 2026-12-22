@@ -9,6 +9,22 @@ import {
 import { createFollowCameraState, updateFollowCamera } from '../src/renderer/camera.ts';
 import { createPlayerState, updatePlayer } from '../src/simulation/player.ts';
 
+test('walking modifier clears on loss of focus and while an overlay is open',()=>{
+  const target=new EventTarget(),input=createInputController(target);
+  const down=code=>target.dispatchEvent(Object.assign(new Event('keydown'),{code}));
+  down('ShiftRight');
+  assert.ok(input.walking());
+  target.dispatchEvent(new Event('blur'));
+  assert.ok(!input.walking());
+  down('ShiftLeft');
+  assert.ok(input.walking());
+  input.setEnabled(false);
+  down('ShiftRight');
+  input.setEnabled(true);
+  assert.ok(!input.walking());
+  input.dispose();
+});
+
 test('maps WASD and arrow key codes to movement vectors', async (t) => {
   const directions = [
     { code: 'KeyW', expected: { x: 0, z: -1 } },

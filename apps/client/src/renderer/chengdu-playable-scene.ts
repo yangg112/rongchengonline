@@ -151,7 +151,11 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   ]);
   vehicleRig.add(rider);
   let selectedRide:VehicleId='bicycle', crankAngle=0;
-  const courier=createCourier(rider,rides.get('scooter')!.model,rides.get('bicycle')!.model);
+  const courier=createCourier(rider,rides.get('scooter')!.model,rides.get('bicycle')!.model,(side,forward)=>{
+    const sin=Math.sin(player.rotation.y),cos=Math.cos(player.rotation.y);
+    const x=px+side*cos+forward*sin,z=pz-side*sin+forward*cos;
+    return navigation.canStand(x,z) ? navigation.groundHeight(x,z)-player.position.y : 0;
+  });
   let motion:Locomotion|undefined;
   const falloff=document.createElement('canvas');
   falloff.width=falloff.height=96;
@@ -396,10 +400,12 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       steering.rotation.y=frontWheel.rotation.y=-lean*1.65;
       if (mounted) {
         wheelSpin=(wheelSpin+distance/radius)%(Math.PI*2);
-        if (bicycle) crankAngle=(crankAngle+distance*1.37)%(Math.PI*2);
+        // Higher gears turn the wheel further per pedal revolution. Cap
+        // cadence at 102 rpm without reducing travel or wheel speed.
+        if (bicycle) crankAngle=(crankAngle+Math.min(distance*1.37,delta*Math.PI*3.4))%(Math.PI*2);
         spinRide(ride,wheelSpin,crankAngle);
       }
-      seat=courier.pose(delta,distance,mounted,motion,lean,bicycle,ride);
+      seat=courier.pose(delta,distance,mounted,motion,lean,bicycle,ride,deltaYaw/Math.max(delta,.001));
       model.visible=mounted || seat>.15;
       for (const shadow of tireContacts) shadow.visible=model.visible;
       // Sample each wheel separately at curbs and stair treads. Missing or

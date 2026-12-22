@@ -1,5 +1,14 @@
 # 当前状态
 
+## v9 r11 · 骑手动作、沿路导航与路面细节
+
+分支 `feat/map-reconstruction`，基线 `c118f00`。[本地试玩](http://127.0.0.1:5181/) · [动作预览](map-check/v9-r11-motion.webp) · [路面前后对照](map-check/v9-r11-museum.jpg) · [实机和复核报告](map-check/v9-r11-courier-navigation.md)
+
+- Blender 骑手高 1.4 米，服装共用 2048² 图集。手脚由关节驱动，左右鞋底分别采样。按住 Shift 慢走，松开恢复跑步。换装、眨眼、自行车踏板与五辆车的握把回归通过。
+- RPhone 读取 667 条 v9 地面线，显示路名、连续拐弯和偏航重算。9 个地标的 72 条有向路线逐段可通。天府广场到国金中心 1,601 游戏米，沿路样点占 78%，比 r10 多走 110 游戏米。最终构建实骑 26 段，142.81 秒抵达，刷新位置差为 0。
+- 更新了沥青颗粒、路缘、横道、停止线、分隔线和排水细节。标线按游戏路面推算。保留原路面高程和碰撞网格，未做全城路口逐处校验。
+- Node 24 共 172 项测试通过，类型、构建、资源隔离及 Edge 回归通过。1440×960 / RTX 5060 Ti 首帧 1.28 秒，首帧前请求 26.95 MB，完整构建 91.13 MB。首帧流量和非地标楼宇重复立面仍有改进空间。
+
 ## v9 r10 · 成都博物馆及近邻、春熙路南段与成都国金中心
 
 分支 `feat/map-reconstruction`。[本地试玩](http://127.0.0.1:5181/) · [复核报告与复现命令](map-check/v9-r10-museum-chunxi.md) · [成都博物馆](map-check/v9-r10-museum-facade.jpg) · [博物馆周边俯视](map-check/v9-r10-render-museum-neighbors.jpg) · [春熙路](map-check/v9-r10-chunxi-pedestrian.jpg) · [IFS](map-check/v9-r10-ifs-facade.jpg)。

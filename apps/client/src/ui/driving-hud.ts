@@ -11,9 +11,9 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
   nav.setAttribute('aria-label','打开 RPhone 导航地图');
   nav.innerHTML=`<svg class="driving-map" aria-hidden="true" preserveAspectRatio="none">
     <image preserveAspectRatio="none"/><g class="drive-places"/><polyline class="trace-casing"/><polyline class="trace"/>
-    <circle class="trace-goal" r="3"/><g class="trace-player"><circle r="6"/><path d="M0 -4 3.1 3 0 1.5 -3.1 3Z"/></g>
+    <circle class="trace-bend" visibility="hidden"/><circle class="trace-goal" r="3"/><g class="trace-player"><circle r="6"/><path d="M0 -4 3.1 3 0 1.5 -3.1 3Z"/></g>
     </svg><span class="drive-north" aria-hidden="true">↑ 北</span><span class="drive-instruction"><span class="drive-turn" aria-hidden="true"></span>
-    <span class="drive-copy"><strong></strong><small></small></span></span>`;
+    <span class="drive-copy"><strong></strong><small></small></span><span class="drive-after" hidden></span></span>`;
   nav.onclick=openMap;
   const el=(selector:string)=>nav.querySelector(selector)!;
   const atlas=el('image'), viewport=el('svg'), tracePlayer=el('.trace-player'), goal=el('.trace-goal');
@@ -21,6 +21,7 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
   atlas.setAttribute('href',map.url);
   for (const [attr,value] of [['x',a],['y',b],['width',c-a],['height',d-b]] as const) atlas.setAttribute(attr,String(value));
   const directions=nav.querySelector<HTMLElement>('.drive-turn')!, instruction=el('strong'), detail=el('small');
+  const after=nav.querySelector<HTMLElement>('.drive-after')!,bend=el('.trace-bend');
   const places=(map.exits??[]).map(point=>{
     const tag=document.createElementNS('http://www.w3.org/2000/svg','text');
     tag.textContent=point.name;
@@ -59,8 +60,8 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
         ? `rotate(${Math.round(guideAngle*180/Math.PI)}deg)` : '';
       if (directions.style.transform!==rotation) directions.style.transform=rotation;
       const key=route?.goal
-        ? [p.x,p.z,facing,route.status,route.goal.name,route.meters,route.turn?.direction,deliveryAction].join('|')
-        : [Math.round(p.x*10),Math.round(p.z*10),Math.round(facing*100),district].join('|');
+        ? [p.x,p.z,facing,route.status,route.goal.name,route.meters,route.turn?.direction,route.currentStreet,deliveryAction].join('|')
+        : [Math.round(p.x*10),Math.round(p.z*10),Math.round(facing*100),district,route?.currentStreet].join('|');
       if (key===lastKey && lastPoints===route?.points) return;
       lastKey=key; lastPoints=route?.points;
       // Frame the next section of the route. Long routes stay centered near
@@ -69,9 +70,17 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
       const span=route?.goal ? Math.max(Math.abs(route.goal.x-p.x),Math.abs(route.goal.z-p.z)*aspect) : 0;
       const extent=map.exits ? Math.min(340,Math.max(124,span*1.42)) : 124;
       const visible=[p];
+      // Clip the look-ahead by distance, interpolating the final segment
+      // instead of making the map jump as distant bends enter the frame.
+      let budget=extent*.68;
       for (const point of route?.points ?? []) {
-        if (Math.abs(point.x-p.x)>extent*.75 || Math.abs(point.z-p.z)>extent*.75/aspect) break;
-        visible.push(point);
+        const last=visible.at(-1)!;
+        const dx=point.x-last.x,dz=point.z-last.z,cost=Math.hypot(dx,dz*aspect);
+        if (cost>budget) {
+          visible.push({x:last.x+dx*budget/cost,z:last.z+dz*budget/cost});
+          break;
+        }
+        visible.push(point);budget-=cost;
       }
       if (route?.goal && span<=extent*.75) visible.push(route.goal);
       const minX=Math.min(...visible.map(q=>q.x)), maxX=Math.max(...visible.map(q=>q.x));
@@ -106,15 +115,29 @@ export function createDrivingHud(container:HTMLElement,map:HudMap,openMap:()=>vo
         goal.setAttribute('r',String(4*symbolScale));
       }
       goal.setAttribute('visibility',route?.goal?'visible':'hidden');
+      const corner=route?.turnPoint;
+      const mark=corner && Math.hypot(corner.x-p.x,corner.z-p.z)>symbolScale*10 &&
+        corner.x>x+symbolScale*5 && corner.x<x+w-symbolScale*5 &&
+        corner.z>z+symbolScale*5 && corner.z<z+h-symbolScale*5;
+      bend.setAttribute('visibility',mark?'visible':'hidden');
+      if (mark) {
+        bend.setAttribute('cx',String(corner.x));bend.setAttribute('cy',String(corner.z));
+        bend.setAttribute('r',String(symbolScale*3.3));
+      }
       const points=(route?.status==='ready' ? route.points : []).map(q=>`${q.x.toFixed(2)},${q.z.toFixed(2)}`).join(' ');
       for (const line of lines) line.setAttribute('points',points);
-      const turn=route?.turn && route.turn.meters<=100 ? route.turn : undefined;
+      const turn=route?.turn && route.turn.meters<=160 ? route.turn : undefined;
+      const following=turn && turn.meters<=80 && route?.followingTurn;
+      after.hidden=!following;
+      if (following) label(after,`再行 ${following.meters} 米\n${following.direction}`);
+      nav.dataset.guidance=route?.status??'idle';
       label(directions,!route?.goal?'◎':route.status==='arrived'?'✓':route.status!=='ready'?'·':'↑');
       label(instruction,!route?.goal?district:route.status==='arrived'?(deliveryAction ?? '已抵达'):
-        route.status==='searching'?'正在规划路线':route.status==='unavailable'?'暂未找到通行路线':
-        turn?`${turn.meters} 米后${turn.direction}`:'沿蓝线前行');
+        route.status==='searching'?(route.rerouting?'正在重新规划':'正在规划路线'):route.status==='unavailable'?'暂未找到通行路线':
+        turn?(turn.meters<=4?'现在'+turn.direction:`${turn.meters} 米后${turn.direction}`):
+        (route.meters??Infinity)<40?'前方到达目的地':'沿蓝线前行');
       const meters=route?.status==='ready' && route.meters!==undefined ? ` · ${Math.ceil(route.meters)} 米` : '';
-      label(detail,route?.goal ? route.goal.name+meters : '打开 RPhone 地图');
+      label(detail,route?.goal ? route.goal.name+meters : route?.currentStreet??'打开 RPhone 地图');
     },
     speed(garage:GarageState,mounted:boolean,velocity:number) {
       speedometer.hidden=!mounted;

@@ -23,7 +23,11 @@ jobs:
       - run: pnpm run check:assets
       - run: npm test
       - name: Verify east district routes and entrances
-        run: node tools/check-v9-east-runtime.mjs --offline
+        run: |
+          node tools/maps/prepare-v9-route-roads.mjs --check
+          node tools/check-v9-route-quality.mjs
+          node tools/v9-review/check-road-finish.mjs
+          node tools/check-v9-east-runtime.mjs --offline
       - run: pnpm build
       - run: pnpm run check:bundle
       - run: pnpm exec playwright-core install --with-deps chromium

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRouteGuidance } from '../src/ui/route-guidance.ts';
-import { followRoute, nextTurn } from '../src/simulation/v9-route.ts';
+import { currentStreet, followRoute, nextTurn, turnPreview } from '../src/simulation/v9-route.ts';
 import { focusBounds } from '../src/ui/rphone-map.ts';
 
 const start={x:0,z:30}, turn={x:0,z:10}, goal={x:20,z:10,name:'终点'};
@@ -61,4 +61,103 @@ test('route fit includes detours, stays inside the atlas and preserves its aspec
   assert.ok(x>=-500 && z>=-370 && X<=100 && Z<=30);
   assert.ok(points.every(p=>p.x>=x && p.x<=X && p.z>=z && p.z<=Z));
   assert.ok(Math.abs((X-x)/(Z-z)-1.5)<1e-8);
+});
+
+test('the second turn is measured from the first and distant turns wait their turn',()=>{
+  const north={x:20,z:-80}, east={x:80,z:-80};
+  assert.deepEqual(turnPreview([start,turn,goal,north,east]),{
+    turn:{meters:20,direction:'右转'},turnPoint:turn,followingTurn:{meters:20,direction:'左转'},
+  });
+  assert.deepEqual(turnPreview([turn,goal,north,east]),{
+    turn:{meters:20,direction:'左转'},turnPoint:goal,
+  });
+  // Two mild bends on one street corner should produce one instruction.
+  const curve=[start,turn,{x:2,z:5},{x:6,z:1}];
+  assert.deepEqual(turnPreview(curve),{turn:{meters:20,direction:'右转'},turnPoint:turn});
+});
+
+test('backtracking around a corner rejoins the previous leg only from its open side',()=>{
+  const p={x:0,z:14};
+  assert.equal(followRoute(p,[start,turn,goal],2,()=>true).next,1);
+  assert.equal(followRoute(p,[start,turn,goal],2,()=>false).next,2);
+});
+
+test('a blocked connector triggers one replan even when the rider is close to the route',()=>{
+  const requests=[];
+  const guide=createRouteGuidance((a,b,done)=>requests.push({a,b,done}),
+    (a,b)=>!(a.x===1 && b===turn));
+  guide.update(start,goal,false,0);
+  requests[0].done([start,turn,goal]);
+  assert.equal(guide.update(start,goal,false,100).status,'ready');
+  const side={x:1,z:21};
+  const lost=guide.update(side,goal,false,200);
+  assert.equal(lost.rerouting,true);
+  assert.deepEqual(lost.points,[]);
+  assert.equal(lost.next,undefined);
+  assert.equal(requests.length,1);
+  guide.update(side,goal,false,1200);
+  guide.update(side,goal,false,1600);
+  assert.equal(requests.length,2);
+  assert.deepEqual(requests[1].a,side);
+  requests[1].done([side,goal]);
+  const again=guide.update(side,goal,false,1700);
+  assert.equal(again.rerouting,undefined);
+  assert.equal(again.status,'ready');
+  assert.deepEqual(again.points,[side,goal]);
+});
+
+test('manual destinations require an open approach and have a small exit buffer',()=>{
+  const guide=createRouteGuidance(plan,a=>a.x<=goal.x);
+  guide.select(goal);
+  const from=x=>guide.update({x,z:goal.z},undefined,false);
+  assert.notEqual(from(21).status,'arrived');
+  assert.equal(from(18).status,'arrived');
+  assert.equal(from(17).status,'arrived');
+  assert.equal(from(15).status,'ready');
+});
+
+test('only nearby named surface roads appear in route guidance, even when idle',()=>{
+  const guide=createRouteGuidance(plan);
+  const here={x:275,z:109};
+  assert.equal(currentStreet(here),'东御街');
+  assert.equal(guide.update(here,undefined,false).currentStreet,'东御街');
+  assert.equal(guide.update({x:12,z:64},undefined,false).currentStreet,undefined);
+});
+
+test('a delayed route can attach to a fast rider once without weakening subsequent drift detection',()=>{
+  const requests=[];
+  const guide=createRouteGuidance((a,b,done)=>requests.push({a,b,done}),()=>true);
+  const destination={x:150,z:0,name:'东侧地标'};
+  guide.select(destination);
+  const update=(x,z,t)=>guide.update({x,z},undefined,false,t);
+  // Move perpendicular to the outgoing leg at 16 m/s while the worker
+  // takes 300 ms. Each fresh response must be useful, even on a detour.
+  for (let i=0;i<4;i++) {
+    const t=i*900, z=i*14.4;
+    const search=update(0,z,t);
+    assert.equal(search.status,'searching');
+    assert.equal(requests.length,i+1);
+    const {a,b,done}=requests[i];
+    done([a,b]);
+    const live=update(0,z+4.8,t+300);
+    assert.equal(live.status,'ready');
+    assert.deepEqual(live.points,[{x:0,z:z+4.8},destination]);
+    assert.equal(live.meters,Math.hypot(150,z+4.8));
+    assert.equal(update(0,z+6,t+375).status,'ready');
+    assert.equal(update(0,z+10.8,t+675).rerouting,true);
+  }
+});
+
+test('a delayed response cannot bridge a wall or snap a distant player to the path',()=>{
+  for (const [offset,clear] of [[4.8,false],[12,true]]) {
+    let finish;
+    const guide=createRouteGuidance((a,b,done)=>{finish=()=>done([a,b]);},()=>clear);
+    guide.select({x:150,z:0,name:'东侧地标'});
+    guide.update({x:0,z:0},undefined,false,0);
+    finish();
+    const view=guide.update({x:0,z:offset},undefined,false,300);
+    assert.equal(view.rerouting,true);
+    assert.equal(view.next,undefined);
+    assert.deepEqual(view.points,[]);
+  }
 });
