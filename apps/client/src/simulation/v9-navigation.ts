@@ -1,6 +1,7 @@
 import type { CityMovementInput } from '@rongcheng/shared';
 
 type Bounds = readonly [number, number, number, number];
+type PlanPoint = readonly [number, number];
 type Grid = { bounds: Bounds; rows:number; columns:number; cell:number };
 export type V9Stage = {
   revision: 2;
@@ -13,6 +14,8 @@ export type V9Stage = {
   start: readonly [number, number];
   stadiumApproach: readonly [number, number];
   stadiumSteps: Bounds;
+  museumApproach?: PlanPoint;
+  chunxiApproaches?: { street: PlanPoint; ifs: PlanPoint };
   stops: { position: readonly [number, number]; name: string }[];
   attribution: string;
   textureBytes: number;
@@ -20,6 +23,8 @@ export type V9Stage = {
 };
 
 const blocked = -32768;
+// The v9 east extension uses 12,432,300 samples at the original spacing.
+const maxSamples = 14_000_000;
 
 export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   const { rows, columns, cell, scale, bounds: [west, north, east, south] } = meta;
@@ -31,7 +36,7 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
       && g.columns===Math.ceil((c-a)/g.cell) && g.rows===Math.ceil((d-b)/g.cell);
   }
   if (meta.revision!==2 || !Number.isFinite(scale) || scale<=0 || !valid(meta) || !valid(entry)
-    || rows*columns+entry.rows*entry.columns>10_000_000 || binary.byteLength%4!==0)
+    || rows*columns+entry.rows*entry.columns>maxSamples || binary.byteLength%4!==0)
     throw Error('成都地图导航资料不完整');
   const pixels = new Int16Array(rows*columns+entry.rows*entry.columns);
   const data = new DataView(binary);
@@ -101,8 +106,25 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   };
 }
 
+/** East landmarks are published with the navigation generated for the same asset revision. */
+export function v9StreetLandmarks(meta: V9Stage) {
+  const approaches=meta.chunxiApproaches;
+  if (!approaches) return [];
+  if (!meta.chunks['chunxi-ifs']) throw Error('成都国金中心地块缺失');
+  return [
+    { name:'春熙路', coordinate:approaches.street },
+    { name:'成都国金中心', coordinate:approaches.ifs },
+  ];
+}
+
 export function districtForV9(x: number,z: number,scale: number) {
   x*=scale; z*=scale;
+  // Follow the diagonal western edge of the forecourt. The last stretch of
+  // pedestrian street is still west of the crossing, even south of the podium.
+  if (x>=132 && x<=156 && z>=11 && z<=42 && x+.64*z>=151)
+    return { id:'chunxi-taikoo', name:'成都国金中心' };
+  if (x>=107 && x<=145 && z>=-6 && z<=43) return { id:'chunxi-taikoo', name:'春熙路' };
+  if (x>=31) return { id:'tianfu-square', name:'蜀都大道东段' };
   if (x < -92.65 && z < -47) return { id:'kuanzhai', name:'宽窄巷子' };
   if (x < -49.5 && x > -100 && z > -16) return { id:'renmin-park', name:'人民公园' };
   if (x > -23 && z < -46) return { id:'tianfu-square', name:'成都体育中心' };

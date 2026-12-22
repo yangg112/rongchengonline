@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { decodeV9Navigation, districtForV9 } from '../src/simulation/v9-navigation.ts';
+import { decodeV9Navigation, districtForV9, v9StreetLandmarks } from '../src/simulation/v9-navigation.ts';
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
 import { createPlayerState } from '../src/simulation/player.ts';
 import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
@@ -27,10 +27,26 @@ test('v9 routes detour around the plaza fountain and keep every segment traversa
 
 test('v9 RPhone can navigate from the spawn to each outdoor landmark entrance',()=>{
   const start=point(meta.start);
-  for(const coordinates of [[-.54,-20],meta.stadiumApproach,[-17.8,4.9],[-23.8,-11.6],[-69.05,8.04],[-118.04,-65.98]]) {
+  const east=v9StreetLandmarks(meta);
+  for(const coordinates of [[-.54,-20],meta.stadiumApproach,meta.museumApproach??[-17.8,4.9],[-23.8,-11.6],
+    [-69.05,8.04],[-118.04,-65.98],...east.map(p=>p.coordinate)]) {
     const route=findV9Route(nav,start,point(coordinates));
     assert.ok(route?.length>=2,JSON.stringify(coordinates));
     assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)));
+  }
+});
+
+test('the east map publishes physical approaches together with the dedicated IFS model',()=>{
+  const copy={...meta,chunks:{...meta.chunks}};
+  delete copy.chunks['chunxi-ifs'];
+  assert.throws(()=>v9StreetLandmarks(copy),/国金中心/);
+  assert.deepEqual(v9StreetLandmarks({...copy,chunxiApproaches:undefined}),[]);
+  const records=v9StreetLandmarks(meta);
+  assert.equal(records.length,2);
+  assert.equal(districtForV9(132.85,27.09,1).name,'春熙路');
+  for (const {coordinate,name} of records) {
+    const {x,z}=point(coordinate);
+    assert.deepEqual(districtForV9(x,z,meta.scale),{id:'chunxi-taikoo',name});
   }
 });
 

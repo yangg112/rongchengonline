@@ -109,6 +109,8 @@ class Architecture:
         report["architecture"]=self.stats
         colors.update(PALETTE, spray="597833")
         views.update({
+            "chengdu-museum":(-18.4,2.2,19,65,15,(1920,1080)),
+            "chengdu-museum-door":(-18.5,4.5,7,75,10,(1920,1080)),
             "portico":(-.58,-22.45,15.9,-7,8,(2100,980)),
             "sunken":(4.42,-.18,7.5,30,29,(1960,1250)),
             "lakeside":(-69.2,9.15,10.4,14,29,(1900,1250)),
@@ -119,6 +121,8 @@ class Architecture:
             "tea-gate":(-68.8,8.1,3,0,10,(1800,1150))
         })
         self.near_views={
+            "chengdu-museum":((-9.75,11.4,.45),(-18.9,3.8,2.0),21),
+            "chengdu-museum-door":((-15.4,10.0,.24),(-18.92,6.42,1.47),20),
             "portico":((-.61,-15.36,.885),(-.58,-22.42,1.72),17),
             "sunken":((6.86,2.57,1.85),(4.42,-.18,.06),26),
             "lane":((-119.268,-66.562,.221),(-122.829,-68.385,.40),24),
@@ -598,82 +602,8 @@ class Architecture:
         self.report["estimatedDetails"].append("Forecourt red stone courses, handrails and low planting in lieu of portrait sculpture")
 
     def chengdu_museum(self):
-        """Build the folded bronze elevation and recessed east entrance from the plaza photos."""
-        self.model.group="04 | Chengdu Museum"
-        b,g=self.lookup[self.CHENGDU_MUSEUM]
-        height=b["height"]["renderHeightM"]*self.u
-        sw,se,ne,nw=list(g.exterior.coords)[:4]
-        x0,z0=ne
-        x1,z1=se
-        def at(t,y,depth=0):
-            return x0+(x1-x0)*t-depth,z0+(z1-z0)*t,y
-        # Looking from the east, the high jamb is on the left (south).
-        # The recessed glazing turns under an asymmetric folded soffit.
-        left,right,peak=.385,.803,.784
-        bottom=.052
-        opening_top=height*.754
-        shell=Polygon([sw,at(1,0,.97)[:2],at(0,0,.97)[:2],nw])
-        self.solid(shell,-.006,height,"bronze","felt")
-        self.flat(g.difference(shell),height,"bronze")
-        self.solid(g,-.006,bottom,"basalt")
-        # Deep folded copper fins on the south return, distinct from the
-        # finer diamond lattice on the long square-facing elevation.
-        self.face("screen",[(*sw,bottom),(*se,bottom),(*se,height),(*sw,height)])
-        def south(u,v,depth=0):
-            return (sw[0]+(se[0]-sw[0])*u,sw[1]+(se[1]-sw[1])*u+depth,
-                    bottom+(height-bottom)*v)
-        for row in range(6):
-            for col in range(8):
-                a,c=col/8,(col+1)/8
-                low,high=row/6,(row+1)/6
-                ridge=south(a,low,.145 if (col+row)%3 else .085)
-                self.face("fold",[south(a,low),ridge,south(c,high),south(a,high)])
-                self.face("bronze",[ridge,south(c,low),south(c,high)])
-                self.face("sash",[ridge,south(a,low),south(c,low)])
-        self.face("screen",[(*ne,bottom),(*nw,bottom),(*nw,height),(*ne,height)])
-        def roofline(t):
-            return bottom+(opening_top-bottom)*max(0,min((t-left)/(peak-left),(right-t)/(right-peak)))
-        splits=sorted({0.,left,peak,right,1.,*(j/60 for j in range(1,60))})
-        for j,(a,c) in enumerate(zip(splits,splits[1:])):
-            lo,hi=roofline(a),roofline(c)
-            self.face("screen",[at(a,lo),at(c,hi),at(c,height),at(a,height)])
-            for k in range(4):
-                t=a+(c-a)*k/4
-                self.rod(at(t,roofline(t),-.004),at(t,height,-.004),.0038,"fold",4)
-        # Clip both diagonals to the actual portal, including its perimeter.
-        elevation=Polygon([(0,bottom),(left,bottom),(peak,opening_top),(right,bottom),
-                           (1,bottom),(1,height),(0,height)])
-        for slope in (-15.5,15.5):
-            for j in range(-22,29):
-                y=j*.77
-                cut=elevation.intersection(LineString([(0,y),(1,y+slope)]))
-                for segment in getattr(cut,"geoms",[cut]):
-                    if segment.length<.01:
-                        continue
-                    a,c=segment.coords[0],segment.coords[-1]
-                    self.rod(at(*a,-.012),at(*c,-.012),.013,"bronze",4)
-        for a,c in ((left,peak),(peak,right)):
-            self.face("canopy" if a==left else "ink",
-                      [at(a,roofline(a)),at(c,roofline(c)),at(c,roofline(c),.94),at(a,roofline(a),.94)])
-            self.rod(at(a,roofline(a),-.012),at(c,roofline(c),-.012),.028,"sash",4)
-        for j in range(22):
-            a=left+(right-left)*j/22
-            c=left+(right-left)*(j+1)/22
-            self.face("mirror",[at(a,bottom,.925),at(c,bottom,.925),at(c,roofline(c),.925),at(a,roofline(a),.925)])
-            self.rod(at(a,bottom,.923),at(a,max(bottom+.003,roofline(a)),.923),.008,"ink",4)
-        for j in range(1,23):
-            f=j/23
-            y=bottom+f*(opening_top-bottom)
-            self.rod(at(left+f*(peak-left),y,.922),at(right+f*(peak-right),y,.922),.009,"steel",4)
-        self.solid(Polygon([at(t,bottom,d)[:2] for t,d in ((left,0),(right,0),(right,.93),(left,.93))]),
-                   bottom-.002,bottom+.031,"limestone","stone")
-        for i in range(6):
-            a=.627+i*.018
-            self.face("atrium",[at(a,.083,.91),at(a+.017,.083,.91),at(a+.017,.355,.91),at(a,.355,.91)])
-            self.rod(at(a+.013,.155,.903),at(a+.013,.236,.903),.003,"steel",5)
-        self.rod(at(.617,.356,.902),at(.744,.356,.902),.016,"steel",4)
-        self.report["chengduMuseumExterior"]={"id":self.CHENGDU_MUSEUM,"heightTagM":b["height"]["renderHeightM"],
-            "source":"v9 footprint and local Chengdu Museum street photos; elevation inferred"}
+        from chengdu_museum import chengdu_museum
+        chengdu_museum(self)
 
     def sichuan_library(self):
         """Two stone volumes, deep roof caps and a recessed glazed connector."""
@@ -1079,8 +1009,8 @@ class Architecture:
                                     "sampleCeiling":.31,"approach":[x+pitch/2,start+.20],"pairedBays":bays}
         self.report["estimatedDetails"].append("Sports centre forecourt materials, south door divisions and step dimensions")
 
-    def tree(self,x,z,size,base):
-        rng=self.rng
+    def tree(self,x,z,size,base,*,terrain=True,rng=None):
+        rng=rng or self.rng
         size*=rng.uniform(.79,1.13)
         group=self.model.group
         previous={key:len(vs) for (layer,key),(vs,_) in self.model.mesh.items() if layer==group}
@@ -1121,6 +1051,8 @@ class Architecture:
                     self.face("pine",pts[::-1])
                 prev=pts
             self.face("garden",pts)
+        if not terrain:  # Raised roof gardens are anchored to their own planting beds.
+            return
         self.model.roots.append((group,x,z,base,.057*size,[(vs,previous.get(key,0),len(vs))
             for (layer,key),(vs,_) in self.model.mesh.items() if layer==group and len(vs)>previous.get(key,0)]))
 

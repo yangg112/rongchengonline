@@ -150,7 +150,7 @@ try {
   await page.locator('.phone-nav-summary[data-status="ready"]').waitFor();
   assert.match(await page.locator('.route-stroke').getAttribute('points'),/ /);
   await checkLabels(page,3);
-  await page.getByRole('button',{name:'查看城西总览'}).click();
+  await page.getByRole('button',{name:'查看街区总览'}).click();
   assert.equal(await page.locator('img.phone-v9-map').getAttribute('style'),null);
   await checkLabels(page,7);
   await shot(page,'phone-overview');
@@ -248,7 +248,7 @@ try {
   await touch.getByRole('button',{name:'查看我的附近'}).tap();
   assert.match(await touch.locator('img.phone-v9-map').getAttribute('style'),/width:/);
   await checkLabels(touch,2);
-  await touch.getByRole('button',{name:'查看城西总览'}).tap();
+  await touch.getByRole('button',{name:'查看街区总览'}).tap();
   await touch.getByRole('button',{name:'导航至四川科技馆',exact:true}).tap();
   await touch.locator('.phone-nav-summary[data-status="ready"]').waitFor();
   await checkLabels(touch,2);

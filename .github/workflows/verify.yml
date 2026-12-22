@@ -22,6 +22,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check:assets
       - run: npm test
+      - name: Verify east district routes and entrances
+        run: node tools/check-v9-east-runtime.mjs --offline
       - run: pnpm build
       - run: pnpm run check:bundle
       - run: pnpm exec playwright-core install --with-deps chromium
@@ -52,6 +54,11 @@ jobs:
         env:
           CHENGDU_GARAGE_OUTPUT: outputs/chengdu-review/v9-garage
         run: node tools/check-v9-garage.mjs
+      - name: Verify v9 east landmarks and streamed IFS
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        env:
+          CHENGDU_EAST_OUTPUT: outputs/chengdu-review/v9-east
+        run: node tools/check-v9-east-runtime.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

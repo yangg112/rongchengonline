@@ -1,5 +1,6 @@
 import { chengduSky, daylightFinish, finishBronze, plazaMetalGrain } from './chengdu-daylight.js';
 import { poolLayer,westPool } from './plaza-reflections.js';
+import { streetLayer, streetReflections } from './street-reflections.js';
 import { rideShadow } from './ride-shadow.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -8,7 +9,7 @@ import { createAssetLoader, loadRide, riderDimensions } from './chengdu-assets.j
 import { createRideModels, spinRide } from './ride-models.js';
 import { chengduCamera } from './camera.js';
 import type { SliceScene } from './chengdu-slice-scene.js';
-import { decodeV9Navigation, districtForV9, type V9Stage } from '../simulation/v9-navigation.js';
+import { decodeV9Navigation, districtForV9, v9StreetLandmarks, type V9Stage } from '../simulation/v9-navigation.js';
 import type { Locomotion } from '../simulation/v9-locomotion.js';
 import { createCourier } from './courier.js';
 import type { CityMovementInput } from '@rongcheng/shared';
@@ -36,9 +37,15 @@ export async function loadPlayableStage() {
   const stops = meta.stops.map(({ name, position: p })=>({ ...position(p),name }));
   const start = position(meta.start);
   const stadium = position(meta.stadiumApproach);
+  const museum = position(meta.museumApproach ?? [-17.8,4.9]);
+  const eastLandmarks=v9StreetLandmarks(meta).map(({name,coordinate})=>({...position(coordinate),name}));
   const [west,north,east,south]=meta.stadiumSteps;
   if (!navigation.canStand(stadium.x,stadium.z)) throw Error('体育中心南入口不可达');
   if (stops.length!==3 || ![start,...stops].every(p=>navigation.canStand(p.x,p.z))) throw Error('成都地图出生点或配送点不可达');
+  if (meta.museumApproach && !navigation.canStand(museum.x,museum.z)) throw Error('成都博物馆入口不可达');
+  for (const landmark of eastLandmarks) {
+    if (!navigation.canStand(landmark.x,landmark.z)) throw Error(landmark.name+'入口不可达');
+  }
   const map: PlayableMap = {
     bounds: meta.bounds.map(value=>value/meta.scale) as unknown as PlayableMap['bounds'],
     url:root+'map.svg', attribution:meta.attribution,
@@ -47,10 +54,11 @@ export async function loadPlayableStage() {
       { ...position([-.54,-20]),name:'四川科技馆' },
       { ...stadium,name:'成都体育中心',
         arrivalArea:[west/meta.scale,north/meta.scale,east/meta.scale,south/meta.scale] },
-      { ...position([-17.8,4.9]),name:'成都博物馆' },
+      { ...museum,name:'成都博物馆' },
       { ...position([-23.8,-11.6]),name:'四川省图书馆' },
       { ...position([-69.05,8.04]),name:'人民公园' },
       { ...position([-118.04,-65.98]),name:'宽窄巷子' },
+      ...eastLandmarks,
     ],
     districtAt:(x,z)=>districtForV9(x,z,meta.scale),
     routes:stops.map((pickup,index)=>({pickup,delivery:stops[(index+1)%stops.length]!,reward:[36,32,34][index]!})),
@@ -109,9 +117,11 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   scene.fog=new THREE.FogExp2('#d6e1e5',mobile?.0039:.0021);
   const fill=new THREE.HemisphereLight('#e1edff','#c8b29c',.88);
   fill.layers.enable(poolLayer);
+  fill.layers.enable(streetLayer);
   scene.add(fill);
   const sun=new THREE.DirectionalLight('#fff0dd',3.25);
   sun.layers.enable(poolLayer);
+  sun.layers.enable(streetLayer);
   const sunOffset=new THREE.Vector3(-182,252,106);
   sun.castShadow=!mobile;
   sun.shadow.autoUpdate=false;
@@ -127,6 +137,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   const player=new THREE.Group();
   let shadow:ReturnType<typeof rideShadow>|undefined;
   let basin:ReturnType<typeof westPool>|undefined;
+  let reflections:ReturnType<typeof streetReflections>|undefined;
   let enableWater=false;
   scene.add(player);
   const loadPlayer=createAssetLoader(root);
@@ -173,7 +184,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   };
   const loader=new GLTFLoader(surfaces).setMeshoptDecoder(MeshoptDecoder);
   let lastShadowX=Infinity,lastShadowZ=Infinity;
-  const landmark=new Set(['tianfu','museum','stadium','park','kuanzhai']);
+  const landmark=new Set(['tianfu','museum','stadium','park','kuanzhai','chunxi-ifs']);
   function nearest(x:number,z:number) {
     x*=meta.scale; z*=meta.scale;
     return Object.entries(meta.chunks).filter(([id])=>id!=='ground').map(([id,node])=>{
@@ -184,6 +195,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
   }
 
   function release(model:THREE.Object3D) {
+    if (model instanceof THREE.Group) reflections?.detach(model);
     if (model===scene || model.name==='v9:tianfu') {
       basin?.dispose();
       basin=undefined;
@@ -222,6 +234,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           meshes++;
           triangles+=(object.geometry.index?.count ?? position.count)/3;
           object.receiveShadow=!mobile;
+          object.layers.enable(streetLayer);
           if (id==='tianfu' || id==='museum') object.layers.enable(poolLayer);
           const materials=Array.isArray(object.material)?object.material:[object.material];
           object.castShadow=!mobile && id!=='ground';
@@ -302,10 +315,12 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
         return;
       }
       enableWater=renderer.extensions.has('EXT_color_buffer_float');
+      if (enableWater) reflections=streetReflections(scene,meta.scale);
       shadow=rideShadow(player,sunOffset);
       scene.add(shadow.group,shadow.plane);
     },
     drawShadow(renderer,camera) {
+      if (!pending.size && chunks.size>=wanted.size) reflections?.update(renderer,chunks,px,pz);
       shadow?.draw(renderer,camera,navigation.groundHeight(px,pz));
     },
     bindMotion(value) { motion=value; },
@@ -401,9 +416,9 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     syncRemotePlayers() {},
     updateRemotePlayers() {},
     withVehicleWarmup(draw) { draw(); },
-    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],
+    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],glassProbe:reflections?.name,
       presentation:{height:renderY,seat,lean,wheelSpin,ride:selectedRide,crankAngle,
         pitch:vehicleRig.rotation.x,gripError:seat>.99?courier.gripError():null} }; },
-    dispose() { disposed=true; rides.dispose(); shadow?.dispose(); release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
+    dispose() { disposed=true; rides.dispose(); shadow?.dispose(); reflections?.dispose(); release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
   };
 }

@@ -19,6 +19,8 @@ out = output/"models"
 out.mkdir(exist_ok=True)
 files = {}
 detail=bool(audit.get("packedTextures"))
+if any(o.type=="MESH" and o.get("layer","").startswith("11 |") for o in bpy.context.scene.objects):
+    chunks["chunxi-ifs"]=["11"]
 if detail:
     # Blender 5.2 uses 12 shared exponent bits per vector by default. At world
     # offsets of >100 units this collapses fine joinery and entire grass layers.

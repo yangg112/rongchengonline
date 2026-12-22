@@ -104,6 +104,23 @@ export function daylightFinish(material:THREE.Material,chunk:string) {
     case 'gallery':
       if(chunk==='museum') material.color.set('#fff1da');
       break;
+    case 'ifs-pane': case 'ifs-deep': case 'ifs-blue':
+      material.metalness=.68;
+      material.roughness=.085;
+      material.envMapIntensity=1.45;
+      break;
+    case 'ifs-opal':
+      material.color.set('#a4bdbf');
+      material.metalness=.48;
+      material.roughness=.21;
+      material.envMapIntensity=1.12;
+      break;
+    case 'ifs-warm':
+      material.metalness=.46;
+      material.roughness=.14;
+      material.emissiveIntensity=.27;
+      material.envMapIntensity=.86;
+      break;
     case 'smoke': case 'glass': case 'mirror': case 'atrium': case 'canopy':
       material.metalness=material.name==='smoke'?.76:.56;
       material.roughness=material.name==='mirror'?.22:.13;
@@ -111,6 +128,10 @@ export function daylightFinish(material:THREE.Material,chunk:string) {
       if (chunk==='block-2-2'||chunk==='block-3-2') {
         if (material.name==='smoke') material.color.set('#54718b');
         if (material.name==='mirror') material.color.set('#607c8f');
+      }
+      if (chunk==='chunxi-ifs'||chunk==='block-2-2'||chunk==='block-2-1') {
+        material.roughness=.075;
+        material.envMapIntensity=1.38;
       }
       break;
     case 'gilt': case 'brass':

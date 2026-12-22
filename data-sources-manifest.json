@@ -10,6 +10,139 @@
   },
   "sources": [
     {
+      "id": "rongcheng-v9-chengdu-museum-chunxi-r10",
+      "category": "generated-art-and-map-data",
+      "name": "Chengdu Museum and adjoining blocks, Chunxi pedestrian street and IFS exterior",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/tree/feat/map-reconstruction/scripts/blender",
+      "author": "RongchengOnline project",
+      "license": "Project-authored geometry and materials. ODbL-1.0 for the OSM-derived database. Noto Sans SC lettering under SIL OFL-1.1.",
+      "intendedUse": "Stream the museum entrance and surrounding exterior models plus the eastern shopping street and IFS into the v9 PC browser game. Source photographs and reference model images are excluded from all game assets.",
+      "downloadPath": "apps/client/public/assets/models/v9/",
+      "generators": [
+        "scripts/blender/chengdu_museum.py",
+        "scripts/blender/museum_neighbors.py",
+        "scripts/blender/chunxi_ifs.py",
+        "scripts/blender/chunxi_street.py",
+        "tools/maps/prepare-v9-surfaces.py",
+        "scripts/blender/build-chengdu-v9-l1.py",
+        "scripts/blender/export-chengdu-v9-l1.py",
+        "scripts/blender/export-chengdu-playable.py"
+      ],
+      "relatedSourceIds": [
+        "osm-openfreemap-v8",
+        "bbbike-extract",
+        "chengdu-v9-plaza-exterior-review",
+        "chengdu-v9-plaza-detail-r7",
+        "private-street-photo-package",
+        "private-ifs-model-views-r10",
+        "noto-sans-sc",
+        "chengdu-v9-procedural-surfaces"
+      ],
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+      "evidence": {
+        "museum": "OSM way 929666443 supplies a 46.88 m height tag. Front screen, entrance recess, steps and skylights are estimates informed by r5-cdm-0/7/8/18.jpg.",
+        "neighbors": "OSM ways 1252894073, 1252894074 and 1252894075 describe the south towers and raised connector. Way 598958408 and parts 1545010755–1545010757 inform Xiyu. Exterior comparisons use r5-cdm-8.jpg, r7/81.jpg and r7/100.jpg.",
+        "street": "The v9 pedestrian segment road-1002873020-0-9 and four adjoining footprints locate 25 modeled bays. Private street-photo sets 02_春熙路商业街 and 08_春熙路IFS与熊猫 inform the visual treatment.",
+        "ifs": "OSM ways 653498824, 653498825, 653498823 and 653498822 give nominal heights of 248, 248, 188 and 198 m. Their source:height tags refer to emporis.com. The podium on way 430060724 has an estimated height of 21 m. Eight external model views inform the facade. Store lettering is fictional and the panda silhouette is original.",
+        "limits": "No height has been independently surveyed. Unseen elevations, rooftop features, facade dimensions and planting are estimates."
+      },
+      "hashScope": "Selected complete r10c client files. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
+      "files": [
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/block-2-1.glb",
+          "intendedUse": "Northern part of Chengdu Museum and context",
+          "sha256": "9cc8aa15b20e3d1a1d39505ce955d452e7f8df471b701489c6e82ad19fbb388f"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/block-2-2.glb",
+          "intendedUse": "Museum entrance, west and south neighbors and connector",
+          "sha256": "3ac93140956c8ee78034ef77bd75cff8c85f664b55c38f64668f8d809ef8d2d5"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/block-3-1.glb",
+          "intendedUse": "Regenerated theatre block, superseding the r9 chunk digest",
+          "sha256": "61d21bc9e3335dab843dc580d25de2b9366dfdfaff06dca2632632445f6430a4"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/block-5-2.glb",
+          "intendedUse": "Eastern street context",
+          "sha256": "5ff2a58f337896044f264c0dbb35c06330ffc9d92d941a7d81830872a411aacd"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/chunxi-ifs.glb",
+          "intendedUse": "IFS, shopfronts and forecourt",
+          "sha256": "a0f3235f362d2e2d085619a94c4dbd342599d4beb94556746b17953d1bfb493f"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/ground.glb",
+          "intendedUse": "Expanded street surfaces and pedestrian paving",
+          "sha256": "53a4088fcc9938787d0b0e6a25bb88fb36ba59f0707a58692ce07a3f2042831a"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/navigation.bin",
+          "intendedUse": "Collision and walkable surface data",
+          "sha256": "d76f54d829e3b1ebeb0d042fc9e0c089e376c6e437e40898fad54e2a1eaac2a6"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/map.svg",
+          "intendedUse": "RPhone vector map",
+          "sha256": "b45780f1cedae82855570ab23d2f951ba34cc5d92938a8a221d061d29f059a5a"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/runtime.json",
+          "intendedUse": "Chunk metadata and destination approaches",
+          "sha256": "65df6d46e08986e75c968e866737fbe00269a3d6d3ed0afbe255f26b86ed3126"
+        }
+      ],
+      "status": "generated-and-used"
+    },
+    {
+      "id": "private-ifs-model-views-r10",
+      "category": "private-reference",
+      "name": "Eight user-supplied Chengdu IFS architectural model views",
+      "sourceUrl": null,
+      "author": "Original image and model authors unknown. Supplied by the user.",
+      "license": "Unverified. Internal visual comparison only. No redistribution, texture use or third-party upload.",
+      "downloadPath": "External user attachments outside the repository. Personal paths withheld.",
+      "intendedUse": "Compare relative tower and podium masses, curtain wall divisions, projecting cases, shopfront rhythm and roof garden. No original model, material, image pixels, logos or store names imported.",
+      "status": "private-reference-only",
+      "hashScope": "Original JPEG files in attachment order. IDs are local aliases.",
+      "files": [
+        {
+          "id": "ifs-view-01",
+          "sha256": "696b747a42c872312f36148f057e55cc24aa62cfec50f2211b76f0e804420763"
+        },
+        {
+          "id": "ifs-view-02",
+          "sha256": "f3584ca680c14ca692babe3f5956296dfbeb82b5caf5e431dbc1a5550c5aeff2"
+        },
+        {
+          "id": "ifs-view-03",
+          "sha256": "6e2a4953c7df704a7b9eec804d723ed4b70229290453d579bb74a45a0d57c410"
+        },
+        {
+          "id": "ifs-view-04",
+          "sha256": "b9874509e5c5297a127c9d6b79de32c7add33cceac9fbc1f6eaaa96df17cad7b"
+        },
+        {
+          "id": "ifs-view-05",
+          "sha256": "0076c26e8b199cc57c76d155d19b5a5e4273fc25d56599d42f4c260df4b59109"
+        },
+        {
+          "id": "ifs-view-06",
+          "sha256": "d0da68de839dee3e8d92a73ae6bf51db6552d2ca9ff98991c92454c81eb0c227"
+        },
+        {
+          "id": "ifs-view-07",
+          "sha256": "10054d365511a3a21fc54a6ac8d650a1c5af607d7f69720252515c01f17c0f7a"
+        },
+        {
+          "id": "ifs-view-08",
+          "sha256": "2d9ce0915a7554b7fd926f90238fed4746521db6eacd76d7d0749145721b8fe8"
+        }
+      ]
+    },
+    {
       "id": "chengdu-v9-plaza-detail-r7",
       "category": "private-reference",
       "name": "Tianfu Square fountains, paving, balustrades and science museum elevations",
@@ -280,24 +413,28 @@
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:成都博物馆正门.jpg",
           "author": "来斤小仓鼠吧",
           "downloadPath": "references/private/v9-architecture/r5-cdm-0.jpg",
+          "sha256": "a9847e71e3538e934aa6389a5c3f4e940d37efbd58d1c793995d644c065e82ef",
           "license": "CC-BY-SA-4.0"
         },
         {
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:青羊_成都博物馆_01.jpg",
           "author": "Liuxingy",
           "downloadPath": "references/private/v9-architecture/r5-cdm-18.jpg",
+          "sha256": "93a3cf18b8daa6ae4b0a86a274d6443b53068494af822b708712a4324bcdb85e",
           "license": "CC-BY-SA-4.0"
         },
         {
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chengdu_Museum_20260513-1.jpg",
           "author": "Suicasmo",
           "downloadPath": "references/private/v9-architecture/r5-cdm-7.jpg",
+          "sha256": "0a0a8b7909857135c3d6552d27251b89b7b3e237ddc63fe61dfe132933e25953",
           "license": "CC0-1.0"
         },
         {
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chengdu_Museum_20260513-2.jpg",
           "author": "Suicasmo",
           "downloadPath": "references/private/v9-architecture/r5-cdm-8.jpg",
+          "sha256": "06977e882ee10c25ac634739b2a8429b1032db3a71e1316c30e58ef0a83fe3ca",
           "license": "CC0-1.0"
         },
         {
@@ -379,8 +516,13 @@
         "apps/client/public/assets/models/v9/block-3-1.glb"
       ],
       "sha256": "0ae748e358eafaad9ad04e39399c4d580bd5f40902cf00a6da9c7cd98fd94bc0",
-      "hashScope": "Entire block-3-1.glb chunk",
-      "relatedSourceIds": ["chengdu-v9-plaza-detail-r7", "bbbike-extract", "osm-openfreemap-v8", "chengdu-v9-procedural-surfaces"],
+      "hashScope": "Historical r9 block-3-1.glb at 0472d3e. The regenerated chunk digest is recorded in rongcheng-v9-chengdu-museum-chunxi-r10.",
+      "relatedSourceIds": [
+        "chengdu-v9-plaza-detail-r7",
+        "bbbike-extract",
+        "osm-openfreemap-v8",
+        "chengdu-v9-procedural-surfaces"
+      ],
       "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
       "status": "generated-and-used"
     },
@@ -683,13 +825,20 @@
     {
       "id": "chengdu-v9-single-player-export",
       "category": "generated-art-and-map-data",
-      "name": "Chengdu v9 western districts runtime assets",
+      "name": "Chengdu v9 western and eastern districts runtime assets",
       "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
       "author": "RongchengOnline project; OpenStreetMap contributors; Rob Tuytel; Noto CJK project contributors",
       "license": "ODbL-1.0 for the derived map database; project-authored geometry and materials; CC0 Grey Roof 01 maps; OFL-1.1 Noto Sans SC lettering.",
-      "intendedUse": "Stream the approved v9 western districts into the single-player game, using derived collision and height cells and a vector map. No private reference pixels are shipped.",
+      "intendedUse": "Stream the v9 western districts and the Chunxi Road extension into the single-player game, using derived collision and height cells and a vector map. No private reference pixels are shipped.",
       "downloadPath": "apps/client/public/assets/models/v9/ (generated locally)",
-      "sourceIds": ["osm-openfreemap-v8", "bbbike-extract", "chengdu-v9-procedural-surfaces", "polyhaven-grey-roof-01", "noto-sans-sc"],
+      "sourceIds": [
+        "osm-openfreemap-v8",
+        "bbbike-extract",
+        "chengdu-v9-procedural-surfaces",
+        "polyhaven-grey-roof-01",
+        "noto-sans-sc",
+        "rongcheng-v9-chengdu-museum-chunxi-r10"
+      ],
       "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
       "status": "used"
     },
@@ -729,9 +878,10 @@
       "packageUrl": "https://www.npmjs.com/package/@fontsource/noto-sans-sc",
       "author": "Noto CJK project contributors",
       "license": "SIL Open Font License 1.1",
-      "intendedUse": "Chinese UI, fictional signage and neutral outlines of the science museum place name in the v9 architectural model.",
+      "intendedUse": "UI, fictional shopfront lettering and outline geometry for the science museum and the Chinese and English names of Chengdu Museum.",
       "downloadPath": "apps/client/public/assets/fonts/noto-sans-sc-500.woff2; OFL copy recorded with the font package and work/NotoSansSC-OFL.txt",
-      "status": "used"
+      "status": "used",
+      "sha256": "beb1344739bee4f45a96d019fbe37a0022848652a8016b3c2d8a8bf63fd6264f"
     },
     {
       "id": "polyhaven-grey-roof-01",
@@ -1043,7 +1193,7 @@
       "sourceUrl": "https://extract.bbbike.org/",
       "author": "OpenStreetMap contributors; BBBike service operators",
       "license": "ODbL-1.0 for the OSM-derived extract; service terms apply separately.",
-      "intendedUse": "Match registered footprints to locked v8 geometry for v9 height, building part and level attribution. No surveyed heights. Do not overwrite v8 or publish the raw extract.",
+      "intendedUse": "Match footprints to locked v8 geometry and cross-check v9 building parts, heights and levels, including the museum neighbors and IFS towers. Keep the raw extract local and treat tag values as unverified.",
       "derivedData": "data/processed/chengdu-core-v9/ (local game coordinates, ODbL-1.0)",
       "downloadPath": "data/raw/bbbike/chengdu-core.osm.pbf (local-only; ignored by Git)",
       "status": "downloaded-local-only-audited",

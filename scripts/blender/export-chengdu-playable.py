@@ -1,4 +1,4 @@
-"""Export the approved v9 western districts for the single-player runtime."""
+"""Export the audited v9 districts for the single-player runtime."""
 from array import array
 from collections import defaultdict
 import hashlib
@@ -27,12 +27,13 @@ if (not report["pass"] or not report.get("streetDetails")
 model_info = json.loads(metadata.read_bytes())
 out = ROOT / (sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "apps/client/public/assets/models/v9")
 out.mkdir(parents=True, exist_ok=True)
-landmarks = {"05": "tianfu", "06": "museum", "07": "stadium", "08": "kuanzhai", "09": "park"}
 review = json.loads((source.parent / "models/manifest.json").read_bytes())
 if review.get("detailRevision") != 2:
     raise ValueError("Missing the approved detail GLBs")
+landmarks = {"05": "tianfu", "06": "museum", "07": "stadium", "08": "kuanzhai", "09": "park",
+             "11": "chunxi-ifs"}
 scale = model_info["meta"]["gameUnitsPerGroundMetre"]
-bounds = [-141, -87, 31, 24]
+bounds = [-141, -87, 168, 48]
 west, north, east, south = bounds
 step = .06
 width, height = math.ceil((east - west) / step), math.ceil((south - north) / step)
@@ -93,11 +94,15 @@ for obj in list(bpy.context.scene.objects):
             tx = math.floor((sum(xs)/len(xs)-clip[0])/55)
             tz = math.floor((sum(zs)/len(zs)-clip[1])/51)
             crop[f"block-{tx}-{tz}"].append(p.index)
-        if material not in skip and obj["layer"]!="04 | Tianfu facade" and overlaps(xs,zs,bounds):
+        # Keep the IFS solid footprint and forecourt. Fins, projecting shops,
+        # the arcade and rooftop garden do not define street elevation.
+        navigable_geometry = (obj["layer"] not in ("04 | Tianfu facade","04 | Museum trim")
+                              and obj["layer"]!="11 | Chunxi IFS")
+        if material not in skip and navigable_geometry and overlaps(xs,zs,bounds):
             start=len(nav_verts)
             nav_verts.extend(points)
             nav_faces.append(tuple(range(start,len(nav_verts))))
-            face_info.append((category,material))
+            face_info.append((category,material,obj["layer"]))
     for tag, polygons in crop.items():
         save_crop(obj,polygons,tag)
 
@@ -160,6 +165,8 @@ def sample_grid(x0,z0,spacing,cols,rows):
             # glass doors. Posts and columns remain real collision surfaces.
             portico=-3.86<x<2.79 and -22.805<z<-22.1
             origin.z=.5 if portico else 12
+            if -19.1<x<-18.20 and 2.10<z<5.60:
+                origin.z=.44
             if entry_west<x<entry_east and entry_north<z<entry_south:
                 origin.z=entry_ceiling
             if abs(x-gate_x)<.46 and abs(z-gate_z)<.24:
@@ -169,17 +176,17 @@ def sample_grid(x0,z0,spacing,cols,rows):
             point,normal,index,_=tree.ray_cast(origin,vertical)
             level=void
             if index is not None:
-                cat,material=face_info[index]
-                tread=cat=="04" and material=="wornstep"
+                cat,material,layer_name=face_info[index]
+                tread=(cat=="04" or layer_name=="11 | IFS forecourt") and material=="wornstep"
                 max_y=.88 if tread else .405 if cat=="03" else .182 if cat=="06" else .135
                 if (normal.z>.55 and -.055<=point.z<=max_y and material in floor_names
-                    and (tread or cat not in ("02","04","10"))):
+                    and (tread or cat not in ("02","04","10","11") or layer_name=="11 | IFS forecourt")):
                     level=round(point.z*1000)
             result.append(level)
     return result
 
 values=sample_grid(west,north,step,width,height)
-# Keep the city grid compact. Only the museum approaches need sub-tread samples.
+# Keep the city grid compact. Only the science museum needs sub-tread samples.
 entry={"bounds":[-6,-23,5,-11],"cell":.0125,"columns":880,"rows":960}
 if street.get("entryRevision")!=3:
     raise ValueError("Build and check the museum steps and side aisles before export")
@@ -195,8 +202,37 @@ def cell(p):
     return int((p[1]-north)/step)*width + int((p[0]-west)/step)
 from collections import deque
 from itertools import groupby
+
+def find_approach(pos, radius):
+    """Choose clear pavement near the surveyed anchor, not a facade or planter."""
+    i=cell(pos)
+    c,r=i%width,i//width
+    n=math.ceil(radius/step)
+    candidates=[]
+    for dx in range(-n,n+1):
+        for dz in range(-n,n+1):
+            col,row=c+dx,r+dz
+            if not (1<=col<width-1 and 1<=row<height-1):
+                continue
+            index=row*width+col
+            samples=[values[index+dc+dr*width] for dc in (-1,0,1) for dr in (-1,0,1)]
+            if void in samples or max(samples)-min(samples)>25:
+                continue
+            x,z=west+(col+.5)*step,north+(row+.5)*step
+            d=(x-pos[0])**2+(z-pos[1])**2
+            if d<=radius**2:
+                candidates.append((d,(round(x,5),round(z,5))))
+    if not candidates:
+        raise ValueError(f"No clear public approach near {pos}")
+    return list(min(candidates)[1])
+
+# The historic district label falls inside a podium. Use the registered
+# pedestrian centreline and the public gap in the IFS forecourt tree beds.
+approaches={k:find_approach(p,.36) for k,p in street["chunxiStreet"]["approaches"].items()}
+museum_approach=find_approach((-17.8,4.9),.65)
 start_idx=cell(start)
-targets={cell(s["position"]) for s in stops} | {cell(stadium_approach)}
+targets={cell(s["position"]) for s in stops}
+targets.update(cell(p) for p in (stadium_approach,museum_approach,*approaches.values()))
 if any(values[i]==void for i in targets|{start_idx}):
     raise ValueError("Spawn, stop or stadium approach blocked: "+str([(i,values[i]) for i in targets|{start_idx}]))
 seen={start_idx}
@@ -208,7 +244,7 @@ while queue and targets-seen:
             queue.append(j)
             seen.add(j)
 if targets-seen:
-    raise ValueError("Unreachable stop or stadium approach: "+str(targets-seen))
+    raise ValueError("Unreachable stop or landmark approach: "+str(targets-seen))
 
 values.extend(entry_values)
 with (out/"navigation.bin").open("wb") as handle:
@@ -325,9 +361,11 @@ for name,chunk in expected.items():
 (out/"runtime.json").write_text(json.dumps({
     "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,"entry":entry,
     "start":start,"stops":stops,"stadiumApproach":stadium_approach,
+    "museumApproach":museum_approach,
+    "chunxiApproaches":approaches,
     "stadiumSteps":[round(v,5) for v in (entry_west,entry_north,entry_east,stadium_approach[1])],
     "chunks":expected,"attribution":model_info["meta"]["attribution"],
-    "modelEvidence":"v9 rooted streets, museum and stadium steps, flush Tianfu plaza and estimated facade and door details",
+    "modelEvidence":"v9 registered footprints, rooted streets, Chengdu Museum frontage and neighbors, Chunxi IFS exterior with estimated facade details",
     "textureBytes":sum((surfaces/f).stat().st_size for f in used_images)
 },ensure_ascii=False,indent=2),encoding="utf8")
 print("Runtime asset bytes:",sum(m["bytes"] for m in expected.values()),"nav bytes:",(out/"navigation.bin").stat().st_size)

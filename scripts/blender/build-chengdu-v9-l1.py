@@ -156,6 +156,7 @@ class Model:
         mats = {k: mat_for(k) for k in COLORS}
         if args.detail:
             detail.materials(mats)
+            finish_ifs_materials(mats)
         groups = {}
         for (group, key), (verts, faces) in self.mesh.items():
             if group not in groups:
@@ -184,6 +185,10 @@ park, oldtown, plaza = (districts[n] for n in ("renmin-park", "kuanzhai", "tianf
 # museum forecourt.
 axis = box(-21, -83, 29, 14)
 near = union_all([axis.buffer(27), oldtown.buffer(14), park.buffer(14)])
+if args.detail:
+    # Keep the established west district and detail only the east corridor.
+    east_route = LineString([(21,0),(71,0),(102,0),(125,10),(135,23),(147,31),(164,38)])
+    near = union_all([near, east_route.buffer(14), box(120,9,162,43)])
 green = [shape(i) for i in layer("parks")]
 waters = [shape(i) for i in layer("waterAreas")]
 buildings = [(b, shape(b)) for b in layer("buildings")]
@@ -664,6 +669,8 @@ def city():
     evidence = Counter()
     report.update(courtyards=0,ridges=0)
     facade_area=box(-54,-75,61,30)
+    if args.detail:
+        facade_area=facade_area.union(east_route.buffer(10)).union(box(108,9,158,39))
     facade_group=[(b["id"],g) for b,g in buildings if g.intersects(facade_area)
                   and "representedByParts" not in b]
     facade_index=STRtree([g for _,g in facade_group])
@@ -687,8 +694,14 @@ def city():
         if plaza.covers(p):
             counts["plazaFeatures"]+=1
             continue
+        if args.detail and b["id"] in NEIGHBOR_PARTS:
+            counts["museumNeighbors"]+=1
+            continue
         if args.detail and b["id"] in THEATRE_PARTS:
             counts["theatreParts"]+=1
+            continue
+        if args.detail and b["id"] in IFS_PARTS:
+            counts["ifsParts"]+=1
             continue
         if args.detail and b["id"] in TOWERS:
             south_elevation(detail,b["id"],g,top)
@@ -734,6 +747,9 @@ def city():
             continue
         # Keep each base polygon intact. Setbacks are provisional, never written to v9 footprints.
         terrace = g.buffer(-.24, join_style="mitre") if top>2.9 else None
+        if args.detail and b["id"] in WALK_FRONTS:
+            # No artificial setback across the registered shop wall.
+            terrace=None
         if terrace is not None and terrace.area>g.area*.42:
             solid(g,-.006 if args.detail else .02,top*.25,"terrace","limestone")
             solid(terrace,top*.25,top,h["tier"],"porcelain")
@@ -770,6 +786,9 @@ def city():
         detail.chengdu_museum()
         detail.sichuan_library()
         grand_theatre(detail)
+        museum_neighbors(detail)
+        chunxi_ifs(detail)
+        pedestrian_street(detail,layer("roads"))
     else:
         steps()
         museum()
@@ -942,7 +961,12 @@ if __name__=="__main__":
         from chengdu_architecture import Architecture
         from tianfu_details import TOWERS, south_elevation, south_podium
         from grand_theatre import THEATRE_PARTS, grand_theatre
+        from museum_neighbors import NEIGHBOR_PARTS, museum_neighbors
+        from chunxi_street import WALK_FRONTS, pedestrian_street
+        from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
+        COLORS.update(IFS_COLORS)
+        ifs_cameras(detail,VIEWS)
         VIEWS["grand-theatre"]=(21,-15,18,-48,12,(1700,1000))
         detail.near_views["grand-theatre"]=((10.5,-6.05,.63),(21.0,-15.0,1.74),36)
     roads=landscape()

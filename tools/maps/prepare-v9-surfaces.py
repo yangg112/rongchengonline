@@ -85,7 +85,9 @@ class Outline(BasePen):
 
 font=TTFont(ROOT/"apps/client/public/assets/fonts/noto-sans-sc-500.woff2")
 glyphs=font.getGlyphSet()
-for name,label in (("museum-name","四川科技馆"),("park-name","湖畔茶座")):
+for name,label in (("museum-name","四川科技馆"),("park-name","湖畔茶座"),
+                   ("city-museum-name","成都博物馆"),("city-museum-latin","CHENGDU MUSEUM"),
+                   ("chunxi-marks","春熙里锦织蜀光蓉间玉树漫庭")):
     text=[]
     for char in label:
         pen=Outline(glyphs)

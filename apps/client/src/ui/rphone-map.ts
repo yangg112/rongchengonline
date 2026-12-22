@@ -45,12 +45,12 @@ export function createStreetMap(city:PlayableMap,navigate:(goal:Place|undefined)
     <div class="street-toolbar">
       <strong class="phone-map-location"></strong>
       <div class="street-modes" role="group" aria-label="地图范围">
-        <button type="button" aria-label="查看城西总览">总览</button>
+        <button type="button" aria-label="查看街区总览">总览</button>
         <button type="button" aria-label="查看我的附近">附近</button>
         <button type="button" aria-label="查看配送区域">配送</button>
       </div>
     </div>
-    <div class="phone-map" role="group" aria-label="城西街区与导航路线">
+    <div class="phone-map" role="group" aria-label="成都核心街区与导航路线">
       <img class="phone-v9-map" alt="">
       <svg class="phone-route-overlay" aria-hidden="true" preserveAspectRatio="none">
         <polyline class="route-casing"/><polyline class="route-stroke"/>
@@ -186,7 +186,7 @@ export function createStreetMap(city:PlayableMap,navigate:(goal:Place|undefined)
     const instruction=turn?`${turn.meters} 米后${turn.direction}`:'沿蓝线前行';
     find('.street-symbol').textContent=route?.status==='arrived'?'✓':turn?.direction==='右转'?'↱':
       turn?.direction==='左转'?'↰':turn?'↶':goal?'↑':'◎';
-    find('.phone-nav-text strong').textContent=goal?(manual?'导航至 · ':'')+goal.name:'探索城西街区';
+    find('.phone-nav-text strong').textContent=goal?(manual?'导航至 · ':'')+goal.name:'探索成都核心街区';
     find('.phone-nav-text span').textContent=route?.status==='searching'?'正在查找可通行路线…':
       route?.status==='ready'?instruction+(route.meters===undefined?'':` · 剩余 ${Math.ceil(route.meters)} 米`):
       route?.status==='unavailable'?'暂未找到可通行路线':route?.status==='arrived'?'已抵达目的地':'点选地标开始导航';
