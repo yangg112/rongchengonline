@@ -1,7 +1,8 @@
 """Original articulated courier and interchangeable clothing. Blender Z up, face -Y."""
 from pathlib import Path
-import runpy
+
 import json, sys, math
+from io_scene_gltf2.io.exp import meshopt
 from math import sin, cos, pi, tau
 import bpy
 from mathutils import Vector
@@ -14,6 +15,7 @@ OUT=ROOT/"outputs/v9-courier"
 OUT.mkdir(exist_ok=True)
 MODEL=ROOT/"apps/client/public/assets/models/v9/courier.glb"
 bpy.ops.wm.read_factory_settings(use_empty=True)
+meshopt.EXP_FILTER_BITS=24
 
 # Hand-drawn surface atlas. Each tile follows a full circumference, front at u=.5.
 N=512
@@ -45,45 +47,93 @@ def leaf(x,y,c):
     d.ellipse((x+1,y-16,x+14,y-2),fill=c)
     d.line((x-4,y-12,x,y+6),fill=c,width=3)
 
-def panda(x,y,r):
+def panda(x,y,r,squash=1):
+    # Narrow details painted on the rounded backpack UV unwrap at a wider
+    # screen-space aspect than badges on the shirt.
+    w=r*squash
     for sign in (-1,1):
-        oval(x+sign*r*.68,y-r*.67,r*.34,r*.36,"#29303a")
-    oval(x,y,r,r*.89,"#fff6de")
+        oval(x+sign*w*.68,y-r*.67,w*.34,r*.36,"#29303a")
+    oval(x,y,w,r*.89,"#fff6de")
     for sign in (-1,1):
-        q=x+sign*r*.39
-        oval(q,y-r*.02,r*.25,r*.31,"#303139")
-        oval(q-1,y-r*.08,r*.075,r*.075,"white")
-    oval(x,y+r*.17,r*.115,r*.075,"#403236")
-    d.arc((x-r*.17,y+r*.13,x+r*.17,y+r*.39),10,170,fill="#514037",width=3)
+        q=x+sign*w*.39
+        oval(q,y-r*.02,w*.25,r*.31,"#303139")
+        oval(q-1,y-r*.08,w*.075,r*.075,"white")
+    oval(x,y+r*.17,w*.115,r*.075,"#403236")
+    d.arc((x-w*.17,y+r*.13,x+w*.17,y+r*.39),10,170,fill="#514037",width=3)
 
-tile(0,"#ffcea5")
-for x in (196,316):
-    for k in range(26,0,-1):
-        f=1-k/26
-        oval(x,348,k*.98,k*1.17,(255,206-int(77*f),165-int(32*f)))
-    for j in (-4,2,8):
-        d.line((x+j,343,x+j-2,352),fill="#eb967f",width=2)
-for x in (219,293):
-    oval(x,294,15.2,40,"#532f29")
-    oval(x,290,13.8,37,"#2b2226")
-    oval(x,310,10,16,"#915c49")
-    oval(x,297,9,22,"#39262c")
-    oval(x-4,275,6,11,"#fffaf0")
-    oval(x+5,308,3.3,5.5,"#ffdfba")
-    d.arc((x-10,227,x+10,247),193,343,fill="#634032",width=5)
-oval(256,323,3,4,"#ed9276")
-d.arc((246,333,256,352),10,171,fill="#773935",width=4)
-d.arc((256,333,266,352),10,171,fill="#773935",width=4)
-# A dark cap of hair with rounded sideburns and a broken fringe.
-hair="#3d2c2b"
-d.rectangle((0,0,511,153),hair)
-for x in (0,332):
-    d.rectangle((x,0,x+180,378),hair)
-for x,y,rx,ry in [(182,177,14,118),(330,177,14,118),(205,142,26,53),
-                  (233,163,22,39),(264,135,23,52),(290,132,18,38),(308,155,15,49)]:
-    oval(x,y,rx,ry,hair)
-finish(0)
-for i,color,edge in [(1,"#1d6866","#153d43"),(2,"#be6041","#6f3b3d"),(3,"#fbebcf","#433f3c")]:
+def line(points,color,width):
+    d.line(points,fill=color,width=width,joint="curve")
+    for x,y in (points[0],points[-1]):
+        oval(x,y,width*.46,width*.46,color)
+
+def fade(x,y,w,h,color,softness):
+    mask=Image.new('L',im.size)
+    ImageDraw.Draw(mask).ellipse((x-w,y-h,x+w,y+h),fill=255)
+    im.paste(color,(0,0,N,N),mask.filter(ImageFilter.GaussianBlur(softness)))
+
+def draw_face(blink):
+    # The front of the head occupies only the middle quarter of a wrapped
+    # tile. Paint narrow ellipses here for round eyes on the actual cheeks.
+    i=tile(15 if blink else 0,"#ffdbb9")
+    fade(256,171,127,81,"#e79876",39)
+    fade(256,458,137,22,"#f6b591",19)
+    hair="#402625"
+    band(0,175,hair)
+    # Keep the rear hairline continuous across the wrapped UV seam.
+    for x in (0,512):
+        oval(x,227,123,187,hair)
+    for sign in (-1,1):
+        side=256+sign*158
+        d.rounded_rectangle((side-94,0,side+94,406),radius=42,fill=hair)
+        for j in range(7):
+            x=256+sign*(81+21*j)
+            oval(x,340,23,85+12*sin(j*4),hair)
+            line([(x,200),(x-sign*7,302),(x+sign*3,377)],"#492d2a",4)
+            line([(x-3,263),(x-6,290)],"#51332e",2)
+        for j in range(3):
+            x=256+sign*(58+j*6)
+            oval(x,215+j*20,11,41+j*10,hair)
+        x=256+sign*52
+        fade(x,376,13,18,"#fc827e",6)
+        fade(x,376,8,9,"#ff7375",4)
+        for j in (-5,2,9):
+            line([(x+j,373),(x+j-2,382)],"#e16462",2)
+        oval(x-2,365,2,3,"#ffe3c6")
+        x=256+sign*32
+        # Short curved brow and a tiny lifted lash at the outer corner.
+        line([(x-8*sign,254),(x-1*sign,249),(x+4*sign,250),(x+9*sign,255)],"#814338",5)
+        if blink:
+            line([(x+sign*j,326+.085*j*j) for j in range(-14,15)],hair,7)
+        else:
+            oval(x,318,17.5,48,"#592b29")
+            oval(x,318,16,44,"#311e26")
+            for j in range(21):
+                oval(x,336+j*.57,14-j*.31,26-j*.69,(128+j*5,61+j*5,39+j*2))
+            oval(x,313,12.5,34,"#2d1b21")
+            line([(x-14,299),(x-11,282),(x-5,273),(x+4,273),(x+10,280),(x+15,297)],hair,4)
+            line([(x+15*sign,301),(x+19*sign,296)],hair,3)
+            oval(x-5.4,296,6.1,14.5,"#fffdf8")
+            oval(x+7,321,3.15,6,"#fff6ec")
+            oval(x-3,353,3,3,"#ffdba2")
+    # A small open smile, tongue and a softly shaded button nose.
+    fade(256,351,4,4,"#f29575",2)
+    oval(255,349,1.5,2,"#fff4cb")
+    oval(256,380,10,15,"#702f30")
+    d.rectangle((245,362,267,372),fill="#ffdbb9")
+    oval(256,388,6.5,5,"#fc8581")
+    line([(246,372),(251,375),(260,375),(266,371)],"#632f2e",4)
+    # Broken fringe, shaped to leave both eyebrows readable under the brim.
+    for x,y,rx,ry in [(192,180,15,96),(207,169,14,75),(221,165,14,57),
+                     (238,159,17,73),(255,155,12,55),(271,156,14,66),
+                     (289,150,16,78),(304,168,12,70),(317,181,12,91)]:
+        oval(x,y,rx+1,ry+5,"#d88f6f")
+        oval(x,y,rx+1,ry,hair)
+        d.arc((x-rx+2,y-ry,x+rx-1,y+ry-6),26,96,fill="#55312a",width=4)
+    finish(i)
+
+draw_face(False)
+draw_face(True)
+for i,color,edge in [(1,"#1d6866","#153d43"),(2,"#be6041","#6f3b3d"),(3,"#fff4dd","#463331")]:
     tile(i,color)
     if i==1:
         band(404,38,"#e9e2cb")
@@ -98,11 +148,30 @@ for i,color,edge in [(1,"#1d6866","#153d43"),(2,"#be6041","#6f3b3d"),(3,"#fbebcf
         d.rounded_rectangle((234,252,278,365),18,fill="#ffefd1")
         leaf(256,326,"#b14e37")
     else:
-        for x in (221,291):
-            oval(x,335,18,55,"#373337")
-            oval(x-2,321,4,10,"#ffefdd")
-        oval(256,362,7,10,"#332e2a")
-    band(474,37,edge)
+        # Split the panda patches into tapered bean shapes. A seam,
+        # knitted edge and the rear seedling badge wrap around the cap.
+        for x in (126,386):
+            d.line((x,0,x,424),fill="#e0cbb6",width=3)
+        for sign in (-1,1):
+            x=256+sign*31
+            for j in range(10):
+                oval(x+sign*j,240+6*j,14,44,"#29222a")
+            oval(x,256,10,25,"#221c22")
+            oval(x-3,243,4,10,"#fffbee")
+            oval(x+3,271,2,4,"#feebce")
+            fade(x+sign*17,362,10,17,"#ffa6a2",6)
+        oval(256,315,7,12,"#36262a")
+        oval(254,311,2,3,"#826859")
+        line([(256,321),(256,339)],"#36262a",3)
+        for x in (249,256):
+            d.arc((x,322,x+7,345),0,180,fill="#36262a",width=3)
+        for x in (0,512):
+            d.rounded_rectangle((x-18,315,x+18,412),12,fill="#dc8a43")
+            d.rounded_rectangle((x-16,319,x+16,408),10,fill="#f5b95d")
+            leaf(x,380,"#335347")
+        band(422,15,"#e5d1bf")
+        stitch(437,"#bda48d")
+    band(478,33,edge)
     finish(i)
 for i,color,trim in [(4,"#df752e","#214846"),(5,"#6fa992","#174c43"),(6,"#fbefdb","#284762")]:
     tile(i,color)
@@ -127,6 +196,15 @@ for i,color,trim in [(4,"#df752e","#214846"),(5,"#6fa992","#174c43"),(6,"#fbefdb
         for j in range(110,428,54): band(j,22,"#396082")
         d.polygon([(201,0),(311,0),(256,150)],fill=trim)
         d.polygon([(237,37),(275,37),(257,143)],fill="#cb5d43")
+    # Keep the centre zip and badges off both sleeve UV islands.
+    for a in (0,407):
+        d.rectangle((a,0,a+104,511),fill=color)
+        for y in ([157,208] if i==4 else [174] if i==5 else [135,200,265,330]):
+            d.rectangle((a,y,a+104,y+21),fill=trim)
+        if i==4:
+            d.rectangle((a,180,a+104,203),fill="#ffe8c0")
+        d.rectangle((a,447,a+104,511),fill=trim)
+        d.rectangle((a,436,a+104,443),fill="#e8d8b4")
     finish(i)
 for i,c,edge in [(7,"#2d4054","#172734"),(8,"#b89269","#77553e"),(9,"#577994","#2e4e70")]:
     tile(i,c)
@@ -137,7 +215,9 @@ for i,c,edge in [(7,"#2d4054","#172734"),(8,"#b89269","#77553e"),(9,"#577994","#
             d.rounded_rectangle((x-41,146,x+41,350),8,fill="#c29a72")
             d.rectangle((x-46,136,x+46,198),fill="#977050")
             oval(x,175,6,9,"#dbb28a")
-    band(450,62,edge)
+    band(400,42,edge)
+    band(442,70,"#faebca")
+    band(455,12,"#dca073")
     stitch(464,"#d3c09a")
     finish(i)
 for i,c,trim in [(10,"#e2913a","#303e40"),(11,"#e9d8b7","#77493a"),(12,"#527c6c","#243f40")]:
@@ -148,10 +228,16 @@ for i,c,trim in [(10,"#e2913a","#303e40"),(11,"#e9d8b7","#77493a"),(12,"#527c6c"
     if i==10:
         band(337,45,"#f7e9c8")
         band(347,10,"#efae4d")
-        d.rounded_rectangle((221,126,291,275),12,fill="#20534b")
-        leaf(255,207,"#ffedbc")
+        d.rounded_rectangle((205,101,307,308),14,fill="#ac5827")
+        d.rounded_rectangle((207,104,305,297),14,fill="#ffe7bc")
+        panda(256,221,47,.58)
+        leaf(256,161,"#41745a")
+        for x in (158,354):
+            d.rounded_rectangle((x-9,201,x+9,288),6,fill="#4c342a")
+            d.rounded_rectangle((x-7,206,x+7,255),6,fill="#f7bd72")
+        stitch(410,"#ffe2b4")
     elif i==11:
-        panda(256,261,61)
+        panda(256,261,66,.68)
     else:
         d.rounded_rectangle((209,227,303,430),12,fill=trim)
         d.rounded_rectangle((211,240,301,425),12,fill="#709982")
@@ -167,16 +253,12 @@ for y in (100,163,226):
     d.rounded_rectangle((226,y,286,y+16),6,fill="#c2ad8c")
 finish(13)
 tile(14,"#27353b")
-band(140,48,"#f5dfb5")
+# Isolate the ear lining above the UV islands shared by gloves and straps.
+# Both ears use the same centered lining with a solid rim and crown.
+oval(256,143,43,77,"#373734")
+oval(256,146,34,65,"#5a4844")
+fade(256,159,24,45,"#88675d",8)
 finish(14)
-# Tile 15 is the blink frame. The hair and ears sample constant patches
-# shared by both frames so the entire face can switch in one UV update.
-im=atlas.crop((0,0,N,N))
-d=ImageDraw.Draw(im)
-for x in (219,293):
-    d.rectangle((x-16,252,x+16,334),fill="#ffcea5")
-    d.arc((x-14,284,x+14,312),10,170,fill="#492e2b",width=6)
-atlas.paste(im,(3*N,3*N))
 atlas.save(OUT/"courier.png",optimize=True)
 
 material=bpy.data.materials.new("RongchengCourier")
@@ -203,7 +285,7 @@ class Part:
         self.name,self.parent=name,parent
         self.verts,self.faces,self.coords=[],[],[]
 
-    def section(self,mat,rings,n=10,shape=1,back=False,uv=None,cap=True):
+    def section(self,mat,rings,n=10,shape=1,back=False,uv=None,cap=True,patch=None):
         # y, half width, half depth, z, x, optional v. Rounded superellipses
         # give packs a different cut from the sleeves and the cheeks.
         start=len(self.verts)
@@ -216,6 +298,9 @@ class Part:
                 self.verts.append(Vector((x+signed(sin(t))*w,-z-signed(cos(t))*b,y))-origins[self.parent])
         def point(u,v):
             if uv: u,v=uv
+            if patch:
+                u=patch[0]+u*patch[2]
+                v=patch[1]+v*patch[3]
             return ((mat%4+.008+.984*u)/4,1-(mat//4+.008+.984*v)/4)
         for j in range(len(rings)-1):
             for k in range(n):
@@ -226,6 +311,7 @@ class Part:
                                     point((k+1)/n,vs[j+1]),point(k/n,vs[j+1])])
         if cap:
             for j in (0,len(rings)-1):
+                if (j==0 and cap=="top") or (j!=0 and cap=="bottom"): continue
                 cap_ring=[start+j*n+k for k in range(n)]
                 self.faces.append(tuple(cap_ring if j else reversed(cap_ring)))
                 self.coords.extend([point(.08,vs[j])]*n)
@@ -247,47 +333,57 @@ class Part:
 root=joint("courier",(0,0,0))
 body=joint("chest",(0,.545,0),root)
 head=joint("head",(0,.924,0),body)
+# The jaw turns under the cheek in a short arc. The cranium, ear and
+# hairline are shaped independently of the neck pivot and hand IK.
 face=Part("cheeks",head)
-face.section(0,[(.889,.061,.074,.034,0,.997),(.915,.138,.139,.041,0,.89),
-                (.963,.205,.185,.037,0,.78),(1.048,.224,.21,.026,0,.63),
-                (1.152,.212,.206,.013,0,.414),(1.244,.18,.181,.007,0,.17),
-                (1.29,.099,.091,0,0,.02)],20,.95)
+face.section(0,[(.848,.068,.085,.036,0,.986),(.864,.132,.145,.039,0,.924),
+                (.901,.198,.186,.041,0,.86),(.953,.229,.207,.038,0,.765),
+                (1.025,.238,.218,.034,0,.62),(1.104,.231,.214,.024,0,.444),
+                (1.173,.209,.202,.018,0,.277),(1.25,.133,.144,.009,0,.055)],20,.99,cap='bottom')
 for s in (-1,1):
-    face.section(0,[(.985,.018,.02,.011,s*.20),(1.033,.038,.033,.011,s*.20),
-                     (1.083,.017,.02,.011,s*.20)],6,uv=(.42,.78))
-    face.section(0,[(.943,.016,.05,-.02,s*.174),(1.05,.034,.075,-.023,s*.174),
-                     (1.185,.026,.118,-.018,s*.166)],6,uv=(.5,.15))
+    face.section(0,[(.926,.013,.017,.027,s*.213),(.943,.024,.031,.026,s*.218),
+                     (.979,.027,.036,.024,s*.218),(1.012,.01,.014,.018,s*.218)],
+                 8,uv=(.447,.865),cap=False)
+    # A tapered side lock in front of each ear.
+    face.section(0,[(.96,.008,.01,.121,s*.198),(1.021,.022,.037,.119,s*.206),
+                   (1.155,.034,.046,.117,s*.188)],7,uv=(.23,.42),cap=False)
 face.emit()
 for key,mat in [("jade",1),("maple",2),("panda",3)]:
     part=Part("hat_"+key,head)
     if key=="panda":
-        part.section(mat,[(1.143,.215,.22,.006,0),(1.17,.236,.238,.006,0),
-                 (1.229,.23,.225,.006,0),(1.306,.192,.189,.006,0),
-                 (1.358,.086,.085,.006,0)],12,.89)
+        part.section(mat,[(1.126,.224,.222,.016,0,1),(1.143,.245,.246,.016,0,.916),
+                    (1.182,.25,.255,.015,0,.79),(1.278,.233,.234,.011,0,.455),
+                    (1.341,.165,.166,.006,0,.214),(1.362,.064,.069,.006,0,.03)],16,.90)
         for s in (-1,1):
-            part.section(14,[(1.263,.049,.035,.014,.148*s),(1.319,.078,.058,.017,.157*s),
-                      (1.378,.066,.041,.02,.164*s),(1.4,.022,.015,.02,.156*s)],10,uv=(.2,.7))
+            # Rounded ears with lining on the forward surface.
+            part.section(14,[(1.252,.036,.032,.032,.17*s,1),
+                (1.296,.073,.059,.036,.174*s,.77),
+                (1.35,.067,.057,.035,.18*s,.44),
+                (1.383,.047,.037,.032,.18*s,.23),
+                (1.4,.018,.016,.03,.178*s,0)],9,
+                patch=(.225,.04,.55,.48),cap="top")
     else:
-        part.section(mat,[(1.144,.206,.213,.003,0,1),(1.168,.233,.23,.003,0,.914),
-                   (1.228,.234,.231,.002,0,.732),(1.318,.199,.196,0,0,.45),
-                   (1.378,.114,.105,0,0,.14),(1.4,.045,.038,0,0,0)],14,.93)
-        part.section(mat,[(1.167,.184,.098,.166,0),(1.181,.205,.115,.166,0),
-                    (1.199,.163,.098,.166,0)],10,.79,uv=(.32,.74))
+        part.section(mat,[(1.122,.224,.224,.018,0,1),(1.14,.246,.243,.016,0,.91),
+                   (1.208,.248,.249,.012,0,.728),(1.311,.217,.218,.009,0,.45),
+                   (1.378,.128,.119,.008,0,.14),(1.4,.045,.038,0,0,0)],16,.93)
+        part.section(mat,[(1.138,.176,.102,.166,0),(1.148,.203,.127,.166,0),
+                    (1.173,.161,.1,.166,0)],12,.79,uv=(.32,.74))
     part.emit()
 for key,mat in [("sun",4),("mint",5),("sailor",6)]:
     part=Part("shirt_"+key,body)
-    part.section(mat,[(.512,.144,.102,0,0),(.548,.162,.111,0,0),(.662,.155,.123,.008,0),
-                    (.815,.166,.115,.003,0),(.888,.139,.092,.001,0),(.932,.075,.071,0,0)],10,.85)
+    part.section(mat,[(.492,.156,.119,.002,0,1),(.523,.175,.135,.003,0,.89),
+                    (.598,.181,.141,.007,0,.7),(.73,.163,.132,.008,0,.38),
+                    (.814,.158,.115,.006,0,.167),(.872,.101,.091,.008,0,0)],12,.80)
     if key=="mint":
         part.section(mat,[(.761,.126,.056,-.099,0),(.858,.176,.085,-.094,0),
-                          (.93,.14,.065,-.06,0)],8,uv=(.25,.41))
+                          (.909,.14,.065,-.06,0)],8,uv=(.25,.41),cap=False)
     part.emit()
 for key,mat in [("box",10),("bear",11),("hike",12)]:
     part=Part("pack_"+key,body)
-    w=.174 if key=="box" else .151
+    w=.172 if key=="box" else .151
     part.section(mat,[(.514,w-.025,.066,-.184,0,1),(.539,w,.094,-.184,0,.91),
-                  (.784,w,.094,-.184,0,.2),(.831,w+.005,.097,-.184,0,.13),
-                  (.867,w-.015,.08,-.184,0,0)],12,.28 if key=="box" else .57,True)
+                  (.766,w,.094,-.184,0,.215),(.801,w+.007,.106,-.184,0,.17),
+                  (.867,w-.015,.08,-.184,0,0)],12,.43 if key=="box" else .68,True)
     if key=="bear":
         for s in (-1,1):
             part.section(14,[(.808,.034,.021,-.218,.097*s),(.862,.043,.028,-.218,.097*s),
@@ -296,8 +392,8 @@ for key,mat in [("box",10),("bear",11),("hike",12)]:
         part.section(mat,[(.57,.105,.023,-.268,0),(.693,.118,.037,-.268,0),
                           (.716,.098,.03,-.268,0)],8,.48,True)
     for s in (-1,1):
-        part.section(14,[(.577,.016,.013,.099,.122*s),(.801,.019,.018,.093,.119*s),
-                        (.882,.021,.035,.057,.116*s)],5,uv=(.3,.58))
+        part.section(14,[(.594,.015,.014,.112,.119*s),(.766,.017,.018,.095,.119*s),
+                        (.847,.021,.028,.054,.116*s)],5,uv=(.3,.58),cap="bottom")
     part.emit()
 for s,side in [(-1,"left"),(1,"right")]:
     a=s*.184
@@ -305,16 +401,20 @@ for s,side in [(-1,"left"),(1,"right")]:
     elbow=joint(side+"Elbow",(a,.659,.004),arm)
     for key,mat in [("sun",4),("mint",5),("sailor",6)]:
         upper=Part("shirt_"+key+"_"+side,arm)
-        upper.section(mat,[(.634,.055,.058,.003,a,.7),(.664,.062,.065,0,a,.63),(.79,.065,.073,0,a,.3),
-                      (.84,.053,.054,0,a,.24),(.867,.032,.035,0,a,.19)],9)
+        upper.section(mat,[(.633,.057,.061,.003,a,.63),(.675,.066,.070,0,a,.52),
+                      (.776,.066,.073,0,a,.26),(.838,.041,.044,0,a-.015*s,.17)],9,
+                      patch=(.01,0,.175,1))
         upper.emit()
         lower=Part("shirt_"+key+"_"+side+"Cuff",elbow)
-        lower.section(mat,[(.51,.044,.044,.012,a,.94),(.553,.056,.058,.009,a,.85),
-                        (.68,.058,.060,.003,a,.65)],9)
+        lower.section(mat,[(.516,.048,.048,.012,a,.99),(.546,.052,.053,.01,a,.88),
+                        (.562,.061,.063,.007,a,.83),(.679,.058,.060,.003,a,.54)],9,
+                        patch=(.01,0,.175,1),cap="bottom")
         lower.emit()
     hand=Part(side+"Glove",elbow)
-    hand.section(14,[(.437,.024,.025,.032,a),(.477,.052,.058,.024,a),
-                    (.52,.046,.048,.013,a),(.532,.048,.045,.013,a)],7)
+    hand.section(14,[(.438,.025,.026,.032,a),(.47,.052,.057,.024,a),
+                    (.509,.048,.049,.015,a),(.529,.04,.04,.013,a)],8,patch=(.1,.72,.19,.24),cap="bottom")
+    hand.section(14,[(.46,.009,.012,.067,a-.033*s),(.498,.023,.019,.061,a-.035*s),
+                    (.51,.01,.012,.047,a-.025*s)],5,uv=(.12,.7),cap=False)
     hand.emit()
     x=s*.084
     hip=joint(side+"Leg",(x,.533,0),root)
@@ -322,17 +422,17 @@ for s,side in [(-1,"left"),(1,"right")]:
     ankle=joint(side+"Ankle",(x,.105,0),knee)
     for key,mat in [("ink",7),("sand",8),("denim",9)]:
         part=Part("pants_"+key+"_"+side,hip)
-        w=.088 if key!="sand" else .10
-        part.section(mat,[(.274,.076,.080,.008,x,.65),(.332,w,.092,.008,x,.48),(.498,.086,.098,0,x,.15),
-                        (.585,.075,.092,0,x,0)],10,.83)
+        w=.085 if key!="sand" else .09
+        part.section(mat,[(.274,.076,.080,.008,x,.65),(.332,w,.092,.008,x,.48),(.48,.082,.094,0,x,.15),
+                        (.556,.072,.088,0,x,0)],9,.85,cap="bottom")
         part.emit()
         part=Part("pants_"+key+"_"+side+"Hem",knee)
-        part.section(mat,[(.087,.058,.055,0,x,.994),(.137,.069,.071,-.005,x,.822),
-                          (.319,.079,.084,.008,x,.64)],10,.86)
+        part.section(mat,[(.101,.055,.052,0,x,.994),(.163,.058,.064,-.005,x,.82),
+                          (.194,.074,.076,-.004,x,.77),(.319,.076,.08,.008,x,.64)],9,.87,cap="bottom")
         part.emit()
     shoe=Part(side+"Sneaker",ankle)
-    shoe.section(13,[(0,.073,.124,.044,x),(.034,.081,.131,.044,x),
-                   (.077,.079,.117,.04,x),(.119,.066,.075,0,x)],8,.69)
+    shoe.section(13,[(0,.078,.131,.043,x,1),(.036,.084,.14,.043,x,.765),
+                   (.089,.081,.123,.038,x,.53),(.128,.065,.08,.003,x,0)],10,.72)
     shoe.emit()
 
 bpy.context.view_layer.update()
@@ -349,6 +449,7 @@ max_tris=common+sum(max(options.values()) for options in variants.values())
 points=[obj.matrix_world @ v.co for obj in bpy.context.scene.objects if obj.type=="MESH" for v in obj.data.vertices]
 low=Vector(min(p[i] for p in points) for i in range(3))
 high=Vector(max(p[i] for p in points) for i in range(3))
+print("Candidate", max_tris,common,variants,list(high-low),list(high+low),flush=True)
 assert max_tris<=2000 and .4<=high.x-low.x<=.5 and abs(low.z)<.001 and abs(high.z-1.4)<.001
 assert abs(high.y+low.y)<.03
 report=dict(dimensions=list(high-low),maxVisibleTriangles=max_tris,common=common,variants=variants,
@@ -361,5 +462,5 @@ bpy.ops.export_scene.gltf(filepath=str(MODEL),export_format="GLB",export_yup=Tru
                           export_meshopt_compression_enable=True,export_meshopt_extension="EXT_meshopt_compression",
                           export_copyright="RongchengOnline original courier and outfit atlas")
 
-report.update(runpy.run_path(str(Path(__file__).with_name("build-v9-scooter.py")))["audit"])
-(OUT/"audit.json").write_text(json.dumps(report,indent=2),encoding="utf8")
+# Build the independent scooter via build-v9-scooter.py.
+print("Courier GLB:",MODEL.stat().st_size,"bytes")

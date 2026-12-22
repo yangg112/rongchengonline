@@ -362,9 +362,25 @@
         "scripts/blender/build-v9-courier.py",
         "apps/client/public/assets/models/v9/courier.glb"
       ],
-      "sha256": "f14ffd56292ac1652e47646499a60451bc3cac82402053ca69d5007e7706020e",
+      "sha256": "9db7fd35ee2a1c07d2161ab4cde8de75b4e231183db917c5583c8314b2715062",
       "status": "generated-and-used",
       "access": "Generated locally with Blender; no third-party imagery or mesh used."
+    },
+    {
+      "id": "rongcheng-v9-museum-r8",
+      "category": "original-asset",
+      "name": "Sichuan Science and Technology Museum south facade r8",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/science_facade.py",
+      "author": "RongchengOnline project",
+      "license": "Original project geometry and materials. No reference image pixels embedded.",
+      "intendedUse": "V9 plaza museum facade, windows, recessed doors and column capitals. Exterior-only reconstruction. Vertical dimensions are photo estimates.",
+      "downloadPath": [
+        "scripts/blender/science_facade.py",
+        "apps/client/public/assets/models/v9/museum.glb"
+      ],
+      "sha256": "7fe8a7f6fe797f1b7456de41904b30e1973b81d89a24b712ff929674211103df",
+      "relatedSourceIds": ["chengdu-v9-plaza-detail-r7", "chengdu-v9-public-architectural-comparisons"],
+      "status": "generated-and-used"
     },
     {
       "id": "rongcheng-v9-scooter",

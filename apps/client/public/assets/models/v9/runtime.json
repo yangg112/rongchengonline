@@ -293,9 +293,9 @@
       ]
     },
     "museum": {
-      "bytes": 1640952,
-      "meshes": 31,
-      "triangles": 66230,
+      "bytes": 1791640,
+      "meshes": 32,
+      "triangles": 73409,
       "normalMappedMaterials": 8,
       "textureMaps": 22,
       "bounds": [

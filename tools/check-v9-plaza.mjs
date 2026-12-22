@@ -5,13 +5,18 @@ import assert from 'node:assert/strict';
 const output=process.argv[2]??'outputs/v9-plaza-audit';
 await mkdir(output,{recursive:true});
 const base=process.env.CHENGDU_PREVIEW_URL??'http://127.0.0.1:5181/';
-const browser=await chromium.launch({channel:process.env.CHENGDU_BROWSER_CHANNEL});
 const errors=[], results=[], riding=[];
+const shotFilter=process.env.CHENGDU_PLAZA_SHOT;
+const cameras=[
+  ['axis',1.2,6.2,0,0],['west',-4.42,3.48,0,136],['east',4.4,2.92,0,80],
+  ['medallion',0,1.83,0,-50],['south',.25,-3.44,Math.PI,205],['portico',-.53,-18.55,0,172],
+  ['museum-front',-.53,-18.55,0,195],['museum-wide',-.53,-12.5,0,157],
+];
+assert.ok(!shotFilter || cameras.some(([name])=>name===shotFilter),`Unknown camera ${shotFilter}`);
+const browser=await chromium.launch({channel:process.env.CHENGDU_BROWSER_CHANNEL});
 try {
-  for(const [name,x,z,yaw,drag] of [
-    ['axis',1.2,6.2,0,0],['west',-4.42,3.48,0,136],['east',4.4,2.92,0,80],
-    ['medallion',0,1.83,0,-50],['south',.25,-3.44,Math.PI,205],['portico',-.53,-18.55,0,172],
-  ]) {
+  for(const [name,x,z,yaw,drag] of cameras) {
+    if (shotFilter && shotFilter!==name) continue;
     const page=await browser.newPage({viewport:{width:1600,height:960}});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
@@ -39,7 +44,8 @@ try {
     await page.waitForTimeout(2700);
     const firstFrameMs=await page.evaluate(()=>Math.round(performance.getEntriesByName('chengdu-first-frame')[0].startTime));
     const state=await page.evaluate(()=>JSON.parse(document.querySelector('#app').dataset.runtime));
-    assert.ok(Math.hypot(state.position.x*.097335563-x,state.position.z*.097335563-z)<.01,name+' moved');
+    const drift=Math.hypot(state.position.x*.097335563-x,state.position.z*.097335563-z);
+    assert.ok(drift<.01,`${name} moved ${drift.toFixed(3)} game metres`);
     assert.equal(await page.locator('.asset-error').count(),0);
     const shot=await page.screenshot({path:output+'/'+name+'.jpg',quality:94});
     assert.ok(shot.length>45000);
@@ -58,7 +64,7 @@ try {
   }
   // Isolated test saves exercise real keyboard acceleration on the same
   // straight stretch, leaving ample stopping distance before the next road.
-  for(const [id,limit] of [['cargo',14.5],['gravel',18],['touring',22]]) {
+  for(const [id,limit] of shotFilter?[]:[['cargo',14.5],['gravel',18],['touring',22]]) {
     const page=await browser.newPage({viewport:{width:1600,height:960}});
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(id=>{

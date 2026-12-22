@@ -246,6 +246,25 @@ if "streetProbes" in build:
         count("bronzePortal", (nearest_hit("04",[(-18.24,z,1.05),(-19.16,z,1.05)]) is None
                                and nearest_hit("04",[(-19.16,z,1.05),(-19.41,z,1.05)]) is not None
                                for z in (3.22,4.12,5.28)))
+    if "museumSouthElevation" in build:
+        # Independent plan samples. Every punched light must have a real
+        # reveal at head and mid-height. A flat wall with a painted texture
+        # or a pane placed in front of the stone fails these probes.
+        centre = (-3.62,-2.95,-2.28,-1.61,-.94,-.14,.53,1.20,1.87,2.54)
+        windows = [((a+b)*.5,-22.40-.017*(a+b)*.5,2.076) for a,b in zip(centre,centre[1:])]
+        for x in (-6.315,-5.645,-4.975,3.895,4.565,5.235):
+            z = -22.7 if x < 0 else -22.83-.0337*(x-2.86)
+            windows.extend((x,z,y) for y in (.223,.83,1.437,2.076))
+        def pane_recess(x,z,y):
+            dist=nearest_hit("06",[(x,z+.10,y),(x,z-.20,y)])
+            return dist is not None and .158<dist<.172
+        count("museumSouthWindows",(pane_recess(x,z,y+h) for x,z,y in windows for h in (.186,.365)))
+        count("museumGlassDoors",(nearest_hit("06",[(x,-22.06,.285),(x,-22.852,.285)]) is None
+                                  and nearest_hit("06",[(x,-22.852,.285),(x,-22.931,.285)]) is not None
+                                  for x in ((a+b)*.5+.064 for a,b in zip(centre,centre[1:]))))
+        count("museumCapitals",(nearest_hit("06",[(x+.106,-22.08,1.809),(x+.106,-22.53,1.809)]) is not None
+                                and nearest_hit("06",[(x+.106,-22.08,1.477),(x+.106,-22.53,1.477)]) is None
+                                for x in centre))
     if "museumNorthWing" in build:
         wing=build["museumNorthWing"]
         def recessed(ray):

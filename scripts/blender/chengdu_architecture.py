@@ -12,6 +12,7 @@ from shapely.geometry import Point, LineString, Polygon, box
 from shapely.affinity import rotate, translate
 from shapely.ops import nearest_points
 
+from science_facade import south_elevation, EAVES as MUSEUM_EAVES
 from tianfu_details import east_gallery, fountain, lamp, medallion, west_pool_edge, south_canopy
 from chengdu_street_details import FRONTAGES, Frontage, tea_gate, tea_table
 
@@ -48,7 +49,7 @@ PALETTE = {
     "granite":"894e48","granitejoint":"ab786c","screen":"655448","fold":"99714e",
     "atrium":"5d7885","canopy":"38716f",
     "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
-    "portico":"ba7156", "redstone":"975641", "ink":"20282b", "mirror":"405866",
+    "portico":"b57968", "redstone":"975641", "ink":"20282b", "mirror":"405866",
     "letter":"ac4636", "rail":"554c42", "basalt":"434649", "brass":"c89a45",
     "gilt":"edc66e", "patina":"3d5c50", "cedarwood":"5e402c", "garden":"506432",
     "pine":"39472b", "olive":"7e924b", "leaf":"627844", "jade":"455e37",
@@ -118,7 +119,7 @@ class Architecture:
             "tea-gate":(-68.8,8.1,3,0,10,(1800,1150))
         })
         self.near_views={
-            "portico":((-.61,-17.95,.326),(-.58,-22.42,1.245),18),
+            "portico":((-.61,-15.36,.885),(-.58,-22.42,1.72),17),
             "sunken":((6.86,2.57,1.85),(4.42,-.18,.06),26),
             "lane":((-119.268,-66.562,.221),(-122.829,-68.385,.40),24),
             "lakeside":((-67.29,11.09,.573),(-68.42,7.87,.45),24),
@@ -193,7 +194,8 @@ class Architecture:
         if key not in SURFACES:
             return
         # Per-face wall projection and slope-aligned roof UVs. Blender Y is north.
-        size=SURFACES[key][1]*self.u
+        # The museum's cladding is small ceramic mosaic, not metre-wide stone.
+        size=(1.25 if key=="gallery" and mesh.name.startswith("06 |") else SURFACES[key][1])*self.u
         uv=mesh.uv_layers.new(name="Surface")
         xyz=np.empty(len(mesh.vertices)*3,dtype=np.float32)
         mesh.vertices.foreach_get("co",xyz)
@@ -284,12 +286,9 @@ class Architecture:
         recess=box(-3.93,-23.05,2.84,-22.05)
         void=box(-4.44,-30.62,3.17,-25.44)
         front=g.intersection(box(-9,-25.41,7,-21))
-        self.solid(g.difference(void).difference(recess),.05,1.988,"gallery","felt")
+        self.solid(g.difference(front).difference(void),.05,1.988,"gallery","felt")
         self.solid(front,.08,.178,"basalt","floor")
-        self.solid(front,1.69,2.005,"gallery","felt")
-        for i in range(2):
-            self.solid(front.buffer(.05-i*.025).difference(front.buffer(-.04)),2.005+i*.045,2.05+i*.045,
-                       "redstone" if i else "sill")
+        south_elevation(self,front,recess)
         self.museum_north_wing(annex)
         self.solid(void,.09,.39,"stone","moss")
         self.block(-.75,-28.11,3.5,5.52,.38,1.61,"mirror")
@@ -309,82 +308,38 @@ class Architecture:
             self.rod((x0,-25.36,arch(x0)),(x0,-30.88,arch(x0)),.011,"steel",4)
             for z in (-25.36,-30.88):
                 self.face("glass",[(x0,z,1.58),(x1,z,1.58),(x1,z,arch(x1)),(x0,z,arch(x0))])
-        # South curtain wall is recessed. The ten red columns are separate from the mullions.
-        self.block(-.54,-23.015,6.7,.106,.175,1.696,"mirror")
-        for i in range(46):
-            self.block(-3.84+i*.147,-22.952,.014,.018,.183,1.68,"ink" if i%5 else "steel")
-        for i in range(12):
-            self.block(-.54,-22.946,6.63,.024,.199+i*.133,.209+i*.133,"ink")
-        for i in range(10):
-            x=-3.63+i*.685
-            z=-22.344-.017*x
-            self.block(x,-22.90,.145,.16,.17,1.69,"gallery")
-            for low,high,r,mat in [(.17,.35,.102,"redstone"),(.35,.38,.11,"sill"),(.38,1.448,.084,"portico"),
-                                      (1.448,1.475,.093,"sill"),(1.475,1.49,.103,"porcelain")]:
-                self.circle(x,z,r,low,high,mat,20)
-            for y,w,h,m in [(1.49,.202,1.625,"sill"),(1.625,.226,1.651,"porcelain"),(1.651,.253,1.689,"sill")]:
-                self.block(x,z,w,w,y,h,m)
-            for k in range(-3,4):
-                self.block(x+k*.027,z+.102,.011,.016,1.497,1.626,"porcelain")
-                self.block(x+k*.027,z+.106,.008,.012,1.486,1.512,"sill")
-            self.stats["museumColumns"]+=1
-        for i in range(9):
-            mx=-3.2875+i*.685
-            for s in (-1,1):
-                self.block(mx+s*.096,-22.903,.177,.038,.183,.459,"glass")
-                self.block(mx+s*.023,-22.865,.008,.016,.251,.346,"brass")
-            self.block(mx,-22.864,.41,.091,.457,.484,"steel")
-        # Stone pilasters bookend each wing. Four tiers of punched steel sash windows.
-        for x in (-7.03,-4.16,3.06,5.79):
-            z=(-22.5 if abs(x)<5 else -22.71)-x*.017
-            self.block(x,z-.18,.47,.52,.09,2.126,"gallery")
-            self.block(x,z-.18,.485,.535,2.126,2.197,"redstone")
-            self.block(x,z-.18,.50,.55,.09,.24,"redstone")
-        def window(x,z,y,w,h):
-            self.block(x,z-.042,w+.05,.126,y-.021,y+h+.021,"sill")
-            self.block(x,z,w,.068,y,y+h,"mirror")
-            for f in (-.5,-.25,0,.25,.5):
-                self.block(x+w*f,z+.04,.010,.025,y,y+h,"sash")
-            for f in (0,.32,.66,1):
-                self.block(x,z+.041,w,.025,y+h*f,y+h*f+.009,"steel")
-            self.block(x,z+.041,w+.067,.066,y-.034,y,"sill")
-        for lo,hi,baseZ in [(-7.60,-4.06,-22.69),(-3.89,2.794,-22.364),(2.92,6.34,-22.77)]:
-            mid=(hi+lo)/2
-            central=lo>-4 and hi<3
-            for y,depth,ht,mat in [(1.649,.153,.042,"sill"),(1.693,.16,.05,"redstone"),
-                                   (1.744,.12,.017,"sill"),(2.008,.165,.041,"redstone")]:
-                self.block(mid,baseZ-mid*.017,hi-lo,depth+.14,y,y+ht,mat)
-            xs=[-3.622+i*.685+.3425 for i in range(9)] if central else [mid-.727,mid,mid+.727]
-            for x in xs:
-                z=baseZ-.017*x+.089
-                window(x,z,1.78,.434,.201)
-                if not central:
-                    for i in range(4):
-                        window(x,z,.263+i*.34,.32,.232)
-                    for shift in (-.333,.333):
-                        self.block(x+shift,z-.029,.057,.115,.16,1.65,"sill")
-        # Letter outlines from OFL Noto Sans SC, set in a neutral typeface.
+        # The OFL Noto Sans SC lettering stands proud of the cornice. The
+        # frame is braced onto the roof, with daylight below each letter.
         for i,glyph in enumerate(json.loads((self.files/"museum-name.json").read_bytes())):
             shape=Polygon()
             for path in glyph:
                 shape=shape.symmetric_difference(Polygon(path).buffer(0))
-            x=-.54+(i-2)*.48-.172
+            centre=-.54+(i-2)*.746
+            def letter(u,v,z):
+                return (centre+.564*(u-.5),z,MUSEUM_EAVES+.202+.564*v)
             for p in polys(shape):
                 for tri in constrained_delaunay_triangles(p).geoms:
                     pts=list(tri.exterior.coords)[:-1]
-                    for z in (-22.64,-22.617):
-                        self.face("letter",[(x+.36*u,z,2.148+.36*v) for u,v in pts])
+                    for z in (-22.21,-22.186):
+                        self.face("letter",[letter(u,v,z) for u,v in pts])
                 for ring in (p.exterior,*p.interiors):
                     for (u,v),(a,c) in zip(ring.coords,list(ring.coords)[1:]):
-                        self.face("letter",[(x+.36*j,z,2.148+.36*k) for j,k,z in
-                                [(u,v,-22.64),(a,c,-22.64),(a,c,-22.617),(u,v,-22.617)]])
-            self.block(x+.172,-22.649,.013,.021,2.025,2.35,"rail")
-        self.block(-.54,-22.65,2.45,.014,2.128,2.147,"rail")
+                        self.face("letter",[letter(u,v,-22.21),letter(a,c,-22.21),
+                                            letter(a,c,-22.186),letter(u,v,-22.186)])
+            for s in (-1,1):
+                x=centre+s*.193
+                self.block(x,-22.229,.013,.014,2.713,3.28,"rail")
+                self.rod((x,-22.23,3.193),(x,-22.583,2.654),.007,"rail",4)
+                self.block(x,-22.39,.018,.342,2.707,2.725,"rail")
+        for y in (2.916,3.105,3.266):
+            self.block(-.54,-22.216,3.538,.015,y,y+.009,"rail")
         self.museum_approach()
         for x in (-8.6,7.5):
             for k in range(14):
                 self.tree(x, -31.8+k*1.13,.92,.04)
-        self.report["museum"]={"mainHeightEstimateM":23,"additionalWingAreaGameUnits2":round(annex.area,2)}
+        self.report["museum"]={"mainHeightEstimateM":round(MUSEUM_EAVES/self.u,1),
+                               "v9AtriumEstimateM":b["height"]["renderHeightM"],
+                               "additionalWingAreaGameUnits2":round(annex.area,2)}
 
     def museum_north_wing(self, annex):
         """Fit a low U-shaped wing to the existing overhead trace."""
