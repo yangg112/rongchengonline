@@ -44,6 +44,9 @@ jobs:
         env:
           CHENGDU_MOBILITY_OUTPUT: outputs/chengdu-review/v9-mobility
         run: node tools/check-v9-mobility.mjs
+      - name: Verify v9 road and stair connections
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        run: node tools/check-v9-ground-links.mjs outputs/chengdu-review/v9-ground-links
       - name: Verify v9 garage and driving HUD
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         env:

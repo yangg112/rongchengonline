@@ -12,7 +12,7 @@ from shapely.geometry import Point, LineString, Polygon, box
 from shapely.affinity import rotate, translate
 from shapely.ops import nearest_points
 
-from science_facade import south_elevation, EAVES as MUSEUM_EAVES
+from science_facade import south_elevation, EAVES as MUSEUM_EAVES, FOUNDATION as MUSEUM_BASE
 from tianfu_details import east_gallery, fountain, lamp, medallion, west_pool_edge, south_canopy
 from chengdu_street_details import FRONTAGES, Frontage, tea_gate, tea_table
 
@@ -286,11 +286,10 @@ class Architecture:
         recess=box(-3.93,-23.05,2.84,-22.05)
         void=box(-4.44,-30.62,3.17,-25.44)
         front=g.intersection(box(-9,-25.41,7,-21))
-        self.solid(g.difference(front).difference(void),.05,1.988,"gallery","felt")
-        self.solid(front,.08,.178,"basalt","floor")
+        self.solid(g.difference(front).difference(void),MUSEUM_BASE,1.988,"gallery","felt")
         south_elevation(self,front,recess)
         self.museum_north_wing(annex)
-        self.solid(void,.09,.39,"stone","moss")
+        self.solid(void,MUSEUM_BASE,.39,"stone","moss")
         self.block(-.75,-28.11,3.5,5.52,.38,1.61,"mirror")
         for x in (-4.06,-3.04,1.58,2.64):
             for j in range(4):
@@ -393,13 +392,31 @@ class Architecture:
         # Refer to the dark stone steps and broad contrasting bands visible in
         # the front photograph. Side finishes and plantings are estimates.
         grade=.052
-        # Extend the plaza paving under the south toe of the mapped outer
-        # stairs. The old mesh left bare ground between the footpath and riser.
-        self.solid(box(-4.36,-12.06,3.32,-11.65),-.006,grade,"stone","paving")
-        apron=box(-5.85,-22.51,4.14,-17.47)
-        self.solid(apron,-.006,grade,"stone","paving")
-        for x in (-4.74,3.69):
-            self.block(x,-14.7,1.33,5.61,-.006,grade,"paving")
+        # Join the two side walks to both flanking window walls and the back
+        # of the stair ring. Its centre notch reaches z=-16.91, considerably
+        # further south than the upper corners of the stair outlines.
+        lanes=(-4.74,3.69)
+        walk=union_all([box(-5.85,-22.98,4.14,-16.84),
+                        box(-7.78,-23.19,6.52,-22.02),
+                        box(-4.30,-12.12,3.24,-11.79),
+                        *(box(x-.665,-17.63,x+.665,-11.79) for x in lanes)])
+        # The pavement sits up to 53 cm above the adjoining terrain. Bring
+        # every exposed edge down in short courses, and ease the two service
+        # paths into the street with inset slopes between the stone shoulders.
+        ramp_top,ramp_foot=-12.23,-11.77
+        half=.26
+        cuts=union_all([box(x-half,ramp_top,x+half,-11.5) for x in lanes])
+        for distance,height in ((.15,.017),(.075,.035),(0,grade)):
+            edge=walk.buffer(distance,join_style="mitre").difference(cuts)
+            self.solid(edge,-.006,height,"stone","paving" if not distance else "wornstep")
+        for x in lanes:
+            ramp=box(x-half,ramp_top,x+half,ramp_foot)
+            def ramp_height(px,z):
+                return grade-(grade-.0245)*(z-ramp_top)/(ramp_foot-ramp_top)
+            self.flat(ramp,ramp_height,"paving")
+            # Close the exposed downstand without a paper-thin floating lip.
+            self.face("stone",[(x-half,ramp_foot,-.006),(x+half,ramp_foot,-.006),
+                              (x+half,ramp_foot,.0245),(x-half,ramp_foot,.0245)])
             for s in (-1,1):
                 self.block(x+s*.286,-14.71,.045,5.54,grade,grade+.001,"wornstep")
         for x in (-3.81,-2.24,-.54,1.16,2.73):
@@ -418,7 +435,9 @@ class Architecture:
             self.block(-.54,z+.034,6.985,.012,y,y+.001,"wornstep")
             for i in range(18):
                 self.block(-3.86+i*.39,z,.0013,.064,y,y+.0006,"seam")
-        self.block(-.54,-22.55,6.68,.55,.003,.178,"stone")
+        # One supported slab from the ninth step to the glass line. Two
+        # overlapping coplanar floors used to leave a notch under the piers.
+        self.solid(box(-3.93,-23.05,2.84,-22.299),MUSEUM_BASE,.178,"basalt","floor")
         for s in (-1,1):
             for j in range(9):
                 y=grade+.014*(j+1)
@@ -491,6 +510,9 @@ class Architecture:
             strip(0,1,top-.083,top-.052,.013,"seam")
             strip(0,1,top-.052,top,.016,"sill")
         self.report["entryRevision"]=3
+        self.report["museumGroundContact"]={"footing":MUSEUM_BASE,"apron":grade,
+                                           "ramps":len(lanes),"pylons":4}
+        self.report["estimatedDetails"].append("Museum foundation stones and service path grade transitions")
         self.report["estimatedDetails"].append("Museum forecourt step spacing, flanking windows, tree beds and trim")
 
     def museum_outer_stairs(self, pieces):

@@ -326,6 +326,8 @@ def landscape():
                                                                      oldtown,districts["science-forecourt"]])))
         walks=union_all(sidewalk_candidates).intersection(near).difference(union_all([deck,water,frontage,detail.pit]))
         solid(walks,-.012,.034,"curb","sidewalk")
+        from plaza_approach import build_approach
+        report["plazaApproaches"]=build_approach(model,plaza,deck,water,frontage)
         report["groundRevision"]=1
         report["streetContact"]={"roadTops":{"path":.024,"primary":.020,"street":.019},
                                  "roadBottom":-.012,"sidewalkArea":round(walks.area,2)}
@@ -685,6 +687,9 @@ def city():
         if plaza.covers(p):
             counts["plazaFeatures"]+=1
             continue
+        if args.detail and b["id"] in THEATRE_PARTS:
+            counts["theatreParts"]+=1
+            continue
         if args.detail and b["id"] in TOWERS:
             south_elevation(detail,b["id"],g,top)
             counts["southTowers"]+=1
@@ -764,6 +769,7 @@ def city():
         detail.stadium()
         detail.chengdu_museum()
         detail.sichuan_library()
+        grand_theatre(detail)
     else:
         steps()
         museum()
@@ -935,7 +941,10 @@ if __name__=="__main__":
         sys.path.insert(0,str(Path(__file__).parent))
         from chengdu_architecture import Architecture
         from tianfu_details import TOWERS, south_elevation, south_podium
+        from grand_theatre import THEATRE_PARTS, grand_theatre
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
+        VIEWS["grand-theatre"]=(21,-15,18,-48,12,(1700,1000))
+        detail.near_views["grand-theatre"]=((10.5,-6.05,.63),(21.0,-15.0,1.74),36)
     roads=landscape()
     city()
     planting(roads)

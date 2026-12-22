@@ -98,6 +98,28 @@ test('the four museum outer stair joints allow crossing both ways without a jump
   assert.equal(nav.canStand(core.x,core.z),false,'central structure remains solid');
 });
 
+test('the plaza deck connects to the carriageway at seven previously blocked approaches',()=>{
+  const crossings=[... [.54,1.44,4.14,6.84,8.64,11.34].map(x=>[[x,9.75],[x,11.12]]),
+    [[13.28,-7.76],[13.66,-8.24]]];
+  for(const [a,b] of crossings){
+    assert.ok(nav.canTraverse(point(a),point(b)),`Exit from ${a} to ${b}`);
+    assert.ok(nav.canTraverse(point(b),point(a)),`Return from ${b} to ${a}`);
+  }
+});
+
+test('museum street ramps and the upper stair connection work without jumping',()=>{
+  const crossings=[[-4.74,-11.04,-21.25],[3.55,-11.04,-21.25],[-3.68,-17.85,-17.36],[-1.32,-17.78,-17.03]];
+  for(const [x,lo,hi] of crossings){
+    const a=point([x,lo]),b=point([x,hi]);
+    assert.ok(nav.canTraverse(a,b),`Crossing x=${x}, z=${lo} to ${hi}`);
+    assert.ok(nav.canTraverse(b,a),`Return x=${x}`);
+  }
+  const stairs=point([-3.68,-17.36]);
+  assert.ok(nav.groundHeight(stairs.x,stairs.z)> .57);
+  const poster=point([-.54,-14.4]);
+  assert.equal(nav.canStand(poster.x,poster.z),false);
+});
+
 test('stadium forecourt connects to every exterior tread and stops at the closed doors',()=>{
   const start=point([10.3,-44]);
   const turn=point([10.3,-51.2]);

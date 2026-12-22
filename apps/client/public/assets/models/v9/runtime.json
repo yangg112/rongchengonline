@@ -253,9 +253,9 @@
         54.54999923706055,
         1.940000057220459
       ],
-      "bytes": 3725136,
-      "meshes": 31,
-      "triangles": 183594
+      "bytes": 3735104,
+      "meshes": 46,
+      "triangles": 179688
     },
     "block-3-2": {
       "bounds": [
@@ -275,9 +275,9 @@
         508.0,
         434.0
       ],
-      "bytes": 805600,
-      "meshes": 15,
-      "triangles": 25727
+      "bytes": 818972,
+      "meshes": 17,
+      "triangles": 25999
     },
     "tianfu": {
       "bytes": 3313140,
@@ -293,16 +293,16 @@
       ]
     },
     "museum": {
-      "bytes": 1791640,
-      "meshes": 32,
-      "triangles": 73409,
+      "bytes": 1810540,
+      "meshes": 33,
+      "triangles": 74303,
       "normalMappedMaterials": 8,
       "textureMaps": 22,
       "bounds": [
         -9.299034118652344,
         -33.18999481201172,
         8.289897918701172,
-        -11.649999618530273
+        -11.640000343322754
       ]
     },
     "stadium": {

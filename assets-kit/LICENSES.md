@@ -102,11 +102,20 @@ Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia
 
 - The v9 articulated scooter has its own [Blender generator and atlas](../scripts/blender/build-v9-scooter.py). Runtime path: `apps/client/public/assets/models/v9/scooter.glb`. No third-party assets are embedded. SHA-256: `0c8f92e5c32384c5f6a5bf619fc3e4c7892b7829df15da58d82e1a7cc9f62112`.
 
-## Original v9 science museum south facade · r8
+## Original v9 science museum south facade · r9
 
 - Source: [science_facade.py](../scripts/blender/science_facade.py) and [chengdu_architecture.py](../scripts/blender/chengdu_architecture.py). Runtime path: `apps/client/public/assets/models/v9/museum.glb`.
 - Original geometry and materials use the already registered front and angled views for private comparison. No reference pixels or third-party models are embedded. The facade height and details remain photo estimates.
-- SHA-256: `7fe8a7f6fe797f1b7456de41904b30e1973b81d89a24b712ff929674211103df`.
+- Grounded plinths, side returns and the two street approaches are included in `museum.glb`. SHA-256 `fb38ad2a274dd306cef8b527935eb34f20fd96fc81e21c76ac885ba795bf17af`.
+
+## Sichuan Grand Theatre and plaza approaches · r9
+
+- The RongchengOnline project created the geometry and procedural materials in [grand_theatre.py](../scripts/blender/grand_theatre.py) and [plaza_approach.py](../scripts/blender/plaza_approach.py). The [BBBike extract](https://extract.bbbike.org/) and v9 layers use © OpenStreetMap contributors data under ODbL 1.0. Building way 815834575 and roof way 1395761569 provide identity, outlines and nominal height tags. These heights have no survey verification. Facade dimensions are estimated. East and north elevations remain simplified.
+- [Sichuan Grand Theatre, 2024-07-23](https://commons.wikimedia.org/wiki/File:四川大剧院_2024-07-23.jpg) by xiquinhosilva, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), is already registered as `references/private/v9-architecture/r7/65.jpg`. It informed the south and west exterior forms only. The build and review screenshots contain no source photograph pixels.
+- Generated client files in `apps/client/public/assets/models/v9/` (SHA-256)
+  - `block-3-1.glb` (whole chunk including the theatre) `0ae748e358eafaad9ad04e39399c4d580bd5f40902cf00a6da9c7cd98fd94bc0`
+  - `ground.glb` (plaza approaches) `c263a791a2827799da936bc2cf7a4ce8e99b7bbc557c051bbabe3cef31a78417`
+  - `navigation.bin` (walkable grid) `857b57faa641ab1a3fe7f41f2fd640dcaf6a2650f77d0f13273feaf1b0444af8`
 
 The v9 starter bicycle is an original project asset. [The Blender script](../scripts/blender/build-v9-bicycle.py) and [mesh helper](../scripts/blender/vehicle_mesh.py) generate the articulated model and its enamel-and-steel atlas. [Runtime GLB](../apps/client/public/assets/models/v9/bicycle.glb). SHA-256 is recorded in the data manifest. No third-party mesh or imagery is embedded.
 

@@ -367,18 +367,37 @@
       "access": "Generated locally with Blender; no third-party imagery or mesh used."
     },
     {
-      "id": "rongcheng-v9-museum-r8",
+      "id": "rongcheng-v9-grand-theatre-r9",
       "category": "original-asset",
-      "name": "Sichuan Science and Technology Museum south facade r8",
+      "name": "Sichuan Grand Theatre within the v9 northeast plaza chunk",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/grand_theatre.py",
+      "author": "RongchengOnline project",
+      "license": "Original project geometry and procedural materials. ODbL-1.0 for the OSM-derived database.",
+      "intendedUse": "Reconcile eight overlapping records as one exterior. OSM way 815834575 names the theatre. Roof way 1395761569 gives nominal height tags, not survey measurements. The registered r7/65.jpg by xiquinhosilva informed the south and west facade form only. No photograph pixels embedded. Details and dimensions estimated, east and north simplified.",
+      "downloadPath": [
+        "scripts/blender/grand_theatre.py",
+        "apps/client/public/assets/models/v9/block-3-1.glb"
+      ],
+      "sha256": "0ae748e358eafaad9ad04e39399c4d580bd5f40902cf00a6da9c7cd98fd94bc0",
+      "hashScope": "Entire block-3-1.glb chunk",
+      "relatedSourceIds": ["chengdu-v9-plaza-detail-r7", "bbbike-extract", "osm-openfreemap-v8", "chengdu-v9-procedural-surfaces"],
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+      "status": "generated-and-used"
+    },
+    {
+      "id": "rongcheng-v9-museum-r9",
+      "category": "original-asset",
+      "name": "Sichuan Science and Technology Museum south facade and grounded approaches r9",
       "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/science_facade.py",
       "author": "RongchengOnline project",
       "license": "Original project geometry and materials. No reference image pixels embedded.",
       "intendedUse": "V9 plaza museum facade, windows, recessed doors and column capitals. Exterior-only reconstruction. Vertical dimensions are photo estimates.",
       "downloadPath": [
         "scripts/blender/science_facade.py",
+        "scripts/blender/chengdu_architecture.py",
         "apps/client/public/assets/models/v9/museum.glb"
       ],
-      "sha256": "7fe8a7f6fe797f1b7456de41904b30e1973b81d89a24b712ff929674211103df",
+      "sha256": "fb38ad2a274dd306cef8b527935eb34f20fd96fc81e21c76ac885ba795bf17af",
       "relatedSourceIds": ["chengdu-v9-plaza-detail-r7", "chengdu-v9-public-architectural-comparisons"],
       "status": "generated-and-used"
     },

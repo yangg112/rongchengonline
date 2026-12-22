@@ -173,6 +173,17 @@ if build.get("groundRevision")==1:
             return point is not None and .0001 < center.z-point.z < .0003
         count("seatedPaint",(seated_mark(face.center) for obj in scene.objects if obj.type=="MESH"
                              and obj.active_material.name=="roadpaint" for face in obj.data.polygons))
+    if build.get("plazaApproaches"):
+        aprons=[BVHTree.FromObject(obj,depsgraph) for obj in scene.objects
+                if obj.type=="MESH" and obj["layer"]=="03 | Tianfu Square approaches"
+                and obj.active_material.name=="sidewalk"]
+        def plaza_grade(x):
+            edge=10+(13.2-x)*.20/26.55
+            points=[(edge+d,max((p.z for tree in aprons
+                      if (p:=tree.ray_cast(Vector((x,-edge-d,.16)),Vector((0,0,-1)),.17)[0]) is not None),
+                      default=-1)) for d in (.075,.126)]
+            return .046<points[1][1]<points[0][1]<.067
+        count("plazaSouthApproachSlope",(plaza_grade(x) for x in (.54,1.44,4.14,6.84,8.64,11.34)))
     def rooted(record):
         group,x,z,base,support,_=record
         origin=Vector((x,-z,base-.015))
@@ -265,6 +276,53 @@ if "streetProbes" in build:
         count("museumCapitals",(nearest_hit("06",[(x+.106,-22.08,1.809),(x+.106,-22.53,1.809)]) is not None
                                 and nearest_hit("06",[(x+.106,-22.08,1.477),(x+.106,-22.53,1.477)]) is None
                                 for x in centre))
+    if build.get("museumGroundContact"):
+        # Test the actual footing material a few centimetres above the paving.
+        # A roof hit, an intersecting stair or a slab running beneath a gap
+        # must not pass this horizontal probe of each visible wall face.
+        basalt=[BVHTree.FromObject(o,depsgraph) for o in scene.objects
+                if o.type=="MESH" and o["layer"][:2]=="06" and o.active_material.name=="basalt"]
+        def footing(x,z,dx,dz):
+            start=Vector((x+dx,-z-dz,.057))
+            end=Vector((x-dx,-z+dz,.057))
+            return any(tree.ray_cast(start,(end-start).normalized(),(end-start).length)[0] is not None
+                       for tree in basalt)
+        piers=((-6.998,-22.390),(-4.244,-22.101),(3.164,-22.227),(5.918,-22.610))
+        count("museumPylonFeet",(footing(x+dx,z,0,.005)
+                                  for x,z in piers for dx in (-.21,0,.21)))
+        count("museumPylonReturns",(footing(x+sign*.344,z-.108,.012,0)
+                                     for x,z in piers for sign in (-1,1)))
+        count("museumWingSkirts",(footing(x,z,0,.012) for x,z in (
+            (-6.315,-22.688),(-5.645,-22.688),(-4.975,-22.688),
+            (3.895,-22.853),(4.565,-22.875),(5.235,-22.898))))
+        count("museumFrontApproach",(abs(entry_height(x,-12.23+.046*j,.12)-(.052-.00275*j))<.001
+                                      for x in (-4.74,3.69) for j in range(1,10)))
+        count("museumRearApproach",(abs(entry_height(x,z,.12)-.052)<.001 for x,z in (
+            (-3.51,-17.42),(-1.32,-17.12),(.57,-17.15),(-5.75,-22.6),(4.58,-22.65))))
+    if "grandTheatre" in build:
+        # Probe the saved roof and recesses independently of generated face counts.
+        unit = manifest["meta"]["gameUnitsPerGroundMetre"]
+        def theatre_height(x, z):
+            distance = nearest_hit("04", [(x, z, 5), (x, z, 0)])
+            return 5 - distance if distance is not None else 0
+
+        def pitched_south(x):
+            rise = [theatre_height(x, z) for z in (-13.60, -13.91, -14.33, -14.66)]
+            return all(v > u for u, v in zip([30 * unit, *rise], rise)) and rise[-1] < 38 * unit
+
+        def theatre_recess(x):
+            depth = nearest_hit("04", [(x, -12.8, 1.42), (x, -14.1, 1.42)])
+            if depth is None:
+                return 0
+            # Interpolate along the slanted south facade between its OSM corners.
+            return depth - (13.31 - 12.8 + .25 * (x - 17.5) / 9.90)
+
+        count("theatreCap", (abs(theatre_height(x, z) - (38 * unit + .055)) < .001
+                             for x, z in ((20, -15.45), (22, -16), (25, -16))))
+        count("theatreSlope", (pitched_south(x) for x in (19.4, 20.6, 21.6, 22.9, 24.9)))
+        count("theatreGlass", (.26 < theatre_recess(x) < .32 for x in (17.89, 17.96, 18.05, 26.81)))
+        count("theatreScreen", (.06 < theatre_recess(x) < .15 for x in (18.58, 19.76, 20.67, 21.57)))
+
     if "museumNorthWing" in build:
         wing=build["museumNorthWing"]
         def recessed(ray):

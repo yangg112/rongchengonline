@@ -12,6 +12,9 @@ from shapely.geometry import box
 CENTRE = -.54
 EAVES = 2.77
 CAP = 3.17
+# The paving around the museum ends at the service paths. The outer piers
+# and both return walls also touch the lower terrain and need full footings.
+FOUNDATION = -.012
 # Five columns on either side of the slightly broader central opening.
 COLS = sorted(CENTRE + side * (.4025 + i * .67) for side in (-1, 1) for i in range(5))
 BAYS = [(x+y)*.5 for x, y in zip(COLS, COLS[1:])]
@@ -105,10 +108,34 @@ def entrance(a):
             a.block(x,-22.671,.024,.01,y,y+.102,"seam")
 
 
+def tower(a, x, front_z):
+    z = front_z-.434
+    # Dressed stone over a continuous dark footing. Carry both courses
+    # around the returns so a view along the wing never sees under the pier.
+    a.block(x,z,.688,.902,FOUNDATION,.068,"basalt")
+    a.block(x,z,.676,.89,.068,.193,"granite")
+    a.block(x,z,.684,.898,.193,.204,"redstone")
+    a.block(x,z,.668,.868,.204,2.944,"gallery")
+    for side in (-1,1):
+        a.block(x+side*.319,front_z,.021,.028,.204,2.944,"sill")
+        a.block(x+side*.338,z,.002,.889,.128,.13,"granitejoint")
+        for offset in (-.276,-.092,.092,.276):
+            a.block(x+side*.338,z+offset,.002,.002,.068,.193,"granitejoint")
+    a.block(x,z+.445,.676,.002,.128,.13,"granitejoint")
+    for offset in (-.169,0,.169):
+        a.block(x+offset,z+.445,.002,.002,.068,.193,"granitejoint")
+    a.block(x,z,.675,.875,2.944,3.054,"granite")
+    a.block(x,z,.573,.83,3.054,CAP,"granite")
+
+
 def south_elevation(a, front, recess):
     # Three visible storeys on each wing, then the continuous top storey.
     lower = front.difference(recess)
-    level = .05
+    # Only the open portico has a high landing. Along the wings a projecting
+    # stone course closes the former air gap below the tiled window wall.
+    a.solid(lower.buffer(.012,join_style="mitre"),FOUNDATION,.103,"basalt")
+    a.solid(lower.buffer(.019,join_style="mitre"),.103,.117,"wornstep")
+    level = .117
     for low in (.223,.83,1.437):
         a.solid(lower,level,low,"gallery")
         level = low+.397
@@ -127,19 +154,14 @@ def south_elevation(a, front, recess):
     # pylons carry a two-part stone cap beyond the eaves.
     for x in (*COLS,-5.98,-5.31,4.23,4.9):
         z = face_z(x)
-        low = 2.068 if x in COLS else .18
+        low = 2.068 if x in COLS else .117
         a.block(x,z,.091,.081,low,2.52,"gallery")
         a.block(x,z+.016,.095,.062,2.515,2.653,"granite")
     for sign in (-1,1):
         for offset,z in ((3.704,-22.19),(6.458,-22.526)):
             x = CENTRE+sign*offset
             front_z = z-.017*x
-            a.block(x,front_z-.434,.668,.868,.07,2.944,"gallery")
-            a.block(x,front_z-.434,.676,.89,.07,.204,"granite")
-            for side in (-1,1):
-                a.block(x+side*.319,front_z,.021,.028,.205,2.944,"sill")
-            a.block(x,front_z-.434,.675,.875,2.944,3.054,"granite")
-            a.block(x,front_z-.434,.573,.83,3.054,CAP,"granite")
+            tower(a,x,front_z)
     entrance(a)
     a.report["museumSouthElevation"] = {
         "estimated": True, "columns":len(COLS), "casements":len(BAYS)+4*len(WINGS),
