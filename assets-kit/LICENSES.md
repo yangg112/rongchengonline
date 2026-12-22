@@ -102,19 +102,41 @@ Potential providers such as ambientCG, Kenney, Quaternius, Poly Pizza, Wikimedia
 
 - The v9 articulated scooter has its own [Blender generator and atlas](../scripts/blender/build-v9-scooter.py). Runtime path: `apps/client/public/assets/models/v9/scooter.glb`. No third-party assets are embedded. SHA-256: `0c8f92e5c32384c5f6a5bf619fc3e4c7892b7829df15da58d82e1a7cc9f62112`.
 
+## Chunxi Road pedestrian street and surrounding blocks · r12
+
+RongchengOnline authored the [street](../scripts/blender/chunxi_street.py), [shopfronts](../scripts/blender/chunxi_storefronts.py), [eight adjoining buildings’ facades](../scripts/blender/chunxi_neighbors.py) and [street furniture](../scripts/blender/chunxi_public.py). The [playable export](../scripts/blender/export-chengdu-playable.py) uses existing v9 data from © OpenStreetMap contributors · OpenMapTiles / OpenFreeMap and [BBBike](https://extract.bbbike.org/). The derived database retains [ODbL 1.0](https://www.openstreetmap.org/copyright). Heights, exterior details and furniture placement have no independent survey verification.
+
+The [poster and retail atlas generator](../tools/maps/chunxi_prints.py) draws original mountain, brocade and floral motifs, ten fictional shop names and five window backdrops with procedural lighting. The contact mask follows building outlines and the generated street geometry. The [lettering pipeline](../tools/maps/prepare-v9-surfaces.py) uses the existing [Noto Sans SC](https://github.com/notofonts/noto-cjk) subset by Noto CJK project contributors under SIL OFL 1.1. The project added no external assets. Private street photographs served only as local geometry references. No private image pixels, logos or real shop signs enter the assets.
+
+The [Blender exporter](../scripts/blender/export-chengdu-playable.py) reserves navigation cells at lamp footings while leaving the space under the pendants clear. Its SHA-256 with LF line endings is `ca0ac826d87ab9ef2b50bec05a728ae2d0da75e31eb8a61a66ef49f9ba71506b`.
+
+The [source manifest](../data-sources-manifest.json) lists these project files under `rongcheng-v9-chunxi-r12`. Paths below are relative to `apps/client/public/assets/models/v9/`. SHA-256 values cover full binary files or UTF-8 text normalized to LF.
+
+| Client file | Purpose | SHA-256 |
+| --- | --- | --- |
+| `chunxi-ifs.glb` | Chunxi shopfronts, window displays, street furniture, nearby facades and IFS | `a9e441ee7f4c2419f88ff46e222f61dfc97f4e07b27d56a83a19e2da171ad0b5` |
+| `block-4-2.glb` | Western approach and registered building shells | `44711dacb965482a73d85913ff76f187b9e7be928e0cbc6228026cb62cc07539` |
+| `block-5-2.glb` | Eastern street context and registered building shells | `f6ee21480a371b9742a66ef70b9343b89fff374a54c9be5c7acd3f53cf07c86b` |
+| `ground.glb` | South pedestrian street paving and adjoining street surfaces | `b97568f5de1282d6f1ac2bb48a54d91167bc60dcfaeed4d7baaf9c831d72b67e` |
+| `navigation.bin` | Walkable surface and collision grid | `758f19737bb3ce9d1aab41afc5a2471c4af90c3cf4ea3a42e109b0798fe7e145` |
+| `runtime.json` | Streaming metadata, chunk sizes and entrance approaches | `2f4c8fa17a28af7b9345c6d88ac92069538d58275cd3e350b85c2e3b4814eef7` |
+| `surfaces/07672219695e1a669307069e.png` | 2048 × 384 contact shadow mask from the street plan and generated meshes | `07672219695e1a669307069ed52cb7650b4c7238cec46c0d1e69a5ef8939e429` |
+| `surfaces/6f65ba5a53c587ce3f37e673.jpg` | 1920 × 960 illustrated atlas for three fictional shop posters | `6f65ba5a53c587ce3f37e6737c01a872aae3ff6a69fd33ed79a59ac63454f9b9` |
+| `surfaces/a7b263131b88561eb6e5b62a.jpg` | 2048 × 1024 atlas with ten fictional shop names in Noto Sans SC and five procedurally lit window backdrops | `a7b263131b88561eb6e5b62ae32f7bf7bbe0bd6be20492fbd5508af291f1137c` |
+
 ## Street finish and route guidance · r11
 
 RongchengOnline authored the [Blender street finish](../scripts/blender/chengdu_road_finish.py) and [ground export](../scripts/blender/export-chengdu-playable.py). The 1024 × 1024 asphalt albedo uses procedural noise. The markings, edge bands and drainage grates are visual estimates. No private photographs, map imagery or third-party textures were used to generate these additions.
 
-The [road data generator](../tools/maps/prepare-v9-route-roads.mjs) selects 112 named and 555 other surface segments from the existing [v9 road layer](../data/processed/chengdu-core-v9/roads.json). The layer comes from © OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the [OSM attribution](https://www.openstreetmap.org/copyright) with the derived data. Local game units and estimated road widths support in-game routing. The existing collision grid remains unchanged.
+The [road data generator](../tools/maps/prepare-v9-route-roads.mjs) selects 112 named and 555 other surface segments from the existing [v9 road layer](../data/processed/chengdu-core-v9/roads.json). The layer comes from © OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the [OSM attribution](https://www.openstreetmap.org/copyright) with the derived data. Local game units and estimated road widths support in-game routing. The r11 road finish kept the existing collision grid. The r12 entry covers the revised grid.
 
 The [source manifest](../data-sources-manifest.json) lists these sources under `rongcheng-v9-roads-r11`. The district file list under `rongcheng-v9-chengdu-museum-chunxi-r10` carries the updated shared ground and runtime digests. SHA-256 values cover whole files with LF normalization for UTF-8 text.
 
 | File | Purpose | SHA-256 |
 | --- | --- | --- |
-| `apps/client/public/assets/models/v9/ground.glb` | Street surfaces and markings | `ed46589fb00b5672738c6f35373e12c6ba1de0dc878f92fe7044dcedb8b9274b` |
+| `apps/client/public/assets/models/v9/ground.glb` | Street surfaces and markings | `b97568f5de1282d6f1ac2bb48a54d91167bc60dcfaeed4d7baaf9c831d72b67e` |
 | `apps/client/public/assets/models/v9/surfaces/53b2898c9f70a68ce477ee1f.jpg` | Original asphalt albedo | `53b2898c9f70a68ce477ee1fbe6c697b14b21ec57332a388b6e80959279ba3a8` |
-| `apps/client/public/assets/models/v9/runtime.json` | Shared district metadata | `a7623e28bd9d1518c2c549c7b6f0cc236baf47e9f908aa35bd307780e645d8f6` |
+| `apps/client/public/assets/models/v9/runtime.json` | Shared district metadata | `2f4c8fa17a28af7b9345c6d88ac92069538d58275cd3e350b85c2e3b4814eef7` |
 | `apps/client/src/simulation/v9-route-roads.ts` | Game-space route lines, estimated widths and names | `b51e382c71901671fc4f4eeb7fae7ed78486a03b9c51c9a3516ddb8453eed1a5` |
 
 ## Chengdu Museum, its neighbors and Chunxi Road · r10
@@ -125,13 +147,13 @@ RongchengOnline authored the exterior geometry and procedural materials in [chen
 - The Commons entries above for `r5-cdm-0.jpg`, `r5-cdm-7.jpg`, `r5-cdm-8.jpg`, `r5-cdm-18.jpg`, `r7/81.jpg` and `r7/100.jpg` informed the bronze screen, entrance, rooflights and neighboring silhouettes. Hidden elevations and facade dimensions are estimates.
 - The user supplied eight IFS model images from an external folder without a public URL. Original authors and redistribution licenses are unknown. The files stay outside the repository. The street-photo sets `02_春熙路商业街` and `08_春熙路IFS与熊猫` remain under `references/private/moodboard/`. All are limited to private comparisons of facade proportions, glazing, canopies, projecting cases and roof planting. No upload, texture use or redistribution is authorized.
 
-The [source manifest](../data-sources-manifest.json) records the eight attachment digests under `private-ifs-model-views-r10` and the r10d export under `rongcheng-v9-chengdu-museum-chunxi-r10`. The following SHA-256 values cover whole client files in `apps/client/public/assets/models/v9/`. The west blocks contain Chengdu Museum. The unchanged `museum.glb` contains the Sichuan Science and Technology Museum.
+The [source manifest](../data-sources-manifest.json) records the eight attachment digests under `private-ifs-model-views-r10` and the shared r10d export with r11 and r12 updates under `rongcheng-v9-chengdu-museum-chunxi-r10`. The following SHA-256 values cover whole client files in `apps/client/public/assets/models/v9/`. The west blocks contain Chengdu Museum. The unchanged `museum.glb` contains the Sichuan Science and Technology Museum.
 
 | Client file | Contents | SHA-256 |
 | --- | --- | --- |
 | `block-2-1.glb` | Northern museum exterior and context | `9cc8aa15b20e3d1a1d39505ce955d452e7f8df471b701489c6e82ad19fbb388f` |
 | `block-2-2.glb` | Museum entrance, west and south neighbors and connector | `3ac93140956c8ee78034ef77bd75cff8c85f664b55c38f64668f8d809ef8d2d5` |
-| `chunxi-ifs.glb` | IFS and the Chunxi pedestrian storefronts | `a0f3235f362d2e2d085619a94c4dbd342599d4beb94556746b17953d1bfb493f` |
+| `chunxi-ifs.glb` | IFS and the Chunxi pedestrian storefronts | `a9e441ee7f4c2419f88ff46e222f61dfc97f4e07b27d56a83a19e2da171ad0b5` |
 
 ## Original v9 science museum south facade · r9
 

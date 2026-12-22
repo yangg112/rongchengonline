@@ -103,17 +103,42 @@ fronts=[
     ((129.15,26.04),(124.45,23.44),6),
     ((121.25,18.89),(129.8,23.64),10),
 ]
-check("registeredBays",report["chunxiStreet"]["bays"]==sum(n for _,_,n in fronts))
+lit=report["chunxiStreet"].get("retailPanels")
+hidden=2 if lit else 0
+check("registeredBays",report["chunxiStreet"]["bays"]==sum(n for _,_,n in fronts)-hidden)
+returns=[
+    ((120.95,17.94),(121.25,18.89),1),
+    ((129.8,23.64),(130.9,22.99),1),
+    ((130.9,22.99),(131.4,23.79),1),
+    ((131.4,23.79),(133.65,19.84),5),
+    ((129.45,26.89),(129.15,26.04),1),
+    ((127.3,30.74),(129.45,26.89),4),
+]
+if lit:
+    fronts.extend(returns)
 for start,end,count in fronts:
     wall,length=baseline(start,end)
     for i in range(count):
         u=length*(i+.5)/count
+        if count==7 and i>=count-hidden:
+            check("noHiddenCanopy",cast(wall(u,-.14,.45),wall(u,-.14,.36),
+                  "11 | Chunxi IFS",{"atrium"})==float("inf"))
+            continue
         probe("shopCanopy",wall(u,-.14,.45),wall(u,-.14,.36),
               "11 | Chunxi IFS",{"atrium"},.038)
         pane=length*i/count+.105
         probe("warmWindow",wall(pane,-.17,.18),wall(pane,.01,.18),
-              "11 | Chunxi IFS",{"ifs-warm"},.123)
-    if count>2:
+              "11 | Chunxi IFS",{"chunxi-retail" if lit else "ifs-warm"},.123)
+        if lit:
+            probe("glassFront",wall(pane,-.17,.18),wall(pane,.01,.18),
+                  "11 | Chunxi IFS",{"chunxi-display"},.057)
+            probe("shopSill",wall(pane,-.17,.048),wall(pane,.01,.048),
+                  "11 | IFS shell",{"basalt"},.056)
+    if count in (7,6,10):
+        if report.get("chunxiReturns"):
+            u=length*{7:.515,6:.786,10:.848}[count]
+            probe("mountedPrint",wall(u,-.32,.8),wall(u,.01,.8),
+                  "11 | Chunxi IFS",{"chunxi-print"},.169)
         for side in (-1,1):
             u=length*.23
             probe("bladeSign",wall(u+side*.10,-.184,.93),wall(u,-.184,.93),
@@ -125,5 +150,26 @@ for j in range(15):
     probe("pedestrianStone",axis(u,0,.15),axis(u,0,0),"03 | Streets",{"stone"},.122)
 for offset in (-.16,0,.16):
     check("unobstructedLane",cast(axis(.8,offset,.095),axis(length-.8,offset,.095))==float("inf"))
+if report.get("chunxiReturns"):
+    corners=report["chunxiReturns"]
+    check("shopCorners",corners["bays"]==13 and corners["elevations"]==6)
+    neighbors=report["chunxiNeighbors"]["buildings"]
+    check("shopNeighbors",len({b["id"] for b in neighbors})==8
+          and sum(b["facades"] for b in neighbors)==47 and sum(b["shops"] for b in neighbors)==31)
+    counts={"chunxi-display":2*(38-hidden),"chunxi-print":3,"chunxi-contact":None}
+    if lit:
+        counts["chunxi-retail"]=108
+    for key,n in counts.items():
+        meshes=[o.data for o in pieces if o.active_material.name==key]
+        check("panels-"+key,meshes and (n is None or sum(len(m.polygons) for m in meshes)==n))
+        if key!="chunxi-display":
+            check("mapped-"+key,all(m.uv_layers.active for m in meshes))
+    furniture=report["chunxiPublic"]["items"]
+    check("streetFurniture",len(furniture)==15)
+    for item in furniture:
+        x,z=item["xz"]
+        top={"lamp":.127,"sign":.308,"treeBed":.076,"planter":.076}[item["item"]]
+        probe("base-"+item["item"],(x,z,.4),(x,z,0),"11 | IFS forecourt",None,.4-top)
+        probe("pavementBelow",(x,z,.10),(x,z,0),"03 | Streets",{"stone"},.072)
 print(json.dumps({"chunxiIFS":dict(hits),"checks":sum(hits.values()),
                   "triangles":sum(len(o.data.loop_triangles) for o in pieces)}))

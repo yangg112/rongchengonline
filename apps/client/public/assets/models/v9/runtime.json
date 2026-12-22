@@ -377,9 +377,9 @@
         117.37010955810547,
         49.540000915527344
       ],
-      "bytes": 1984720,
+      "bytes": 1980304,
       "meshes": 33,
-      "triangles": 131167
+      "triangles": 130937
     },
     "block-4-3": {
       "bounds": [
@@ -432,9 +432,9 @@
         172.0428924560547,
         49.9900016784668
       ],
-      "bytes": 1725108,
+      "bytes": 1541736,
       "meshes": 40,
-      "triangles": 93503
+      "triangles": 80289
     },
     "block-5-3": {
       "bounds": [
@@ -509,9 +509,9 @@
         508.0,
         434.0
       ],
-      "bytes": 1477228,
-      "meshes": 19,
-      "triangles": 53697
+      "bytes": 1472860,
+      "meshes": 17,
+      "triangles": 53655
     },
     "tianfu": {
       "bytes": 3313140,
@@ -579,14 +579,14 @@
       ]
     },
     "chunxi-ifs": {
-      "bytes": 2289524,
-      "meshes": 68,
-      "triangles": 100163,
-      "normalMappedMaterials": 12,
-      "textureMaps": 28,
+      "bytes": 3777436,
+      "meshes": 89,
+      "triangles": 165438,
+      "normalMappedMaterials": 14,
+      "textureMaps": 34,
       "bounds": [
-        118.73043823242188,
-        11.147359848022461,
+        113.17754364013672,
+        9.38061237335205,
         155.06654357910156,
         41.80665588378906
       ]
@@ -594,5 +594,5 @@
   },
   "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
   "modelEvidence": "v9 registered footprints, rooted streets, Chengdu Museum frontage and neighbors, Chunxi IFS exterior with estimated facade details",
-  "textureBytes": 16530369
+  "textureBytes": 17514945
 }

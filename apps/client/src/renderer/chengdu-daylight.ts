@@ -91,6 +91,18 @@ export function finishBronze(geometry:THREE.BufferGeometry,material:THREE.MeshSt
 export function daylightFinish(material:THREE.Material,chunk:string) {
   if (!(material instanceof THREE.MeshStandardMaterial)) return;
   switch (material.name) {
+    case 'chunxi-display':
+    case 'chunxi-contact':
+      material.depthWrite=false;
+      material.forceSinglePass=true;
+      if (material.name==='chunxi-display') material.envMapIntensity=1.35;
+      break;
+    case 'chunxi-green':
+      material.color.set('#447374');
+      material.metalness=.53;
+      material.roughness=.16;
+      material.envMapIntensity=1.05;
+      break;
     case 'plaza-inlay':
       material.color.set('#bdc3c9');
       material.roughness=.87;

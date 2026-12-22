@@ -759,7 +759,7 @@ def city():
             continue
         # Keep each base polygon intact. Setbacks are provisional, never written to v9 footprints.
         terrace = g.buffer(-.24, join_style="mitre") if top>2.9 else None
-        if args.detail and b["id"] in WALK_FRONTS:
+        if args.detail and (b["id"] in WALK_FRONTS or b["id"] in NEIGHBOR_IDS):
             # No artificial setback across the registered shop wall.
             terrace=None
         if terrace is not None and terrace.area>g.area*.42:
@@ -770,7 +770,7 @@ def city():
             solid(g,-.006 if args.detail else .02,top,h["tier"],"porcelain")
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
-        if args.detail and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
+        if args.detail and b["id"] not in NEIGHBOR_IDS and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
                             or (on_approach and top>=.45 and g.area>=.18)):
             def exposed(x,z,upper):
                 # A podium and tower can overlap in plan. Only neighbours
@@ -802,6 +802,7 @@ def city():
         museum_neighbors(detail)
         chunxi_ifs(detail)
         pedestrian_street(detail,layer("roads"))
+        build_neighbors(detail)
     else:
         steps()
         museum()
@@ -976,6 +977,7 @@ if __name__=="__main__":
         from grand_theatre import THEATRE_PARTS, grand_theatre
         from museum_neighbors import NEIGHBOR_PARTS, museum_neighbors
         from chunxi_street import WALK_FRONTS, pedestrian_street
+        from chunxi_neighbors import NEIGHBOR_IDS, build_neighbors
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
         COLORS.update(IFS_COLORS)

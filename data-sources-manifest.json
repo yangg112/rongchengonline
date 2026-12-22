@@ -10,6 +10,107 @@
   },
   "sources": [
     {
+      "id": "rongcheng-v9-chunxi-r12",
+      "category": "generated-art-and-map-data",
+      "name": "Chunxi Road south pedestrian street, adjoining blocks and public space",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chunxi_street.py",
+      "author": "RongchengOnline project",
+      "license": "Project-authored geometry, procedural textures and illustrations. ODbL-1.0 for the OSM-derived database. Noto Sans SC by Noto CJK project contributors under SIL OFL-1.1.",
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+      "intendedUse": "Stream detailed street-facing architecture, street furniture and shop displays into the v9 PC browser game. No new external assets.",
+      "downloadPath": "apps/client/public/assets/models/v9/",
+      "generators": [
+        "scripts/blender/chunxi_street.py",
+        "scripts/blender/chunxi_storefronts.py",
+        "scripts/blender/chunxi_neighbors.py",
+        "scripts/blender/chunxi_public.py",
+        "scripts/blender/chunxi_ifs.py",
+        "scripts/blender/chengdu_architecture.py",
+        "tools/maps/prepare-v9-surfaces.py",
+        "tools/maps/chunxi_prints.py",
+        "scripts/blender/build-chengdu-v9-l1.py",
+        "scripts/blender/export-chengdu-playable.py"
+      ],
+      "relatedSourceIds": [
+        "osm-openfreemap-v8",
+        "bbbike-extract",
+        "noto-sans-sc",
+        "private-street-photo-package",
+        "chengdu-v9-procedural-surfaces",
+        "rongcheng-v9-chengdu-museum-chunxi-r10",
+        "rongcheng-v9-roads-r11"
+      ],
+      "evidence": {
+        "exporter": {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "scripts/blender/export-chengdu-playable.py",
+          "sha256": "ca0ac826d87ab9ef2b50bec05a728ae2d0da75e31eb8a61a66ef49f9ba71506b",
+          "intendedUse": "Export streamed game chunks and the navigation grid. Reserve lamp footing cells so the pole collision does not extend to the overhead pendants."
+        },
+        "plan": "The v9 game-space pedestrian segment road-1002873020-0-9, four adjoining shop footprints and eight surrounding footprints supply the plan. Heights use OSM tags or level estimates. Facade divisions and furniture locations are estimates.",
+        "reference": "The user-provided Chunxi and IFS street photographs were used only for local geometric comparisons. No photos, satellite pixels, trademarks or real shop signs were included.",
+        "artwork": "The project draws ridge, brocade and flower motifs procedurally. The retail atlas combines ten fictional shop names with five procedurally lit backgrounds for books, bags, coffee, ceramics and apparel. Lettering uses the existing Noto Sans SC subset. Contact shading is rasterized from the v9 plan and project geometry."
+      },
+      "hashScope": "Current complete client files, shared with the district entries where indicated. SHA-256 covers binary bytes or UTF-8 text normalized to LF.",
+      "files": [
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chunxi_street.py",
+          "downloadPath": "apps/client/public/assets/models/v9/chunxi-ifs.glb",
+          "intendedUse": "Chunxi shopfronts, window displays, street furniture, nearby facades and IFS",
+          "sha256": "a9e441ee7f4c2419f88ff46e222f61dfc97f4e07b27d56a83a19e2da171ad0b5"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-chengdu-v9-l1.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-4-2.glb",
+          "intendedUse": "Western approach and registered building shells",
+          "sha256": "44711dacb965482a73d85913ff76f187b9e7be928e0cbc6228026cb62cc07539"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/build-chengdu-v9-l1.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-5-2.glb",
+          "intendedUse": "Eastern street context and registered building shells",
+          "sha256": "f6ee21480a371b9742a66ef70b9343b89fff374a54c9be5c7acd3f53cf07c86b"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chunxi_street.py",
+          "downloadPath": "apps/client/public/assets/models/v9/ground.glb",
+          "intendedUse": "South pedestrian street paving and adjoining street surfaces",
+          "sha256": "b97568f5de1282d6f1ac2bb48a54d91167bc60dcfaeed4d7baaf9c831d72b67e"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/navigation.bin",
+          "intendedUse": "Walkable surface and collision grid",
+          "sha256": "758f19737bb3ce9d1aab41afc5a2471c4af90c3cf4ea3a42e109b0798fe7e145"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/runtime.json",
+          "intendedUse": "Streaming metadata, chunk sizes and entrance approaches",
+          "sha256": "2f4c8fa17a28af7b9345c6d88ac92069538d58275cd3e350b85c2e3b4814eef7"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chunxi_street.py",
+          "downloadPath": "apps/client/public/assets/models/v9/surfaces/07672219695e1a669307069e.png",
+          "intendedUse": "2048 × 384 contact shadow mask from the street plan and generated meshes",
+          "sha256": "07672219695e1a669307069ed52cb7650b4c7238cec46c0d1e69a5ef8939e429"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/maps/chunxi_prints.py",
+          "downloadPath": "apps/client/public/assets/models/v9/surfaces/6f65ba5a53c587ce3f37e673.jpg",
+          "intendedUse": "1920 × 960 illustrated atlas for three fictional shop posters",
+          "sha256": "6f65ba5a53c587ce3f37e6737c01a872aae3ff6a69fd33ed79a59ac63454f9b9"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/maps/chunxi_prints.py",
+          "downloadPath": "apps/client/public/assets/models/v9/surfaces/a7b263131b88561eb6e5b62a.jpg",
+          "intendedUse": "2048 × 1024 atlas with ten fictional shop names in Noto Sans SC and five procedurally lit window backdrops",
+          "sha256": "a7b263131b88561eb6e5b62ae32f7bf7bbe0bd6be20492fbd5508af291f1137c"
+        }
+      ],
+      "status": "generated-and-used"
+    },
+    {
       "id": "rongcheng-v9-roads-r11",
       "category": "generated-art-and-map-data",
       "name": "v9 street finish and in-game route preference lines",
@@ -37,7 +138,7 @@
       "evidence": {
         "roadSource": "data/processed/chengdu-core-v9/roads.json",
         "roadSourceSha256": "070701eead8c32af0cb2db7ba32596679c6125b57e4c3f64fea308858f163526",
-        "routeLines": "112 named segments and 555 other segments from surface-grade OSM vector tile lines. Widths are gameplay estimates. The unchanged navigation.bin grid determines traversability.",
+        "routeLines": "112 named segments and 555 other segments from surface-grade OSM vector tile lines. Widths are gameplay estimates. The navigation.bin grid determines traversability.",
         "streetFinish": "A local Blender pass places estimated markings on the existing deck. It projects the Chunxi pedestrian endpoint onto road-737039920-0-14 and the museum entrance onto road-13959373382-0-0. The asphalt albedo uses procedural noise only."
       },
       "hashScope": "Whole binary files or UTF-8 text normalized to LF. The shared ground.glb and runtime.json digests are kept in rongcheng-v9-chengdu-museum-chunxi-r10 alongside the other district assets.",
@@ -93,7 +194,7 @@
         "ifs": "OSM ways 653498824, 653498825, 653498823 and 653498822 give nominal heights of 248, 248, 188 and 198 m. Their source:height tags refer to emporis.com. The podium on way 430060724 has an estimated height of 21 m. Eight external model views inform the facade. Store lettering is fictional and the panda silhouette is original.",
         "limits": "No height has been independently surveyed. Unseen elevations, rooftop features, facade dimensions and planting are estimates."
       },
-      "hashScope": "Selected whole client files from r10d with ground.glb and runtime.json refreshed by rongcheng-v9-roads-r11. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
+      "hashScope": "Current shared client files from r10d, including the r11 road finish and r12 Chunxi revisions. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
       "files": [
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-2-1.glb",
@@ -118,27 +219,27 @@
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-4-2.glb",
           "intendedUse": "Street walls along the playable bicycle approach to Chunxi and IFS",
-          "sha256": "55685632d0d8008476fe6900df308cda6876257305d749aff3403806badff2a7"
+          "sha256": "44711dacb965482a73d85913ff76f187b9e7be928e0cbc6228026cb62cc07539"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-5-2.glb",
           "intendedUse": "Eastern street context",
-          "sha256": "88edb78054e222d4acafdf5f5ab5c035d6ab7f8734b777c7bd5a05b970e722a3"
+          "sha256": "f6ee21480a371b9742a66ef70b9343b89fff374a54c9be5c7acd3f53cf07c86b"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/chunxi-ifs.glb",
           "intendedUse": "IFS, shopfronts and forecourt",
-          "sha256": "a0f3235f362d2e2d085619a94c4dbd342599d4beb94556746b17953d1bfb493f"
+          "sha256": "a9e441ee7f4c2419f88ff46e222f61dfc97f4e07b27d56a83a19e2da171ad0b5"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/ground.glb",
           "intendedUse": "Expanded street surfaces and pedestrian paving with r11 markings and aggregate finish",
-          "sha256": "ed46589fb00b5672738c6f35373e12c6ba1de0dc878f92fe7044dcedb8b9274b"
+          "sha256": "b97568f5de1282d6f1ac2bb48a54d91167bc60dcfaeed4d7baaf9c831d72b67e"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/navigation.bin",
           "intendedUse": "Collision and walkable surface data",
-          "sha256": "7c936ac2baff3fe4d6f41e4f738405677af4af543541f49f940cec07465d29ac"
+          "sha256": "758f19737bb3ce9d1aab41afc5a2471c4af90c3cf4ea3a42e109b0798fe7e145"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/map.svg",
@@ -148,7 +249,7 @@
         {
           "downloadPath": "apps/client/public/assets/models/v9/runtime.json",
           "intendedUse": "Chunk metadata and destination approaches",
-          "sha256": "a7623e28bd9d1518c2c549c7b6f0cc236baf47e9f908aa35bd307780e645d8f6"
+          "sha256": "2f4c8fa17a28af7b9345c6d88ac92069538d58275cd3e350b85c2e3b4814eef7"
         }
       ],
       "status": "generated-and-used"
@@ -896,7 +997,8 @@
         "polyhaven-grey-roof-01",
         "noto-sans-sc",
         "rongcheng-v9-chengdu-museum-chunxi-r10",
-        "rongcheng-v9-roads-r11"
+        "rongcheng-v9-roads-r11",
+        "rongcheng-v9-chunxi-r12"
       ],
       "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
       "status": "used"

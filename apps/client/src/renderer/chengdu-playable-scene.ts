@@ -244,6 +244,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           object.castShadow=!mobile && id!=='ground';
           for (const mat of materials) {
             if (mat.name==='pool' && id==='tianfu') pool=object;
+            if (mat.name==='chunxi-contact' || mat.name==='chunxi-display') object.castShadow=false;
             if (id==='tianfu' && ['patina','brass','gilt','verdigris'].includes(mat.name))
               finishBronze(object.geometry,mat,grain??=plazaMetalGrain());
             if (prepared.has(mat)) continue;

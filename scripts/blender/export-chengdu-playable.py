@@ -275,6 +275,13 @@ stops=[{"position":[1.2,4.0],"name":"中轴小食铺"},
        {"position":[1.2,-2.2],"name":"中轴茶座"}]
 def cell(p):
     return int((p[1]-north)/step)*width + int((p[0]-west)/step)
+
+# A pole may fit between all four vertical samples of the city grid.
+# Reserve its actual footing cell, never the overhead pendant span.
+for item in street.get("chunxiPublic",{}).get("items",[]):
+    if item["item"]=="lamp":
+        values[cell(item["xz"])]=void
+
 from collections import deque
 from itertools import groupby
 

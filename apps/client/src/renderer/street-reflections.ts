@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Capture the actual opposite buildings once per visit. A separate layer
 // keeps the rider, navigation marker and planar fountain out of the probe.
 export const streetLayer = 3;
-const glass = new Set(['smoke','mirror','atrium','canopy','ifs-pane','ifs-deep','ifs-blue','ifs-opal','ifs-warm']);
+const glass = new Set(['smoke','mirror','atrium','canopy','ifs-pane','ifs-deep','ifs-blue','ifs-opal','ifs-warm','chunxi-green','chunxi-display']);
 const fronts = [
   { name:'chunxi', x:131.91, z:26.49, radius:23, owners:['chunxi-ifs'] },
   // Keep the six-face capture off the initial Tianfu Square render path.

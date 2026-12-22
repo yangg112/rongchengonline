@@ -50,6 +50,37 @@ test('the east map publishes physical approaches together with the dedicated IFS
   }
 });
 
+test('Chunxi windows and corners stop the player at the sill and leave the sidewalk open',()=>{
+  // Ground-level control edges in the v9 plan. A two-storey shop projects
+  // in front of the last two structural bays of the longer west facade.
+  for (const [x,z,u,v,bays,exposed=bays] of [
+    [120.75,20.59,119.05,19.64,2],[124.45,23.44,118.75,20.19,7,5],
+    [129.15,26.04,124.45,23.44,6],[121.25,18.89,129.8,23.64,10],
+    [120.95,17.94,121.25,18.89,1],[129.8,23.64,130.9,22.99,1],
+    [130.9,22.99,131.4,23.79,1],[131.4,23.79,133.65,19.84,5],
+    [129.45,26.89,129.15,26.04,1],[127.3,30.74,129.45,26.89,4],
+  ]) {
+    const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length;
+    for(let i=0;i<exposed;i++) {
+      const along=length*i/bays+.15;
+      const at=d=>point([x+dx*along-dz*d,z+dz*along+dx*d]);
+      const sill=at(.073),street=at(.28);
+      assert.ok(nav.canStand(street.x,street.z),'blocked approach '+JSON.stringify(street));
+      assert.ok(!nav.canStand(sill.x,sill.z),'missing glass boundary '+JSON.stringify(sill));
+    }
+  }
+});
+
+test('Chunxi lamp bases block movement without cutting off the walk to IFS',()=>{
+  for (const pos of [[120.24409,19.0145],[122.5946,21.90731],[125.64565,22.07837],
+                     [128.49641,25.22421],[130.56912,24.85004],[131.39762,27.22448]]) {
+    const {x,z}=point(pos);
+    assert.ok(!nav.canStand(x,z),'missing pole at '+pos);
+  }
+  const a=point([119.79,19.70]),b=point(meta.chunxiApproaches.ifs);
+  assert.ok(nav.canTraverse(a,b)&&nav.canTraverse(b,a));
+});
+
 test('the east route stays on street corridors with clearance instead of grazing the backs of buildings',()=>{
   const start=point(meta.start), destination=point(meta.chunxiApproaches.ifs);
   const route=findV9Route(nav,start,destination);

@@ -10,6 +10,7 @@ from random import Random
 
 from shapely import constrained_delaunay_triangles, orient_polygons, union_all
 from shapely.geometry import Polygon
+from shapely.ops import polygonize
 
 
 PODIUM = "building-4300607242-0-0"
@@ -31,6 +32,8 @@ IFS_COLORS = {
     "ifs-silver":"d2d7d8", "ifs-warm":"9a714a", "ifs-light":"f7edd3",
     "ifs-opal":"bdd1cf", "ifs-shadow":"202228", "ifs-joint":"607579",
     "ifs-linen":"d9d3c4", "ifs-clay":"a45f45", "ifs-teal":"37545a",
+    "chunxi-print":"ffffff", "chunxi-green":"477978", "chunxi-tile":"bdb6aa",
+    "chunxi-display":"7c939a", "chunxi-contact":"ffffff", "chunxi-retail":"ffffff",
 }
 
 
@@ -38,7 +41,7 @@ def finish_ifs_materials(mats):
     for key in IFS_COLORS:
         m = mats[key]
         shader = m.node_tree.nodes["Principled BSDF"].inputs
-        if key in ("ifs-pane", "ifs-blue", "ifs-deep", "ifs-opal"):
+        if key in ("ifs-pane", "ifs-blue", "ifs-deep", "ifs-opal", "chunxi-green"):
             shader["Metallic"].default_value = .32
             shader["Coat Weight"].default_value = .55
             shader["Roughness"].default_value = .19
@@ -147,12 +150,21 @@ def glyphs(a):
     # Font outlines prepared by prepare-v9-surfaces.py. Keep holes in every
     # ideograph and orient each triangle toward the street, including counters.
     marks = {}
-    text = "春熙里锦织蜀光蓉间玉树漫庭"
+    text = "春熙里锦织蜀光蓉间玉树漫庭路步行街南段成都CHUNXIROAD"
     data = json.loads((a.files/"chunxi-marks.json").read_bytes())
     for char,glyph in zip(text,data,strict=True):
-        shape = Polygon()
-        for path in glyph:
-            shape = shape.symmetric_difference(Polygon(path).buffer(0))
+        # TrueType uses non-zero winding. XOR would punch a hole at every
+        # crossing between strokes, especially visible in 春, 蜀 and 路.
+        rings = [Polygon(path) for path in glyph]
+        cells = polygonize(union_all([p.boundary for p in rings]))
+        filled = []
+        for cell in cells:
+            point = cell.representative_point()
+            if sum(1 if p.exterior.is_ccw else -1 for p in rings if p.contains(point)):
+                filled.append(cell)
+        shape = union_all(filled)
+        if shape.is_empty:
+            raise ValueError("Empty Chunxi glyph "+char)
         marks[char] = [list(orient_polygons(tri).exterior.coords)[:-1]
                        for tri in constrained_delaunay_triangles(shape).geoms]
     return marks

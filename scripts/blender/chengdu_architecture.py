@@ -34,6 +34,7 @@ def polys(g):
 # Physical repeat size in ground metres. The two roof materials use Poly Haven's CC0 texture.
 SURFACES = {
     "paving":("ashlar",6), "path":("flag",4), "limestone":("pale",5), "stone":("apron",6),
+    "chunxi-tile":("apron",3.4),
     "plaza-inlay":("ashlar-inlay",6), "plaza-border":("ashlar-border",6),
     "coalbrick":("brick",1.85), "gallery":("ceramic",2.5), "timber":("wood",2.1),
     "pond":("water",8), "pool":("water",4), "primary":("asphalt",6),
@@ -139,6 +140,28 @@ class Architecture:
         for key,m in mats.items():
             tree=m.node_tree
             shader=tree.nodes.get("Principled BSDF")
+            if key=="chunxi-display":
+                shader.inputs["Alpha"].default_value=.19
+                shader.inputs["Roughness"].default_value=.09
+                shader.inputs["Metallic"].default_value=.61
+                m.surface_render_method="BLENDED"
+                continue
+            if key=="chunxi-contact":
+                tex=tree.nodes.new("ShaderNodeTexImage")
+                tex.image=load(self.files/"chunxi-contact.png","sRGB")
+                tree.links.new(tex.outputs["Color"],shader.inputs["Base Color"])
+                tree.links.new(tex.outputs["Alpha"],shader.inputs["Alpha"])
+                shader.inputs["Specular IOR Level"].default_value=0
+                m.surface_render_method="BLENDED"
+                continue
+            if key in ("chunxi-print","chunxi-retail"):
+                tex=tree.nodes.new("ShaderNodeTexImage")
+                tex.image=load(self.files/("chunxi-prints.jpg" if key=="chunxi-print" else "chunxi-retail.jpg"),"sRGB")
+                tree.links.new(tex.outputs["Color"],shader.inputs["Base Color"])
+                tree.links.new(tex.outputs["Color"],shader.inputs["Emission Color"])
+                shader.inputs["Emission Strength"].default_value=.31 if key=="chunxi-print" else .85
+                shader.inputs["Roughness"].default_value=.35
+                continue
             if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper","screen","fold","verdigris"]:
                 shader.inputs["Metallic"].default_value=.65
                 shader.inputs["Roughness"].default_value=.27
@@ -190,6 +213,37 @@ class Architecture:
                 tree.links.new(output,shader.inputs[socket])
 
     def uv(self,mesh,key):
+        if key=="chunxi-contact":
+            axis=self.chunxi_axis
+            uv=mesh.uv_layers.new(name="Contact")
+            values=[]
+            for loop in mesh.loops:
+                x,y,_=mesh.vertices[loop.vertex_index].co
+                u=(x-axis.x)*axis.dx-(y+axis.z)*axis.dz
+                d=(x-axis.x)*axis.dz+(y+axis.z)*axis.dx
+                values.extend([u/axis.length,.5+d/3])
+            uv.data.foreach_set("uv",np.array(values,dtype=np.float32))
+            return
+        if key=="chunxi-retail":
+            regions=json.loads((self.files/"chunxi-retail.json").read_bytes())
+            uv=mesh.uv_layers.new(name="Retail")
+            assert len(self.retail)==len(mesh.polygons)
+            coords=[]
+            for region in self.retail:
+                l,b,r,t=regions[region]
+                coords.extend([l,b,r,b,r,t,l,t])
+            uv.data.foreach_set("uv",np.array(coords,dtype=np.float32))
+            return
+        if key=="chunxi-print":
+            # One quad per mounted panel, in the same order as its atlas index.
+            uv=mesh.uv_layers.new(name="StreetArt")
+            assert len(self.prints)==len(mesh.polygons)
+            coords=[]
+            for i in self.prints:
+                l,r=(i+.004)/3,(i+.996)/3
+                coords.extend([l,.003,r,.003,r,.997,l,.997])
+            uv.data.foreach_set("uv",np.array(coords,dtype=np.float32))
+            return
         if key=="spray":
             uv=mesh.uv_layers.new(name="Foliage")
             coords=np.tile(np.array([0,0,1,0,1,1,0,1],np.float32),len(mesh.polygons))
@@ -214,6 +268,10 @@ class Architecture:
         axis=np.argmax(np.abs(ns),axis=1)
         z=xyz[:,2]
         uvdata=np.column_stack([np.where(axis==0,xyz[:,1],xyz[:,0]),np.where(axis==2,xyz[:,1],z)])
+        if key=="chunxi-tile":
+            # Align joints with the south pedestrian strip instead of world north.
+            u=np.array([14.50,-8.20])/math.hypot(14.50,8.20)
+            uvdata=xyz[:,:2]@np.array([[u[0],-u[1]],[u[1],u[0]]])
         if key in ("tiles","slate"):
             mask=(ns[:,2]>.4)&(ns[:,2]<.9999)
             n=ns[mask]

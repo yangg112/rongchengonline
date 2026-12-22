@@ -87,7 +87,7 @@ font=TTFont(ROOT/"apps/client/public/assets/fonts/noto-sans-sc-500.woff2")
 glyphs=font.getGlyphSet()
 for name,label in (("museum-name","四川科技馆"),("park-name","湖畔茶座"),
                    ("city-museum-name","成都博物馆"),("city-museum-latin","CHENGDU MUSEUM"),
-                   ("chunxi-marks","春熙里锦织蜀光蓉间玉树漫庭")):
+                   ("chunxi-marks","春熙里锦织蜀光蓉间玉树漫庭路步行街南段成都CHUNXIROAD")):
     text=[]
     for char in label:
         pen=Outline(glyphs)
@@ -117,3 +117,7 @@ for i in range(128):
         paint.polygon([(cx+cos(t)*f*l-sin(t)*h*l,cy+sin(t)*f*l+cos(t)*h*l)
                        for f,h in [(-1,0),(-.37,-.48),(.36,-.43),(1,0),(.27,.37),(-.41,.43)]],fill=color)
 canopy.save(OUT/"spray.png")
+
+sys.path.insert(0,str(Path(__file__).parent))
+from chunxi_prints import draw_prints
+draw_prints(OUT,font)

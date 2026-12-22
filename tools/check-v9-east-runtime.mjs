@@ -102,6 +102,25 @@ if (!args.includes('--offline')) {
     }
     return page;
   }
+  // HUD samples are bounded by the game's simulation step. Measure browser
+  // callback intervals independently on a loaded view, without screenshots.
+  async function framePacing(page) {
+    return page.evaluate(()=>new Promise(resolve=>{
+      const intervals=[];
+      let start,previous;
+      const measure=time=>{
+        if (start===undefined) start=time;
+        else intervals.push(time-previous);
+        previous=time;
+        if (time-start<5000) return requestAnimationFrame(measure);
+        intervals.sort((a,b)=>a-b);
+        resolve({durationMs:time-start,frames:intervals.length,
+          fps:1000*intervals.length/(time-start),p95Ms:intervals[Math.ceil(intervals.length*.95)-1],
+          worstMs:intervals.at(-1),over33ms:intervals.filter(ms=>ms>33.4).length});
+      };
+      requestAnimationFrame(measure);
+    }));
+  }
   async function capture(page,name) {
     await page.waitForFunction(()=>/^FPS \d+/.test(document.querySelector('.performance-stats')?.textContent??''),undefined,{timeout:90_000});
     const samples=[];
@@ -109,6 +128,8 @@ if (!args.includes('--offline')) {
       if (i) await page.waitForTimeout(550);
       samples.push(await page.locator('.performance-stats').textContent());
     }
+    const frames=args.includes('--frames') && ['chunxi-shops','chunxi-pedestrian','chunxi-corner'].includes(name)
+      ? await framePacing(page) : undefined;
     const image=await page.screenshot({path:resolve(output,`${name}.jpg`),quality:92});
     assert.ok(image.length>25_000,`Screenshot ${name} looks empty`);
     return {
@@ -118,7 +139,7 @@ if (!args.includes('--offline')) {
         return performance.getEntriesByType('resource').filter(r=>r.responseEnd<=first)
           .reduce((total,r)=>total+r.transferSize,0);
       }),
-      samples,stats:samples.at(-1),
+      samples,stats:samples.at(-1),frames,
       heapBytes:await page.evaluate(()=>performance.memory?.usedJSHeapSize),
       ...(await state(page)),
     };
@@ -188,6 +209,14 @@ if (!args.includes('--offline')) {
       ['museum-neighbors',[-9.75,11.4],[-16.9,15.8],235,'block-2-2'],
       ['ifs-facade',[131.91,26.49],[138.5,26.5],227,'chunxi-ifs'],
       ['ifs-approach',[128.25,24.75],[137.44,26],229,'chunxi-ifs'],
+      ['chunxi-corner',[131.91,26.49],[129.6,22.91],194,'chunxi-ifs'],
+      ['chunxi-shops',[121.7,20.79],[122.33,22.12],116,'chunxi-ifs'],
+      ...(args.includes('--shops')?[
+        ['chunxi-west',[129.12,24.97],[118.35,18.89],184,'chunxi-ifs'],
+        ['chunxi-window',[125.27,22.8],[128.12,25.47],151,'chunxi-ifs'],
+        ['chunxi-gallery',[126.18,23.31],[125.15,20.95],198,'chunxi-ifs'],
+        ['chunxi-lane',[119.79,19.70],[132.85,27.09],190,'chunxi-ifs'],
+      ]:[]),
     ]) {
       const view=await open(point(position),lookAt(point(position),point(target)),[chunk]);
       await tilt(view,drag);

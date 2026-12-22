@@ -32,6 +32,12 @@ if detail:
     if "plazaDeck" in build:
         surfaces.extend(("ashlar-inlay","ashlar-border"))
     allowed = [surface_dir/(key+"-"+role+".jpg") for role in ("base","rough","normal") for key in surfaces]
+    if "chunxiPublic" in build:
+        allowed.append(surface_dir/"chunxi-prints.jpg")
+    if build.get("chunxiContact"):
+        allowed.append(surface_dir/"chunxi-contact.png")
+    if build.get("chunxiStreet",{}).get("retailPanels"):
+        allowed.append(surface_dir/"chunxi-retail.jpg")
     allowed += [surface_dir/"spray.png"] + [roof_dir/("grey_roof_01_"+role+"_1k.jpg") for role in ("diff","nor_gl","rough")]
     for image in bpy.data.images:
         if image.source != "FILE" or not image.filepath:
