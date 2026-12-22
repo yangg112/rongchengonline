@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { waitForScene } from './v9-scene-ready.mjs';
 import { decodeV9Navigation, districtForV9 } from '../apps/client/src/simulation/v9-navigation.ts';
 import { findV9Route, routeLength } from '../apps/client/src/simulation/v9-route.ts';
 
@@ -76,12 +77,14 @@ if (!args.includes('--offline')) {
   const softwareCI=process.env.CI==='true' && !process.env.CHENGDU_BROWSER_CHANNEL;
   const channel=process.env.CHENGDU_BROWSER_CHANNEL ?? (softwareCI?undefined:'msedge');
   const browser=await chromium.launch({channel,args:channel==='msedge'?['--use-angle=d3d11']:['--enable-unsafe-swiftshader']});
-  const viewport=process.env.CI==='true'?{width:960,height:720}:{width:1440,height:960};
+  const viewport=softwareCI?{width:768,height:640}:{width:1440,height:960};
+  const sceneTimeout=softwareCI?180_000:90_000;
   const errors=[];
   const url=new URL('?debug=runtime',base).href;
   const state=page=>page.evaluate(()=>JSON.parse(document.querySelector('#app').dataset.runtime));
   async function open(position, yaw=0, required=[]) {
     const page=await browser.newPage({viewport});
+    if (softwareCI) page.setDefaultTimeout(sceneTimeout);
     page.on('pageerror',error=>errors.push(error.message));
     page.on('console',message=>{if(message.type()==='error') errors.push(message.text());});
     page.on('response',response=>{if(response.status()>=400) errors.push(response.url());});
@@ -92,14 +95,7 @@ if (!args.includes('--offline')) {
       }));
     },{position,yaw});
     await page.goto(url);
-    const app=page.locator('#app[data-city-layout="chengdu-v9"][data-runtime]');
-    const failure=page.locator('#app[data-city-layout="startup-error"], .asset-error');
-    await app.or(failure).first().waitFor({timeout:90_000});
-    assert.equal(await app.count(),1,'v9 failed to load: '+(await failure.allTextContents()).join(', '));
-    await page.waitForFunction(required=>{
-      const scene=JSON.parse(document.querySelector('#app').dataset.runtime);
-      return required.every(id=>scene.chunks.includes(id)) && !scene.pending.length;
-    },required,{timeout:90_000});
+    await waitForScene(page,['ground',...required],{output,errors,timeout:sceneTimeout});
     if (position) {
       const current=await state(page);
       assert.ok(Math.hypot(current.position.x-position.x,current.position.z-position.z)<.1,'The saved position did not restore');
@@ -128,24 +124,31 @@ if (!args.includes('--offline')) {
     };
   }
   async function tilt(page,drag) {
-    await page.mouse.move(518,310);
+    const x=viewport.width/2;
+    await page.mouse.move(x,310);
     await page.mouse.down();
-    await page.mouse.move(518,310+drag,{steps:8});
+    await page.mouse.move(x,310+drag,{steps:8});
     await page.mouse.up();
     await page.waitForFunction(target=>Math.abs(JSON.parse(document.querySelector('#app').dataset.runtime).cameraTilt-target)<.002,drag*.004);
   }
   const lookAt=(from,to)=>Math.atan2(to.x-from.x,from.z-to.z);
   async function walk(page,start,end,axis,key='w') {
+    // A software frame advances the walk by at most 0.58 m. Check progress
+    // every ~10 m so longer crossings don't time out or mask a stuck avatar.
+    const legs=softwareCI?Math.ceil(Math.hypot(end.x-start.x,end.z-start.z)/10):1;
     await page.keyboard.down(key);
     try {
-      await page.waitForFunction(({start,end,axis})=>{
-        const {position,airborne}=JSON.parse(document.querySelector('#app').dataset.runtime);
-        return !airborne && Math.sign(end-start)*(position[axis]-end)>=-.15;
-      },{start:start[axis],end:end[axis],axis},{timeout:softwareCI?240_000:90_000});
+      for (let i=1;i<=legs;i++) {
+        const target=start[axis]+(end[axis]-start[axis])*i/legs;
+        await page.waitForFunction(({start,target,axis})=>{
+          const {position,airborne,mounted}=JSON.parse(document.querySelector('#app').dataset.runtime);
+          return !airborne && !mounted && Math.sign(target-start)*(position[axis]-target)>=-.15;
+        },{start:start[axis],target,axis},{timeout:sceneTimeout});
+      }
     } finally { await page.keyboard.up(key); }
   }
   try {
-    const page=await open();
+    const page=await open(undefined,0,['tianfu']);
     const displayedMeta=await (await page.request.get(new URL('assets/models/v9/runtime.json',base).href)).json();
     assert.deepEqual(displayedMeta,meta,'The browser is serving a different runtime');
     assert.ok(!(await state(page)).chunks.includes('chunxi-ifs'),'IFS should stream in away from spawn');
@@ -163,14 +166,14 @@ if (!args.includes('--offline')) {
     report.browser.rphone=await capture(page,'ifs-rphone');
     await page.close();
 
-    const bridge=await open(bridgeFrom,Math.PI);
+    const bridge=await open(bridgeFrom,Math.PI,['block-2-2']);
     await walk(bridge,bridgeFrom,bridgeTo,'z');
     report.browser.bridge=await capture(bridge,'museum-underpass');
     assert.equal(report.browser.bridge.airborne,false);
     await walk(bridge,bridgeTo,bridgeFrom,'z','s');
     await bridge.close();
 
-    const museumView=await open(stairFrom,-Math.PI/2);
+    const museumView=await open(stairFrom,-Math.PI/2,['block-2-2']);
     await museumView.locator('.objective-neighborhood').getByText('成都 · 成都博物馆',{exact:true}).waitFor();
     report.browser.museum=await capture(museumView,'museum-entry');
     await walk(museumView,stairFrom,stairTo,'x');
@@ -199,7 +202,7 @@ if (!args.includes('--offline')) {
     await tilt(ifs,231);
     report.browser.ifs=await capture(ifs,'ifs-street');
     await ifs.close();
-    const streetToIfs=await open(street,lookAt(street,ifsEntry),['chunxi-ifs']);
+    const streetToIfs=await open(street,lookAt(street,ifsEntry),['block-5-2','chunxi-ifs']);
     await streetToIfs.locator('.objective-neighborhood').getByText('成都 · 春熙路',{exact:true}).waitFor();
     await tilt(streetToIfs,170);
     report.browser.chunxi=await capture(streetToIfs,'chunxi-pedestrian');

@@ -2,14 +2,16 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
+import {waitForScene} from './v9-scene-ready.mjs';
 
 const output=process.argv[2]??'outputs/v9-ground-r9/browser';
 const baseline=process.argv.includes('--baseline');
 const url=new URL('?debug=runtime',process.env.CHENGDU_PREVIEW_URL??'http://127.0.0.1:5181/');
 const channel=process.env.CHENGDU_BROWSER_CHANNEL;
 const softwareCI=process.env.CI==='true' && !channel;
-const viewport=softwareCI?{width:960,height:720}:{width:1440,height:960};
-const walkTimeout=softwareCI?90_000:32_000;
+const viewport=softwareCI?{width:768,height:640}:{width:1440,height:960};
+const sceneTimeout=softwareCI?180_000:60_000;
+const walkTimeout=softwareCI?240_000:32_000;
 const unit=.097335563;
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel,args:channel==='msedge'?
@@ -19,6 +21,7 @@ const current=page=>page.evaluate(()=>JSON.parse(document.querySelector('#app').
 
 async function fixture(x,z,yaw=0){
   const page=await browser.newPage({viewport});
+  if (softwareCI) page.setDefaultTimeout(sceneTimeout);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   page.on('response',response=>{if(response.status()>=400)errors.push(response.url());});
@@ -31,10 +34,7 @@ async function fixture(x,z,yaw=0){
       pieces:{hat:'panda',shirt:'sailor',pack:'none',pants:'ink'}}));
   },{x,z,yaw,unit});
   await page.goto(url.href);
-  await page.waitForFunction(()=>{
-    const s=JSON.parse(document.querySelector('#app')?.dataset.runtime??'null');
-    return s?.chunks.includes('museum') && s.chunks.includes('tianfu') && s.chunks.includes('block-3-1') && !s.pending.length;
-  },undefined,{timeout:60000});
+  await waitForScene(page,['ground','museum','tianfu','block-3-1'],{output,errors,timeout:sceneTimeout});
   const s=await current(page);
   assert.ok(Math.hypot(s.position.x*unit-x,s.position.z*unit-z)<.015,`Invalid fixture ${x},${z}`);
   return page;

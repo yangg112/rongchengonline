@@ -39,7 +39,9 @@ try {
  for(let j=1;j<=65;j++){
    const entry=await state();
    if(dist(entry.position,goal)<1.25)break;
-   while(next.length && dist(entry.position,next[0])<1.25)next.shift();
+   // A nearby turn may be essential for clearing a facade. Match the route
+   // guide: drop it only if the next segment is still traversable.
+   while(next.length>1 && dist(entry.position,next[0])<1.25 && nav.canTraverse(entry.position,next[1]))next.shift();
    if(!next.length||!nav.canTraverse(entry.position,next[0])) next=findV9Route(nav,entry.position,goal)?.slice(1);
    if(!next?.length)throw Error('route unavailable');
    const target=next[0],len=dist(entry.position,target);
@@ -60,7 +62,9 @@ try {
     await page.waitForFunction(({p,t,len})=>{
      const s=JSON.parse(document.querySelector('#app').dataset.runtime);
      const d=((t.x-s.position.x)*(t.x-p.x)+(t.z-s.position.z)*(t.z-p.z))/len;
-     return d<(len>11?.57:.24);
+     // Replanning at a tight bend can give us a correction shorter than
+     // the usual brake margin. Still ride it rather than releasing at t=0.
+     return d<Math.min(len*.2,len>11?.57:.24);
     },{p:entry.position,t:target,len},{timeout:Math.max(2500,Math.round(len*65+1850))});
    }catch(e){console.log('recheck',j,e.message.split('\n')[0]);}
    finally { await page.keyboard.up('w');}
@@ -68,7 +72,7 @@ try {
    const at=await state();
    report.points.push({j,position:at.position,target,offset,remaining:dist(at.position,goal),chunks:at.chunks});
    console.log(j,at.position,'remaining',Math.round(dist(at.position,goal)),'miss',dist(at.position,target).toFixed(2),at.glassProbe);
-   if(dist(at.position,entry.position)<.025)throw Error('blocked on leg '+j);
+   if(dist(at.position,entry.position)<Math.min(.025,len*.5))throw Error('blocked on leg '+j);
  }
  report.duration=(Date.now()-startTime)/1000;
  report.end=await state();

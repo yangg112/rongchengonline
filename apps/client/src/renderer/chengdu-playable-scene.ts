@@ -304,12 +304,33 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
     return { close, context };
   }
 
+  // On cold hardware WebGL, avoid overlapping the initial shadow, water and
+  // shader work with four large context uploads. This is separate from the
+  // essential ground and spawn models, which prepareAt has already awaited.
+  let warmingUp=false;
+  function streamNearby() {
+    if (disposed) return;
+    if (chunks.size===wanted.size || failed.size) warmingUp=false;
+    for (const id of wanted) {
+      if (pending.size>=(warmingUp?1:2)) break;
+      if (chunks.has(id) || pending.has(id) || failed.has(id)) continue;
+      void read(id).catch(error=>{
+        if (!disposed) { failed.add(id); onAssetError(error); }
+      }).finally(()=>{
+        // On the road and on slow software WebGL, don't wait for another
+        // 0.34 simulation seconds before filling a vacant download slot.
+        if (!warmingUp) streamNearby();
+      });
+    }
+  }
+
   let timer=0, seat=0, lean=0, wheelSpin=0;
   let deltaYaw=0, heading:number|undefined, renderY:number|undefined;
   let px=stage.start.x,pz=stage.start.z;
   return {
     scene, player, courier,
     configureDaylight(hardware,renderer) {
+      warmingUp=hardware;
       if (!hardware) {
         sun.shadow.mapSize.set(1024,1024);
         return;
@@ -401,22 +422,18 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
       } else {
         vehicleRig.rotation.x=vehicleRig.position.y=0;
       }
+      if (distance>0) warmingUp=false;
       timer-=delta;
       if (timer<=0) {
-        timer=.34;
+        timer=warmingUp ? .22 : .34;
         select(px,pz);
-        for (const id of wanted) {
-          if (pending.size>=2) break;
-          if (!chunks.has(id) && !failed.has(id)) {
-            void read(id).catch(error=>{ if (!disposed) { failed.add(id); onAssetError(error); } });
-          }
-        }
+        streamNearby();
       }
     },
     syncRemotePlayers() {},
     updateRemotePlayers() {},
     withVehicleWarmup(draw) { draw(); },
-    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],glassProbe:reflections?.name,
+    diagnostics() { return { chunks:[...chunks.keys()],pending:[...pending.keys()],wanted:[...wanted],failed:[...failed],glassProbe:reflections?.name,
       presentation:{height:renderY,seat,lean,wheelSpin,ride:selectedRide,crankAngle,
         pitch:vehicleRig.rotation.x,gripError:seat>.99?courier.gripError():null} }; },
     dispose() { disposed=true; rides.dispose(); shadow?.dispose(); reflections?.dispose(); release(scene); chunks.clear(); sky.dispose(); sun.shadow.dispose(); },
