@@ -801,12 +801,12 @@ class Architecture:
         self.report["plazaMotifs"]="East twin dishes and split crescent canopies, single west bowl, convex centre"
         self.report["estimatedDetails"].append("R7 plaza fountain height, patinated metal, gallery roof, planting and lamp bays based on exterior photos")
 
-    def tianfu_frontage(self, footprint, base, top, exposed):
+    def tianfu_frontage(self, footprint, base, top, exposed, street_level=False):
         """Detail exterior elevations over the traced outline and existing height."""
         # A game elevation estimated from the local references and footprint
         # proportions. The same tint family is kept across the whole elevation.
         floor=.37
-        count=min(48,max(2,round((top-base)/floor)))
+        count=min(48,max(1 if street_level else 2,round((top-base)/floor)))
         step=(top-base-.11)/count
         if step<.2:
             return None
@@ -830,9 +830,32 @@ class Architecture:
                     self.face(mat,[p(l,low),p(r,low),p(r,high),p(l,high)])
                 panel(.005,.995,base+.012,base+.098,.005,"basalt")
                 panel(.005,.995,top-.105,top-.016,.008,"sill")
+                # Use the actual street-facing edge and floor pitch. Keep all
+                # reveals shallow in the narrow alleys used by the cycle route.
+                lobby=street_level and length>=.78 and step>=.295
+                if lobby:
+                    y=base+step+.066
+                    skin="bronze" if n%3==0 else "sash" if n%3==1 else "rail"
+                    panel(.001,.999,base+.045,y,.008,skin)
+                    panel(.005,.995,y-.046,y-.039,.012,"steel")
+                    for j in range(n):
+                        a,b=(j+.07)/n,(j+.93)/n
+                        centre=(a+b)*.5
+                        door=j==n//2 or (n>9 and j%7==2)
+                        sill=base+(.049 if door else .087)
+                        panel(a,b,sill,y-.056,.011,"atrium" if door else "smoke")
+                        panel(centre-.004/length,centre+.004/length,sill,y-.056,.013,"steel")
+                        if door:
+                            for hand in (-.026,.026):
+                                k=centre+hand/length
+                                panel(k-.003/length,k+.003/length,sill+.068,sill+.151,.016,"brass")
+                        else:
+                            panel(a,b,sill-.018,sill,.013,"sill")
+                        if j%3==0:
+                            panel(j/n,(j+.055)/n,base+.041,y-.004,.018,"limestone")
                 for j in range(n):
                     a,b=(j+.10)/n,(j+.90)/n
-                    for i in range(count):
+                    for i in range(1 if lobby else 0,count):
                         y=base+.085+i*step
                         low,high=y+step*(.16 if i==0 else .24),y+step*.87
                         panel(a,b,low,high,.0035,"mirror" if tall and (i+j)%4 else "laneglass")

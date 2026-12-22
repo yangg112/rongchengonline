@@ -110,7 +110,7 @@ RongchengOnline authored the exterior geometry and procedural materials in [chen
 - The Commons entries above for `r5-cdm-0.jpg`, `r5-cdm-7.jpg`, `r5-cdm-8.jpg`, `r5-cdm-18.jpg`, `r7/81.jpg` and `r7/100.jpg` informed the bronze screen, entrance, rooflights and neighboring silhouettes. Hidden elevations and facade dimensions are estimates.
 - The user supplied eight IFS model images from an external folder without a public URL. Original authors and redistribution licenses are unknown. The files stay outside the repository. The street-photo sets `02_春熙路商业街` and `08_春熙路IFS与熊猫` remain under `references/private/moodboard/`. All are limited to private comparisons of facade proportions, glazing, canopies, projecting cases and roof planting. No upload, texture use or redistribution is authorized.
 
-The [source manifest](../data-sources-manifest.json) records the eight attachment digests under `private-ifs-model-views-r10` and the r10c export under `rongcheng-v9-chengdu-museum-chunxi-r10`. The following SHA-256 values cover whole client files in `apps/client/public/assets/models/v9/`. The west blocks contain Chengdu Museum. The unchanged `museum.glb` contains the Sichuan Science and Technology Museum.
+The [source manifest](../data-sources-manifest.json) records the eight attachment digests under `private-ifs-model-views-r10` and the r10d export under `rongcheng-v9-chengdu-museum-chunxi-r10`. The following SHA-256 values cover whole client files in `apps/client/public/assets/models/v9/`. The west blocks contain Chengdu Museum. The unchanged `museum.glb` contains the Sichuan Science and Technology Museum.
 
 | Client file | Contents | SHA-256 |
 | --- | --- | --- |

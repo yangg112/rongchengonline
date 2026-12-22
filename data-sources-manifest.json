@@ -46,7 +46,7 @@
         "ifs": "OSM ways 653498824, 653498825, 653498823 and 653498822 give nominal heights of 248, 248, 188 and 198 m. Their source:height tags refer to emporis.com. The podium on way 430060724 has an estimated height of 21 m. Eight external model views inform the facade. Store lettering is fictional and the panda silhouette is original.",
         "limits": "No height has been independently surveyed. Unseen elevations, rooftop features, facade dimensions and planting are estimates."
       },
-      "hashScope": "Selected complete r10c client files. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
+      "hashScope": "Selected complete r10d client files. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
       "files": [
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-2-1.glb",
@@ -61,12 +61,22 @@
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-3-1.glb",
           "intendedUse": "Regenerated theatre block, superseding the r9 chunk digest",
-          "sha256": "61d21bc9e3335dab843dc580d25de2b9366dfdfaff06dca2632632445f6430a4"
+          "sha256": "60bbbd9a40639ddb1991e62509ef7de7070f43706e5ad0310b0c7927a9d33933"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/block-3-2.glb",
+          "intendedUse": "Eastern approach from the plaza, estimated doors and glazing on v9 footprints",
+          "sha256": "9fb69e98b8003a95aace944ed071c2dec515ee72e36879cba55e30d4a478ae61"
+        },
+        {
+          "downloadPath": "apps/client/public/assets/models/v9/block-4-2.glb",
+          "intendedUse": "Street walls along the playable bicycle approach to Chunxi and IFS",
+          "sha256": "55685632d0d8008476fe6900df308cda6876257305d749aff3403806badff2a7"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-5-2.glb",
           "intendedUse": "Eastern street context",
-          "sha256": "5ff2a58f337896044f264c0dbb35c06330ffc9d92d941a7d81830872a411aacd"
+          "sha256": "88edb78054e222d4acafdf5f5ab5c035d6ab7f8734b777c7bd5a05b970e722a3"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/chunxi-ifs.glb",
@@ -81,7 +91,7 @@
         {
           "downloadPath": "apps/client/public/assets/models/v9/navigation.bin",
           "intendedUse": "Collision and walkable surface data",
-          "sha256": "d76f54d829e3b1ebeb0d042fc9e0c089e376c6e437e40898fad54e2a1eaac2a6"
+          "sha256": "7c936ac2baff3fe4d6f41e4f738405677af4af543541f49f940cec07465d29ac"
         },
         {
           "downloadPath": "apps/client/public/assets/models/v9/map.svg",
@@ -91,7 +101,7 @@
         {
           "downloadPath": "apps/client/public/assets/models/v9/runtime.json",
           "intendedUse": "Chunk metadata and destination approaches",
-          "sha256": "65df6d46e08986e75c968e866737fbe00269a3d6d3ed0afbe255f26b86ed3126"
+          "sha256": "c51c8d4f6e764570f8ee38084c2c372497dd9ca6b6efe72447cd0cab85e4f523"
         }
       ],
       "status": "generated-and-used"

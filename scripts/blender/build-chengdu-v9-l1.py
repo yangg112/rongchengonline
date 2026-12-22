@@ -189,6 +189,16 @@ if args.detail:
     # Keep the established west district and detail only the east corridor.
     east_route = LineString([(21,0),(71,0),(102,0),(125,10),(135,23),(147,31),(164,38)])
     near = union_all([near, east_route.buffer(14), box(120,9,162,43)])
+    # The actual RPhone approach bends south of the arterial and forks at
+    # the shopping district. These sampled rides drive facade LOD only.
+    # They never draw a new street or move the underlying v9 footprints.
+    approaches = union_all([
+        LineString([(37,9),(52,17),(65,23),(75,24.8),(90,26),(99,26),(108,24),
+                    (118,27),(125.4,31.5),(134.55,28.77)]),
+        LineString([(108,24),(114,24.3),(119,19.6),(124.29,22.23)]),
+    ])
+    ride_fronts = approaches.buffer(9.5)
+    prepare(ride_fronts)
 green = [shape(i) for i in layer("parks")]
 waters = [shape(i) for i in layer("waterAreas")]
 buildings = [(b, shape(b)) for b in layer("buildings")]
@@ -671,7 +681,8 @@ def city():
     facade_area=box(-54,-75,61,30)
     if args.detail:
         facade_area=facade_area.union(east_route.buffer(10)).union(box(108,9,158,39))
-    facade_group=[(b["id"],g) for b,g in buildings if g.intersects(facade_area)
+    facade_group=[(b["id"],g) for b,g in buildings if (g.intersects(facade_area)
+                  or (args.detail and ride_fronts.intersects(g)))
                   and "representedByParts" not in b]
     facade_index=STRtree([g for _,g in facade_group])
     facade_heights=[lookup[key][0]["height"]["renderHeightM"]*UNIT+.052 for key,_ in facade_group]
@@ -724,7 +735,8 @@ def city():
             pitched(g,top,row,b["id"])
             counts["kuanzhai" if row else "renmin-park"]+=1
             continue
-        if not near.intersects(g):
+        on_approach=args.detail and ride_fronts.intersects(g)
+        if not near.intersects(g) and not on_approach:
             model.group="04 | Distant context"
             solid(g.simplify(.14,preserve_topology=True),-.006 if args.detail else .01,top,"distant-"+h["tier"])
             counts["context"]+=1
@@ -758,7 +770,8 @@ def city():
             solid(g,-.006 if args.detail else .02,top,h["tier"],"porcelain")
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
-        if args.detail and facade_area.covers(p) and top>=.84 and g.area>=.55:
+        if args.detail and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
+                            or (on_approach and top>=.45 and g.area>=.18)):
             def exposed(x,z,upper):
                 # A podium and tower can overlap in plan. Only neighbours
                 # reaching this storey band can hide its entire elevation.
@@ -766,10 +779,10 @@ def city():
                 return not any(facade_group[i][0]!=b["id"] and facade_heights[i]>=upper-.003
                                for i in facade_index.query(sample,predicate="within"))
             if terrace is not None and terrace.area>g.area*.42:
-                bays=(detail.tianfu_frontage(g,-.006,top*.25,exposed) or 0)
+                bays=(detail.tianfu_frontage(g,-.006,top*.25,exposed,on_approach) or 0)
                 bays+=detail.tianfu_frontage(terrace,top*.25,top,exposed) or 0
             else:
-                bays=detail.tianfu_frontage(g,-.006,top,exposed) or 0
+                bays=detail.tianfu_frontage(g,-.006,top,exposed,on_approach) or 0
             if bays:
                 facades.append({"id":b["id"],"heightEvidence":h["evidence"],"bays":bays})
     report["assignedFootprints"]=dict(counts)
