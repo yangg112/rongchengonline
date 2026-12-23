@@ -9,7 +9,7 @@ import { createAssetLoader, loadRide, riderDimensions } from './chengdu-assets.j
 import { createRideModels, spinRide } from './ride-models.js';
 import { chengduCamera } from './camera.js';
 import type { SliceScene } from './chengdu-slice-scene.js';
-import { decodeV9Navigation, districtForV9, v9StreetLandmarks, type V9Stage } from '../simulation/v9-navigation.js';
+import { decodeV9Navigation, districtForV9, v9MapBounds, v9StreetLandmarks, type V9Stage } from '../simulation/v9-navigation.js';
 import type { Locomotion } from '../simulation/v9-locomotion.js';
 import { createCourier } from './courier.js';
 import type { CityMovementInput } from '@rongcheng/shared';
@@ -47,7 +47,7 @@ export async function loadPlayableStage() {
     if (!navigation.canStand(landmark.x,landmark.z)) throw Error(landmark.name+'入口不可达');
   }
   const map: PlayableMap = {
-    bounds: meta.bounds.map(value=>value/meta.scale) as unknown as PlayableMap['bounds'],
+    bounds: v9MapBounds(meta).map(value=>value/meta.scale) as unknown as PlayableMap['bounds'],
     url:root+'map.svg', attribution:meta.attribution,
     exits: [
       { ...start,name:'天府广场' },

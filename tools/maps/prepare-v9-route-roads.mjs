@@ -5,14 +5,16 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const client=new URL('../../apps/client/',import.meta.url);
 const core=new URL('../../data/processed/chengdu-core-v9/',import.meta.url);
 const roads=JSON.parse(readFileSync(new URL('roads.json',core),'utf8'));
-const {bounds:[west,north,east,south],scale}=JSON.parse(readFileSync(new URL('public/assets/models/v9/runtime.json',client),'utf8'));
+const {bounds,southeast,scale}=JSON.parse(readFileSync(new URL('public/assets/models/v9/runtime.json',client),'utf8'));
+const regions=southeast ? [bounds,southeast.bounds] : [bounds];
 // Surface widths used by landscape() in scripts/blender/build-chengdu-v9-l1.py.
 const widths={minor:.80,service:.53,path:.27,primary:1.52,tertiary:1.02,secondary:1.25};
 const named=[],other=[];
 for (const road of roads) {
   if (road.grade!=='surface' || road.source!=='osm-vector-tile') continue;
   const [xs,zs]=[0,1].map(i=>road.centerline.map(p=>p[i]));
-  if (Math.min(...xs)>east+1 || Math.max(...xs)<west-1 || Math.min(...zs)>south+1 || Math.max(...zs)<north-1) continue;
+  if (!regions.some(([west,north,east,south])=>Math.min(...xs)<=east+1 && Math.max(...xs)>=west-1
+      && Math.min(...zs)<=south+1 && Math.max(...zs)>=north-1)) continue;
   const width=widths[road.sourceClass];
   if (!width) throw Error('Unknown surface road type '+road.sourceClass);
   const name=road.name??'';

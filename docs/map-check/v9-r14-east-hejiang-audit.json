@@ -1,0 +1,268 @@
+{
+  "assets": "apps/client/public/assets/models/v9",
+  "mainBounds": [
+    -141,
+    -87,
+    168,
+    48
+  ],
+  "southeastBounds": [
+    145.02,
+    27,
+    215.04,
+    169.02
+  ],
+  "mapBounds": [
+    -141,
+    -87,
+    215.04,
+    169.02
+  ],
+  "anchors": [
+    {
+      "id": "ifs",
+      "name": "成都国金中心",
+      "coordinate": [
+        134.55,
+        28.77
+      ],
+      "position": {
+        "x": 1382.3313478959383,
+        "z": 295.57542087674574
+      },
+      "insideMain": true,
+      "insideSoutheast": false,
+      "standable": true,
+      "heightMetres": 0.288,
+      "chunks": [
+        "block-5-2",
+        "ground",
+        "chunxi-ifs"
+      ]
+    },
+    {
+      "id": "taikoo",
+      "name": "太古里",
+      "coordinate": [
+        169.27,
+        43.43
+      ],
+      "position": {
+        "x": 1739.0355054503564,
+        "z": 446.1884090607253
+      },
+      "insideMain": false,
+      "insideSoutheast": true,
+      "standable": true,
+      "heightMetres": 0.247,
+      "chunks": [
+        "block-5-2",
+        "block-6-2",
+        "ground"
+      ]
+    },
+    {
+      "id": "dongmen",
+      "name": "东门大桥",
+      "coordinate": [
+        182.5,
+        91
+      ],
+      "position": {
+        "x": 1874.957049357181,
+        "z": 934.9100903644025
+      },
+      "insideMain": false,
+      "insideSoutheast": true,
+      "standable": true,
+      "heightMetres": 2.733,
+      "chunks": [
+        "block-6-3",
+        "ground"
+      ]
+    },
+    {
+      "id": "hejiang",
+      "name": "合江亭",
+      "coordinate": [
+        172.02,
+        157.53
+      ],
+      "position": {
+        "x": 1767.2882829064235,
+        "z": 1618.4218300560917
+      },
+      "insideMain": false,
+      "insideSoutheast": true,
+      "standable": true,
+      "heightMetres": 3.76,
+      "chunks": [
+        "block-6-5",
+        "ground"
+      ]
+    },
+    {
+      "id": "jiuyan",
+      "name": "九眼桥方向",
+      "coordinate": [
+        216.04,
+        188.18
+      ],
+      "position": {
+        "x": 2219.538196948632,
+        "z": 1933.3118769755306
+      },
+      "insideMain": false,
+      "insideSoutheast": false,
+      "standable": false,
+      "chunks": [
+        "block-6-5",
+        "ground"
+      ]
+    }
+  ],
+  "spawnToIfs": {
+    "legs": 26,
+    "metres": 1600.428,
+    "allLegsTraversable": true
+  },
+  "trips": [
+    {
+      "from": "ifs",
+      "to": "taikoo",
+      "forward": {
+        "legs": 10,
+        "metres": 525.916,
+        "allLegsTraversable": true
+      },
+      "reverse": {
+        "legs": 11,
+        "metres": 514.794,
+        "allLegsTraversable": true
+      }
+    },
+    {
+      "from": "taikoo",
+      "to": "dongmen",
+      "forward": {
+        "legs": 15,
+        "metres": 640.921,
+        "allLegsTraversable": true
+      },
+      "reverse": {
+        "legs": 14,
+        "metres": 637.662,
+        "allLegsTraversable": true
+      }
+    },
+    {
+      "from": "dongmen",
+      "to": "hejiang",
+      "forward": {
+        "legs": 12,
+        "metres": 800.307,
+        "allLegsTraversable": true
+      },
+      "reverse": {
+        "legs": 14,
+        "metres": 806.73,
+        "allLegsTraversable": true
+      }
+    }
+  ],
+  "bridges": [
+    {
+      "id": "road-1002879262-0-0",
+      "name": "东门桥",
+      "endpoints": [
+        [
+          191.501,
+          95.061
+        ],
+        [
+          180.749,
+          89.619
+        ]
+      ],
+      "deckHeightMetres": 4.007,
+      "maximumStepMetres": 0.092,
+      "forward": true,
+      "reverse": true
+    },
+    {
+      "id": "road-9254802272-0-0",
+      "name": "东门桥",
+      "endpoints": [
+        [
+          180.225,
+          91.018
+        ],
+        [
+          190.975,
+          96.262
+        ]
+      ],
+      "deckHeightMetres": 4.007,
+      "maximumStepMetres": 0.092,
+      "forward": true,
+      "reverse": true
+    },
+    {
+      "id": "road-1152272772-0-0",
+      "name": "合江桥",
+      "endpoints": [
+        [
+          174.833,
+          157.97
+        ],
+        [
+          162.867,
+          153.16
+        ]
+      ],
+      "deckHeightMetres": 4.007,
+      "maximumStepMetres": 0.082,
+      "forward": true,
+      "reverse": true
+    },
+    {
+      "id": "road-4590859962-0-0",
+      "name": "合江桥",
+      "endpoints": [
+        [
+          162.897,
+          154.012
+        ],
+        [
+          175.003,
+          158.668
+        ]
+      ],
+      "deckHeightMetres": 4.007,
+      "maximumStepMetres": 0.082,
+      "forward": true,
+      "reverse": true
+    }
+  ],
+  "water": [
+    {
+      "name": "府河无桥断面",
+      "coordinate": [
+        179.75,
+        106.39
+      ],
+      "covered": true,
+      "walkable": false
+    },
+    {
+      "name": "府河与南河汇流点",
+      "coordinate": [
+        169.75,
+        162.99
+      ],
+      "covered": true,
+      "walkable": false
+    }
+  ],
+  "pass": true
+}

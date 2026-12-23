@@ -120,12 +120,17 @@ function simplify(points:Point[],nav:Nav,cost:ReturnType<typeof travelCost>) {
   return result;
 }
 
-// Weighted A* prioritises progress without letting a Euclidean shortcut
-// erase the surface preference. The cap covers the cross-city west/east pair.
-const heuristic=1.38;
-export function findV9Route(nav:Nav,start:Point,goal:Point,limit=90_000):Point[] | undefined {
+// Increase the progress bias on cross-city searches. Local directions retain
+// the original balance between following streets and shortening the route.
+function routeHeuristic(directMetres:number) {
+  const blend=Math.max(0,Math.min(1,(directMetres-1500)/700));
+  return 1.38+.47*blend;
+}
+
+export function findV9Route(nav:Nav,start:Point,goal:Point,limit=180_000):Point[] | undefined {
   if (!nav.canStand(start.x,start.z) || !nav.canStand(goal.x,goal.z)) return;
   if (nav.canTraverse(start,goal)) return [start,goal];
+  const heuristic=routeHeuristic(distance(start,goal));
   const costAt=travelCost(nav);
   const heap:Node[]=[];
   const best=new Map<number,Node>();

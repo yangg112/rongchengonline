@@ -88,33 +88,35 @@ def sector(x, z):
 
 
 def non_void_coverage(runtime, raw, boundary):
-    """Integrate the v9 height grids. Entry samples replace their base grid cells."""
-    bounds = box(*runtime["bounds"])
-    if not boundary.covers(bounds):
-        raise ValueError("Nav grids are no longer inside the conservative ring boundary")
+    """Integrate the grids using collision priority: entry, then main, then southeast."""
+    main_box = box(*runtime["bounds"])
     entry = runtime["entry"]
     entry_box = box(*entry["bounds"])
-    if not bounds.covers(entry_box):
+    if not main_box.covers(entry_box):
         raise ValueError("Entry overlay outside the parent navigation grid")
-    outer_width = (runtime["bounds"][2] - runtime["bounds"][0]) / runtime["cell"]
-    outer_height = (runtime["bounds"][3] - runtime["bounds"][1]) / runtime["cell"]
-    entry_width = (entry["bounds"][2] - entry["bounds"][0]) / entry["cell"]
-    entry_height = (entry["bounds"][3] - entry["bounds"][1]) / entry["cell"]
-    if any(math.ceil(v) != n for v, n in [
-        (outer_width, runtime["columns"]), (outer_height, runtime["rows"]),
-        (entry_width, entry["columns"]), (entry_height, entry["rows"]),
-    ]):
-        raise ValueError("Unexpected navigation dimensions")
-    base_count = runtime["rows"] * runtime["columns"]
-    entry_count = entry["rows"] * entry["columns"]
+    grids = []
+    total_count = 0
+    for grid, mask in [(runtime, entry_box), (entry, None), (runtime.get("southeast"), main_box)]:
+        if grid is None:
+            continue
+        x0,z0,x1,z1 = grid["bounds"]
+        if not boundary.covers(box(x0,z0,x1,z1)):
+            raise ValueError("Nav grid extends past the conservative ring boundary")
+        cell=grid["cell"]
+        if (math.ceil((x1-x0)/cell-1e-8) != grid["columns"]
+            or math.ceil((z1-z0)/cell-1e-8) != grid["rows"]):
+            raise ValueError("Unexpected navigation dimensions")
+        size=grid["rows"] * grid["columns"]
+        grids.append((grid,total_count,size,mask.bounds if mask is not None else None))
+        total_count += size
     walkable = 0.0
     idx = 0
     for count, level in struct.iter_unpack("<Hh", raw):
         end = idx + count
-        if not count or end > base_count + entry_count:
+        if not count or end > total_count:
             raise ValueError("Invalid navigation RLE")
         if level != -32768:
-            for grid, offset, total in [(runtime, 0, base_count), (entry, base_count, entry_count)]:
+            for grid, offset, total, mask in grids:
                 lo, hi = max(idx - offset, 0), min(end - offset, total)
                 if lo >= hi:
                     continue
@@ -126,12 +128,12 @@ def non_void_coverage(runtime, raw, boundary):
                     a, b = x0 + col * cell, z0 + row * cell
                     c, d = min(x1, a + size * cell), min(z1, b + cell)
                     walkable += (c - a) * (d - b)
-                    if not offset:
-                        p, q, r, s = entry_box.bounds
+                    if mask:
+                        p, q, r, s = mask
                         walkable -= max(0, min(c, r) - max(a, p)) * max(0, min(d, s) - max(b, q))
                     lo += size
         idx = end
-    if idx != base_count + entry_count:
+    if idx != total_count:
         raise ValueError("Navigation grid is truncated")
     return walkable
 
@@ -158,6 +160,8 @@ def build():
         raise ValueError("Unexpected enclosure size. Verify that this is the First Ring Road.")
 
     nav = box(*runtime["bounds"])
+    if extension := runtime.get("southeast"):
+        nav = nav.union(box(*extension["bounds"]))
     covered = prep(loop)
     playable = prep(nav)
     pilot = prep(box(*FIRST))
@@ -215,10 +219,11 @@ def build():
         "areaGameUnitsSquared": round(loop.area, 2),
         "navigation": {
             "boundsXZ": runtime["bounds"],
+            "southeastBoundsXZ": extension["bounds"] if extension else None,
             "boundsAreaPercent": round(100 * loop.intersection(nav).area / loop.area, 2),
             "nonVoidSurfaceGameUnitsSquared": round(walkable, 2),
             "nonVoidSurfacePercent": round(100 * walkable / loop.area, 2),
-            "measurement": "Non-void height samples, replacing base cells with finer entry grid; no connectivity, clearance or visual quality implied",
+            "measurement": "Non-void height samples, priority entry then main then southeast; no connectivity, clearance or visual quality implied",
         },
         "footprintInventory": {
             "inclusion": "Representative point inside the conservative enclosure; counts are source records, not verified unique buildings",
@@ -358,7 +363,7 @@ text{{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}}
 <text x="832" y="230" class="hint">按占地内部代表点统计</text>
 <text x="832" y="285" font-size="18" font-weight="700" fill="#1a3737">当前游戏导航范围</text>
 <text x="829" y="343" font-size="54" font-weight="700" fill="#17716c">{nav_pct:.2f}%</text>
-<text x="832" y="369" class="hint">矩形范围占环内面积</text>
+<text x="832" y="369" class="hint">导航分区占环内面积</text>
 <text x="832" y="394" class="hint">非空碰撞采样面占 {surface_pct:.2f}%</text>
 <rect x="824" y="430" width="320" height="121" rx="7" fill="#f2e3cb"/>
 <text x="843" y="461" font-size="14" font-weight="700" fill="#935227">首批审阅</text>
@@ -367,7 +372,7 @@ text{{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}}
 <path d="M833 602h27" stroke="#2e4542" stroke-width="2.2"/>
 <text x="875" y="607" class="body">一环保守内边界</text>
 <path d="M833 637h27" stroke="#1c6969" stroke-width="2" stroke-dasharray="6 3"/>
-<text x="875" y="642" class="body">当前导航矩形</text>
+<text x="875" y="642" class="body">当前导航分区</text>
 <rect x="833" y="662" width="27" height="12" fill="#f2c88c" stroke="#ae481f"/>
 <text x="875" y="674" class="body">首批审阅窗</text>
 <rect x="833" y="701" width="27" height="12" fill="#bdb9ae"/>

@@ -6,6 +6,7 @@ type Grid = { bounds: Bounds; rows:number; columns:number; cell:number };
 export type V9Stage = {
   revision: 2;
   entry: Grid;
+  southeast?: Grid;
   scale: number;
   bounds: Bounds;
   rows: number;
@@ -16,6 +17,7 @@ export type V9Stage = {
   stadiumSteps: Bounds;
   museumApproach?: PlanPoint;
   chunxiApproaches?: { street: PlanPoint; ifs: PlanPoint };
+  southeastApproaches?: { taikoo: PlanPoint; dongmen: PlanPoint; hejiangting: PlanPoint };
   stops: { position: readonly [number, number]; name: string }[];
   attribution: string;
   textureBytes: number;
@@ -23,22 +25,34 @@ export type V9Stage = {
 };
 
 const blocked = -32768;
-// The v9 east extension uses 12,432,300 samples at the original spacing.
-const maxSamples = 14_000_000;
+// The southeast grid avoids sampling the entire southern half of the atlas.
+const maxSamples = 16_000_000;
+
+export function v9MapBounds({ bounds:[w,n,e,s], southeast }:V9Stage): Bounds {
+  if (!southeast) return [w,n,e,s];
+  const [a,b,c,d]=southeast.bounds;
+  return [Math.min(w,a),Math.min(n,b),Math.max(e,c),Math.max(s,d)];
+}
 
 export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
-  const { rows, columns, cell, scale, bounds: [west, north, east, south] } = meta;
-  const entry=meta.entry;
+  const { scale, entry, southeast } = meta;
   function valid(g:Grid) {
     if (!g || !g.bounds || g.bounds.length!==4) return false;
     const [a,b,c,d]=g.bounds;
     return [a,b,c,d,g.cell].every(Number.isFinite) && g.cell>0 && g.columns>0 && g.rows>0
-      && g.columns===Math.ceil((c-a)/g.cell) && g.rows===Math.ceil((d-b)/g.cell);
+      && g.columns===Math.ceil((c-a)/g.cell-1e-8) && g.rows===Math.ceil((d-b)/g.cell-1e-8);
   }
-  if (meta.revision!==2 || !Number.isFinite(scale) || scale<=0 || !valid(meta) || !valid(entry)
-    || rows*columns+entry.rows*entry.columns>maxSamples || binary.byteLength%4!==0)
+  const grids=[meta,entry,...(southeast===undefined?[]:[southeast])];
+  if (meta.revision!==2 || !Number.isFinite(scale) || scale<=0 || !grids.every(valid) || binary.byteLength%4!==0)
     throw Error('成都地图导航资料不完整');
-  const pixels = new Int16Array(rows*columns+entry.rows*entry.columns);
+  let total=0;
+  const offsets=grids.map(grid=>{
+    const offset=total;
+    total+=grid.rows*grid.columns;
+    return offset;
+  });
+  if (total>maxSamples) throw Error('成都地图导航资料不完整');
+  const pixels = new Int16Array(total);
   const data = new DataView(binary);
   let written = 0;
   for (let i=0; i<data.byteLength; i+=4) {
@@ -49,14 +63,16 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   }
   if (written !== pixels.length) throw Error('成都地图导航资料缺失');
 
+  const priority=southeast ? [1,0,2] : [1,0];
   const heightValue = (x: number, z: number) => {
     x *= scale; z *= scale;
-    if (!Number.isFinite(x) || !Number.isFinite(z) || x<west || x>=east || z<north || z>=south) return blocked;
-    const [left,top,right,bottom]=entry.bounds;
-    if (x>=left && x<right && z>=top && z<bottom) {
-      return pixels[rows*columns+Math.floor((z-top)/entry.cell)*entry.columns+Math.floor((x-left)/entry.cell)]!;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return blocked;
+    for (const i of priority) {
+      const { bounds:[left,top,right,bottom],cell,columns }=grids[i]!;
+      if (x>=left && x<right && z>=top && z<bottom)
+        return pixels[offsets[i]!+Math.floor((z-top)/cell)*columns+Math.floor((x-left)/cell)]!;
     }
-    return pixels[Math.floor((z-north)/cell)*columns + Math.floor((x-west)/cell)]!;
+    return blocked;
   };
   const groundHeight = (x: number,z: number) => {
     const result = heightValue(x,z);
@@ -111,10 +127,17 @@ export function v9StreetLandmarks(meta: V9Stage) {
   const approaches=meta.chunxiApproaches;
   if (!approaches) return [];
   if (!meta.chunks['chunxi-ifs']) throw Error('成都国金中心地块缺失');
-  return [
+  const places=[
     { name:'春熙路', coordinate:approaches.street },
     { name:'成都国金中心', coordinate:approaches.ifs },
   ];
+  const southeast=meta.southeastApproaches;
+  if (southeast) {
+    if (!meta.southeast) throw Error('太古里与滨河导航分区缺失');
+    places.push({name:'太古里',coordinate:southeast.taikoo},
+      {name:'东门大桥',coordinate:southeast.dongmen},{name:'合江亭',coordinate:southeast.hejiangting});
+  }
+  return places;
 }
 
 export function districtForV9(x: number,z: number,scale: number) {
@@ -124,6 +147,10 @@ export function districtForV9(x: number,z: number,scale: number) {
   if (x>=132 && x<=156 && z>=11 && z<=42 && x+.64*z>=151)
     return { id:'chunxi-taikoo', name:'成都国金中心' };
   if (x>=107 && x<=145 && z>=-6 && z<=43) return { id:'chunxi-taikoo', name:'春熙路' };
+  if (x>=151 && x<=188 && z>=19 && z<=61) return { id:'chunxi-taikoo', name:'太古里' };
+  if (x>=171 && x<=201 && z>=78 && z<=106) return { id:'chunxi-taikoo', name:'东门大桥' };
+  if (x>=150 && x<=186 && z>=146 && z<=169) return { id:'chunxi-taikoo', name:'合江亭' };
+  if (x>=145 && z>=60) return { id:'chunxi-taikoo', name:'锦江滨河街区' };
   if (x>=31) return { id:'tianfu-square', name:'蜀都大道东段' };
   if (x < -92.65 && z < -47) return { id:'kuanzhai', name:'宽窄巷子' };
   if (x < -49.5 && x > -100 && z > -16) return { id:'renmin-park', name:'人民公园' };

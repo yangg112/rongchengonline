@@ -37,7 +37,7 @@ SURFACES = {
     "chunxi-tile":("apron",3.4),
     "plaza-inlay":("ashlar-inlay",6), "plaza-border":("ashlar-border",6),
     "coalbrick":("brick",1.85), "gallery":("ceramic",2.5), "timber":("wood",2.1),
-    "pond":("water",8), "pool":("water",4), "primary":("asphalt",6),
+    "pond":("water",8), "pool":("water",4), "primary":("asphalt",6), "bridge":("asphalt",6),
     "tiles":("roof",3.35), "slate":("roof",3.6), "rib":("zinc",4),
     "lawn":("lawn",6), "moss":("lawn",5), "garden":("foliage",2),
     "wornstep":("apron",3.5), "darkwood":("wood",2.5), "stucco":("pale",6),

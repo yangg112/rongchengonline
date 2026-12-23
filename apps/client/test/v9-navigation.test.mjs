@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { decodeV9Navigation, districtForV9, v9StreetLandmarks } from '../src/simulation/v9-navigation.ts';
+import { decodeV9Navigation, districtForV9, v9MapBounds, v9StreetLandmarks } from '../src/simulation/v9-navigation.ts';
 import { createLocalDelivery, LOCAL_SAVE_KEY } from '../src/simulation/local-delivery.ts';
 import { createPlayerState } from '../src/simulation/player.ts';
 import { createLocomotion } from '../src/simulation/v9-locomotion.ts';
@@ -42,12 +42,68 @@ test('the east map publishes physical approaches together with the dedicated IFS
   assert.throws(()=>v9StreetLandmarks(copy),/国金中心/);
   assert.deepEqual(v9StreetLandmarks({...copy,chunxiApproaches:undefined}),[]);
   const records=v9StreetLandmarks(meta);
-  assert.equal(records.length,2);
+  assert.equal(records.length,meta.southeastApproaches ? 5 : 2);
   assert.equal(districtForV9(132.85,27.09,1).name,'春熙路');
   for (const {coordinate,name} of records) {
     const {x,z}=point(coordinate);
     assert.deepEqual(districtForV9(x,z,meta.scale),{id:'chunxi-taikoo',name});
   }
+});
+
+test('the southeast decoder stitches a shared edge while preserving main-grid water and entry priority',()=>{
+  const grid=(bounds,cell)=>({bounds,cell,rows:(bounds[3]-bounds[1])/cell,columns:(bounds[2]-bounds[0])/cell});
+  const fixture={...grid([0,0,4,4],.25),revision:2,scale:1,
+    entry:grid([.5,.5,1,1],.25),southeast:grid([3,0,7,4],.25)};
+  const start=fixture.rows*fixture.columns;
+  const southeast=start+fixture.entry.rows*fixture.entry.columns;
+  const heights=[...Array(start).fill(19),...Array(southeast-start).fill(100),...Array(start).fill(26)];
+  for (let r=0;r<fixture.rows;r++) {
+    heights[r*fixture.columns+12]=-32768;
+    heights[southeast+r*fixture.southeast.columns+10]=-32768;
+  }
+  const encoded=new DataView(new ArrayBuffer(heights.length*4));
+  heights.forEach((height,i)=>{ encoded.setUint16(i*4,1,true); encoded.setInt16(i*4+2,height,true); });
+  const joined=decodeV9Navigation(fixture,encoded.buffer);
+  assert.deepEqual(v9MapBounds(fixture),[0,0,7,4]);
+  assert.equal(joined.groundHeight(.75,.75),.1,'entry override precedes the main grid');
+  assert.equal(joined.groundHeight(3.75,2),.019,'overlap uses the existing main grid');
+  assert.equal(joined.groundHeight(4.25,2),.026,'extension starts across the grid boundary');
+  assert.equal(joined.canStand(3.125,2),false,'a blocked old sample must not fall through');
+  assert.equal(joined.canStand(5.625,2),false,'new water samples must remain blocked');
+  const a={x:3.6,z:2},b={x:4.4,z:2};
+  assert.ok(joined.canTraverse(a,b)&&joined.canTraverse(b,a),'avatar radius should cross both grids');
+  assert.equal(joined.canTraverse(b,{x:6.2,z:2}),false,'water blocks direct movement');
+  assert.throws(()=>decodeV9Navigation(fixture,encoded.buffer.slice(0,4*southeast)),/导航资料缺失/);
+});
+
+test('the exported southeast partition exposes a connected route and keeps water blocked',
+  {skip:!meta.southeast},()=>{
+  const [west,north,east,south]=v9MapBounds(meta);
+  assert.deepEqual([west,north],meta.bounds.slice(0,2));
+  assert.equal(east,meta.southeast.bounds[2]);
+  assert.equal(south,meta.southeast.bounds[3]);
+  assert.ok(meta.southeastApproaches?.taikoo && meta.southeastApproaches?.dongmen
+    && meta.southeastApproaches?.hejiangting,'missing southeast approach coordinates');
+  const taikoo=point(meta.southeastApproaches.taikoo);
+  const dongmen=point(meta.southeastApproaches.dongmen);
+  const hejiang=point(meta.southeastApproaches.hejiangting);
+  assert.ok(nav.canStand(taikoo.x,taikoo.z),'Taikoo approach is not walkable');
+  assert.ok(nav.canStand(dongmen.x,dongmen.z),'Dongmen Bridge approach is not walkable');
+  assert.ok(nav.canStand(hejiang.x,hejiang.z),'Hejiangting land approach is not walkable');
+  const checkpoints=[point(meta.chunxiApproaches.ifs),taikoo,dongmen,hejiang];
+  for (const [i,to] of checkpoints.slice(1).entries()) {
+    const from=checkpoints[i];
+    const route=findV9Route(nav,from,to);
+    assert.ok(route?.length>=2,`no route between checkpoints ${i} and ${i+1}`);
+    assert.ok(route.slice(1).every((p,j)=>nav.canTraverse(route[j],p)&&nav.canTraverse(p,route[j])),
+      `an approach has a one-way high step between checkpoints ${i} and ${i+1}`);
+  }
+  // The registered confluence point is intentionally kept as a water marker,
+  // while the navigation destination is the nearest public bank/deck point.
+  const confluence=point([169.75,162.99]);
+  assert.equal(nav.canStand(confluence.x,confluence.z),false,'river centre became walkable');
+  const midRiver=point([179.75,106.39]);
+  assert.equal(nav.canStand(midRiver.x,midRiver.z),false,'Fu river without a deck became walkable');
 });
 
 test('Chunxi windows and corners stop the player at the sill and leave the sidewalk open',()=>{

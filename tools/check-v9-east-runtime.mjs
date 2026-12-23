@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { waitForScene } from './v9-scene-ready.mjs';
-import { decodeV9Navigation, districtForV9 } from '../apps/client/src/simulation/v9-navigation.ts';
+import { decodeV9Navigation, districtForV9, v9StreetLandmarks } from '../apps/client/src/simulation/v9-navigation.ts';
 import { findV9Route, routeLength } from '../apps/client/src/simulation/v9-route.ts';
 
 const args=process.argv.slice(2);
@@ -22,8 +22,7 @@ assert.ok(chunxiApproaches?.street && chunxiApproaches.ifs,'Missing Chunxi and I
 assert.ok(meta.chunks['chunxi-ifs']?.triangles>0,'Missing IFS chunk geometry');
 const stops=[
   ['成都博物馆',museumApproach],
-  ['春熙路',chunxiApproaches.street],
-  ['成都国金中心',chunxiApproaches.ifs],
+  ...v9StreetLandmarks(meta).map(({name,coordinate})=>[name,coordinate]),
 ];
 const from=point(meta.start);
 const report={bounds,cells:meta.columns*meta.rows+meta.entry.columns*meta.entry.rows,routes:{},browser:{}};

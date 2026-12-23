@@ -24,10 +24,11 @@ parser.add_argument("--draft", action="store_true")
 parser.add_argument("--entry-review", action="store_true", help="Keep all audit cameras but render only the plan and entrance")
 parser.add_argument("--views", nargs="+")
 args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
-sys.path.insert(0, str(ROOT/args.deps))
+sys.path[:0] = [str(ROOT/args.deps),str(Path(__file__).parent)]
 from shapely import STRtree, constrained_delaunay_triangles, orient_polygons, prepare, union_all
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.affinity import rotate, scale, translate
+from east_bridge_approaches import BRIDGE_IDS, build_east_bridge_approaches
 
 OUT = ROOT/(args.output or ("outputs/chengdu-v9-detail-r2" if args.detail else "outputs/chengdu-v9-l1"))
 OUT.mkdir(parents=True, exist_ok=True)
@@ -185,10 +186,15 @@ park, oldtown, plaza = (districts[n] for n in ("renmin-park", "kuanzhai", "tianf
 # museum forecourt.
 axis = box(-21, -83, 29, 14)
 near = union_all([axis.buffer(27), oldtown.buffer(14), park.buffer(14)])
+east_river_route = LineString([(147,31),(164,38),(169.26,43.43),(172,67),(181,91),
+                               (175,109),(166,129),(161,152),(172.02,157.53)])
 if args.detail:
     # Keep the established west district and detail only the east corridor.
+    # Detail corridor follows registered streets from IFS through Taikoo Li to
+    # Dongmen Bridge and the Hejiangting riverfront. It only selects existing
+    # v9 geometry and never replaces the OSM centre lines.
     east_route = LineString([(21,0),(71,0),(102,0),(125,10),(135,23),(147,31),(164,38)])
-    near = union_all([near, east_route.buffer(14), box(120,9,162,43)])
+    near = union_all([near, east_route.buffer(14), box(120,9,162,43),east_river_route.buffer(9)])
     # The actual RPhone approach bends south of the arterial and forks at
     # the shopping district. These sampled rides drive facade LOD only.
     # They never draw a new street or move the underlying v9 footprints.
@@ -298,7 +304,9 @@ def landscape():
     main,feeders,paths,bridges=[],[],[],[]
     widths = {"minor": .80, "service": .53, "path": .27, "primary": 1.52,
               "trunk": 1.55, "motorway": 1.6, "tertiary": 1.02, "secondary": 1.25}
-    for b in layer("roads"):
+    road_features=layer("roads")
+    east_water=water.intersection(east_river_route.buffer(16)) if args.detail else Polygon()
+    for b in road_features:
         line = LineString(b["centerline"])
         kind = b["sourceClass"]
         key = {"arterial": "primary", "secondary": "street", "lane": "street"}[b["class"]]
@@ -318,9 +326,15 @@ def landscape():
             flat(surface.intersection(detail.pit),-.616,key)
         elif args.detail and b["grade"] == "bridge" and park.covers(line):
             detail.footbridge(line)
+        elif args.detail and b["id"] in BRIDGE_IDS:
+            pass  # Replaced together with the matching approach grade below.
         elif b["grade"] == "bridge":
             solid(surface, .11, .39, "bridge")
         elif args.detail:
+            # In the new playable river corridor, the water polygon wins at
+            # grade. The tagged bridge slabs are constructed separately.
+            if surface.intersects(east_water):
+                surface=surface.difference(east_water)
             ground_sections[key].append(surface)
             if b["grade"]=="surface" and key=="primary" and line.intersects(near):
                 sidewalk_candidates.append(surface.buffer(.16,quad_segs=3))
@@ -341,6 +355,8 @@ def landscape():
                                                                      oldtown,districts["science-forecourt"]])))
         walks=union_all(sidewalk_candidates).intersection(near).difference(union_all([deck,water,frontage,detail.pit]))
         solid(walks,-.012,.034,"curb","sidewalk")
+        bridge_frontage=union_all([g for _,g in buildings if g.intersects(east_river_route.buffer(12))])
+        report["eastBridgeApproaches"]=build_east_bridge_approaches(model,road_features,widths,water,bridge_frontage)
         from plaza_approach import build_approach
         report["plazaApproaches"]=build_approach(model,plaza,deck,water,frontage)
         report["groundRevision"]=1
@@ -680,7 +696,7 @@ def city():
     report.update(courtyards=0,ridges=0)
     facade_area=box(-54,-75,61,30)
     if args.detail:
-        facade_area=facade_area.union(east_route.buffer(10)).union(box(108,9,158,39))
+        facade_area=facade_area.union(east_route.buffer(10)).union(box(108,9,158,39)).union(east_river_route.buffer(5))
     facade_group=[(b["id"],g) for b,g in buildings if (g.intersects(facade_area)
                   or (args.detail and ride_fronts.intersects(g)))
                   and "representedByParts" not in b]
