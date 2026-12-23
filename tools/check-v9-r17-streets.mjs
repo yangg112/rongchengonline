@@ -1,4 +1,4 @@
-// Fixed-camera browser audit for the r17 riverfront and Taikoo Li backstreet.
+// Fixed-camera browser audit for the r17 and r18 street updates.
 // The audit only captures registered game-space coordinates. It does not infer
 // a 1:1 survey result from the screenshots.
 import assert from 'node:assert/strict';
@@ -11,7 +11,9 @@ import { waitForScene } from './v9-scene-ready.mjs';
 const root = resolve(import.meta.dirname, '..');
 const dir = 'apps/client/public/assets/models/v9';
 const assets = resolve(root, dir);
-const output = resolve(root, process.env.CHENGDU_R17_OUTPUT ?? 'outputs/v9-r17/streets');
+const revision = process.argv.includes('--r18') ? 'r18' : 'r17';
+const prefix = `CHENGDU_${revision.toUpperCase()}`;
+const output = resolve(root, process.env[`${prefix}_OUTPUT`] ?? `outputs/v9-${revision}/streets`);
 const base = process.env.CHENGDU_PREVIEW_URL ?? 'http://127.0.0.1:5181/';
 const baselineRef = process.env.CHENGDU_BASELINE_REF;
 // Point this at a complete staged v9 asset directory to audit a candidate
@@ -19,10 +21,10 @@ const baselineRef = process.env.CHENGDU_BASELINE_REF;
 // this directory and missing files return 404.  We deliberately never fall
 // back to the currently published assets, which would hide an incomplete
 // candidate.
-const candidateRoot = process.env.CHENGDU_R17_ASSETS_DIR
-  ? resolve(process.env.CHENGDU_R17_ASSETS_DIR) : null;
+const candidateRoot = process.env[`${prefix}_ASSETS_DIR`]
+  ? resolve(process.env[`${prefix}_ASSETS_DIR`]) : null;
 assert.ok(!(baselineRef && candidateRoot),
-  'CHENGDU_BASELINE_REF and CHENGDU_R17_ASSETS_DIR are mutually exclusive');
+  `CHENGDU_BASELINE_REF and ${prefix}_ASSETS_DIR are mutually exclusive`);
 const viewport = process.env.CI === 'true' ? { width: 960, height: 720 } : { width: 1440, height: 960 };
 
 const readJson = file => JSON.parse(file.toString('utf8'));
@@ -94,13 +96,24 @@ async function inspectCandidate(rootDir) {
 }
 
 const candidateManifest = candidateRoot ? await inspectCandidate(candidateRoot) : null;
-const report = { status: 'ready', baseline: baselineRef ?? null,
+const report = { revision, status: 'ready', baseline: baselineRef ?? null,
   candidateRoot, candidateManifest, viewport, views: [], errors: [] };
 
 // These are fixed game-space cameras. The first coordinate is the rider start
 // and the second is the point the camera faces. No real-world coordinate is
 // exposed in this report.
-const scenes = [
+const scenes = revision === 'r18' ? [
+  { id: 'north-lane', position: [-31.43, -55.914], target: [-29.75, -57.81],
+    chunks: ['ground', 'block-2-0', 'block-2-1'], note: '体育中心西北侧住区临街面' },
+  { id: 'north-retail', position: [-7.42, -74.38], target: [-6.45, -76.99],
+    chunks: ['ground', 'block-2-0'], note: '人民中路方向商用建筑底层' },
+  { id: 'north-east-lane', position: [32.475, -52.66], target: [32.5, -56.16],
+    chunks: ['ground', 'block-3-0', 'block-3-1'], note: '顺城大街东侧支路住宅' },
+  { id: 'riverfront-west', position: [185.43, 146.774], target: [186.05, 149.49],
+    chunks: ['ground', 'block-6-4', 'block-6-5'], note: '合江亭附近建筑街角' },
+  { id: 'riverfront-east', position: [207.871, 162.49], target: [210.65, 162.29],
+    chunks: ['ground', 'block-6-5'], note: '合江亭与九眼桥之间的滨河近景' },
+] : [
   { id: 'jiuyan-carriageway', position: [214.0, 190.0], target: [205.15, 196.29],
     chunks: ['ground', 'block-6-5'],
     note: '九眼桥桥面顺桥方向' },

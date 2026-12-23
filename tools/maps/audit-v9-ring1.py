@@ -1,4 +1,13 @@
-"""Inventory for the open v9 game-space data within Chengdu First Ring Road."""
+"""Inventory for the open v9 game-space data within Chengdu First Ring Road.
+
+Reproducible inputs are tracked v9 processed geometry, tracked runtime
+navigation data, and the two tracked R18 footprint-ID lists. No file under
+outputs/ or references/private/ is read. Clean-checkout dependency:
+``python -m pip install shapely==2.1.2`` then
+``python tools/maps/audit-v9-ring1.py`` (add ``--check`` to verify outputs).
+An ignored ``work/map-geometry`` package is only a local fallback for the
+Blender installation where the system Python environment is unavailable.
+"""
 
 import argparse
 from collections import Counter
@@ -11,10 +20,23 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "work" / p) for p in ("map-geometry", "geotiff-python-pkgs")]
+sys.path[:0] = [str(ROOT / "scripts" / "blender")]
+try:
+    import shapely
+except ModuleNotFoundError:
+    local_shapely = ROOT / "work" / "map-geometry"
+    if not (local_shapely / "shapely" / "__init__.py").is_file():
+        raise RuntimeError("Install Shapely 2.1.2 with `python -m pip install shapely==2.1.2`")
+    sys.path.insert(1, str(local_shapely))
+    import shapely
+
+if tuple(int(part) for part in shapely.__version__.split(".")[:2]) < (2, 1):
+    raise RuntimeError(f"Shapely 2.1+ is required, found {shapely.__version__}")
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.prepared import prep
+from north_r18 import R18_BUILDINGS as NORTH_R18_BUILDINGS
+from riverfront_r18 import RIVERFRONT_BUILDINGS
 
 
 V9 = ROOT / "data/processed/chengdu-core-v9"
@@ -216,6 +238,34 @@ def build():
         if pilot.intersects(p):
             focus.append(b["id"])
             pilot_heights[evidence] += 1
+
+    # R18 counts are sourced from the Blender modules' tracked ID lists, not
+    # review renders or local build artifacts. They denote independent facade
+    # modules on locked v9 footprint records, not complete building models.
+    north_ids = set(NORTH_R18_BUILDINGS)
+    riverfront_ids = set(RIVERFRONT_BUILDINGS)
+    if north_ids & riverfront_ids:
+        raise ValueError("R18 facade modules contain duplicate footprint IDs")
+    r18_by_id = {b["id"]: (b, p, inside_nav) for b, p, inside_nav in inner}
+    r18_ids = north_ids | riverfront_ids
+    missing_r18 = sorted(r18_ids - set(r18_by_id))
+    if missing_r18:
+        raise ValueError(f"R18 facade IDs must resolve to inner locked v9 footprints: {missing_r18}")
+    def r18_group(name, module, ids):
+        rows = [r18_by_id[key] for key in sorted(ids)]
+        return {
+            "id": module,
+            "name": name,
+            "footprintRecordCount": len(rows),
+            "footprintIds": sorted(ids),
+            "withRepresentativePointInsideNavigationBounds": sum(int(row[2]) for row in rows),
+            "heightEvidenceByRecord": dict(sorted(Counter(row[0]["height"]["evidence"] for row in rows).items())),
+            "detailScope": "Independent facade-only module on each listed v9 footprint; generic shell and all unlisted sides remain unchanged.",
+        }
+    r18_north = r18_group("北侧骡马市—顺城大街街段", "scripts/blender/north_r18.py::R18_BUILDINGS", north_ids)
+    r18_river = r18_group("合江亭—九眼桥东南河岸街段", "scripts/blender/riverfront_r18.py::RIVERFRONT_BUILDINGS", riverfront_ids)
+    r18_count = len(r18_ids)
+    ring_records = len(inner)
     walkable = non_void_coverage(runtime, (GAME / "navigation.bin").read_bytes(), loop)
     manifest_out = {
         "source": "Locked v9 game-space map with OpenStreetMap road records",
@@ -246,6 +296,26 @@ def build():
             "nonVoidSurfaceGameUnitsSquared": round(walkable, 2),
             "nonVoidSurfacePercent": round(100 * walkable / loop.area, 2),
             "measurement": "Non-void height samples clipped to the ring, priority entry, main, southeast and downstream. Does not measure connectivity, clearance or visual quality.",
+        },
+        "coverageMeasures": {
+            "registeredFootprintDataRecordsInsideRing": ring_records,
+            "sourceCountMeaning": "v9 source building records selected by representative point; may include split/overlapping source parts and is not a count of visually completed buildings",
+            "playableBoundsAreaPercentOfRing": round(100 * loop.intersection(nav).area / loop.area, 2),
+            "nonVoidPlayableSampleAreaPercentOfRing": round(100 * walkable / loop.area, 2),
+            "independentR18FacadeModuleCount": r18_count,
+            "facadeModuleCountMeaning": "Counts only the unique v9 footprint IDs listed in the R18 facade scripts. It does not imply whole-building reconstruction or completion of all buildings inside the ring.",
+        },
+        "r18FacadeCoverage": {
+            "batch": "r18 north + Hejiang–Jiuyan riverfront",
+            "uniqueFacadeModuleCount": r18_count,
+            "listedFootprintRecordCount": r18_count,
+            "ringFootprintRecordCount": ring_records,
+            "ringFootprintDataCountIsNotCompletedBuildingCount": True,
+            "playableBoundsAreaPercentOfRing": round(100 * loop.intersection(nav).area / loop.area, 2),
+            "nonVoidPlayableSampleAreaPercentOfRing": round(100 * walkable / loop.area, 2),
+            "nonVoidPlayableSampleAreaGameUnitsSquared": round(walkable, 2),
+            "modules": [r18_north, r18_river],
+            "limit": f"The modules add facade-only visual detail to {r18_count} named v9 footprint IDs. Existing generic building shells and collision remain authoritative; the rest of the ring and other elevations are not thereby reconstructed.",
         },
         "footprintInventory": {
             "inclusion": "Representative point inside the conservative enclosure; counts are source records, not verified unique buildings",
@@ -322,6 +392,10 @@ def svg(data, loop, nav, inner, layers, roads, ring_lines):
         patches[group] = "".join(polygon_path(p.intersection(loop)) for row in layers[group]
                                   if (p := footprint(row)).intersects(loop))
     building_path = "".join(polygon_path(p) for _, p, _ in inner)
+    north_ids = set(NORTH_R18_BUILDINGS)
+    riverfront_ids = set(RIVERFRONT_BUILDINGS)
+    north_detail_path = "".join(polygon_path(p) for b, p, _ in inner if b["id"] in north_ids)
+    river_detail_path = "".join(polygon_path(p) for b, p, _ in inner if b["id"] in riverfront_ids)
     anchors = {r["id"]: r for r in layers["landmarks"]}
     positions = {
         "tianfu": (-66, -15),
@@ -347,9 +421,12 @@ def svg(data, loop, nav, inner, layers, roads, ring_lines):
     nav_pct = data["navigation"]["boundsAreaPercent"]
     surface_pct = data["navigation"]["nonVoidSurfacePercent"]
     first_count = data["firstBatch"]["candidateRecords"]
+    facade_count = data["r18FacadeCoverage"]["uniqueFacadeModuleCount"]
+    north_count = data["r18FacadeCoverage"]["modules"][0]["footprintRecordCount"]
+    river_count = data["r18FacadeCoverage"]["modules"][1]["footprintRecordCount"]
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" role="img" aria-labelledby="title desc">
 <title id="title">成都一环内精修覆盖</title>
-<desc id="desc">使用 v9 局部坐标制作。墨绿虚线为当前游戏导航网格边界，橙色矩形为首批审阅窗。</desc>
+<desc id="desc">使用 v9 局部坐标制作。墨绿虚线为当前游戏导航网格边界，橙色矩形为首批审阅窗，棕红及青色占地表示 r18 立面细节模块。</desc>
 <style>
 text{{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}}
 .map-label{{font-size:9px;fill:#203f43;font-weight:700;paint-order:stroke;stroke:#f8f4eb;stroke-width:2.6;stroke-linejoin:round}}
@@ -368,6 +445,8 @@ text{{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}}
 <path d="{patches["parks"]}" fill="#d3dfc4"/>
 <path d="{building_path}" fill="#bdb9ae"/>
 <path d="{patches["waterAreas"]}" fill="#9ccbd2"/>
+<path d="{north_detail_path}" fill="#c86f54" fill-opacity=".93" stroke="#873d30" stroke-width=".22"/>
+<path d="{river_detail_path}" fill="#348b83" fill-opacity=".94" stroke="#1c5e5b" stroke-width=".22"/>
 <path d="{"".join(line_classes.get("secondary", []))}" class="map-line" stroke="#fdfaf0" stroke-width="1.6"/>
 <path d="{"".join(line_classes.get("arterial", []))}" class="map-line" stroke="#d3af82" stroke-width="1.8"/>
 <path d="{polygon_path(nav)}" fill="#63aaa3" fill-opacity=".18" stroke="#1c6969" stroke-width="1.7" stroke-dasharray="6 3"/>
@@ -388,20 +467,28 @@ text{{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}}
 <text x="829" y="343" font-size="54" font-weight="700" fill="#17716c">{nav_pct:.2f}%</text>
 <text x="832" y="369" class="hint">导航分区占环内面积</text>
 <text x="832" y="394" class="hint">非空碰撞采样面占 {surface_pct:.2f}%</text>
-<rect x="824" y="430" width="320" height="121" rx="7" fill="#f2e3cb"/>
+<rect x="824" y="430" width="320" height="108" rx="7" fill="#f2e3cb"/>
 <text x="843" y="461" font-size="14" font-weight="700" fill="#935227">首批审阅</text>
 <text x="843" y="492" font-size="22" font-weight="700" fill="#553c2d">春熙路北段至总府路</text>
 <text x="843" y="524" class="hint">{first_count} 条相交占地记录待筛选</text>
-<path d="M833 602h27" stroke="#2e4542" stroke-width="2.2"/>
-<text x="875" y="607" class="body">一环保守内边界</text>
-<path d="M833 637h27" stroke="#1c6969" stroke-width="2" stroke-dasharray="6 3"/>
-<text x="875" y="642" class="body">当前导航分区</text>
-<rect x="833" y="662" width="27" height="12" fill="#f2c88c" stroke="#ae481f"/>
-<text x="875" y="674" class="body">首批审阅窗</text>
-<rect x="833" y="701" width="27" height="12" fill="#bdb9ae"/>
-<text x="875" y="713" class="body">现有占地记录</text>
-<text x="832" y="770" class="hint">分区规划图，非测绘或真实导航</text>
-<text x="40" y="835" class="hint">{escape(data["attribution"])}</text>
+<rect x="824" y="550" width="320" height="116" rx="7" fill="#e4ece6"/>
+<text x="843" y="579" font-size="14" font-weight="700" fill="#276d68">r18 独立立面模块</text>
+<text x="843" y="608" font-size="22" font-weight="700" fill="#244442">北侧 {north_count} + 河岸 {river_count} = {facade_count}</text>
+<text x="843" y="633" class="hint">环内占地记录 {total:,} · 非空可玩采样面 {surface_pct:.2f}%</text>
+<text x="843" y="653" class="hint">立面计数不代表整栋或一环逐栋完成</text>
+<path d="M833 690h27" stroke="#2e4542" stroke-width="2.2"/>
+<text x="875" y="695" class="body">一环保守内边界</text>
+<path d="M833 716h27" stroke="#1c6969" stroke-width="2" stroke-dasharray="6 3"/>
+<text x="875" y="721" class="body">当前导航分区</text>
+<rect x="833" y="738" width="27" height="12" fill="#f2c88c" stroke="#ae481f"/>
+<text x="875" y="750" class="body">首批审阅窗</text>
+<rect x="833" y="762" width="27" height="12" fill="#bdb9ae"/>
+<text x="875" y="774" class="body">环内 v9 占地数据</text>
+<rect x="833" y="786" width="27" height="12" fill="#c86f54" stroke="#873d30"/>
+<text x="875" y="798" class="body">北侧立面</text>
+<rect x="993" y="786" width="27" height="12" fill="#348b83" stroke="#1c5e5b"/>
+<text x="1035" y="798" class="body">河岸立面</text>
+<text x="40" y="835" class="hint">{escape(data["attribution"])} · r18 ID 清单见 scripts/blender/north_r18.py 与 riverfront_r18.py</text>
 </svg>
 """
 
@@ -409,7 +496,8 @@ text{{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}}
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Fail if the committed review files differ")
-    args = parser.parse_args()
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    args = parser.parse_args(argv)
     report, *layers = build()
     outputs = {
         OUT.with_suffix(".json"): json.dumps(report, ensure_ascii=False, indent=2) + "\n",
@@ -426,6 +514,7 @@ def main():
         "boundsPercent": report["navigation"]["boundsAreaPercent"],
         "surfacePercent": report["navigation"]["nonVoidSurfacePercent"],
         "firstBatchRecords": report["firstBatch"]["candidateRecords"],
+        "r18FacadeModules": report["r18FacadeCoverage"]["uniqueFacadeModuleCount"],
     }))
 
 

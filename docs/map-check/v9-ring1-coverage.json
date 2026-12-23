@@ -1680,6 +1680,70 @@
     "nonVoidSurfacePercent": 13.65,
     "measurement": "Non-void height samples clipped to the ring, priority entry, main, southeast and downstream. Does not measure connectivity, clearance or visual quality."
   },
+  "coverageMeasures": {
+    "registeredFootprintDataRecordsInsideRing": 9390,
+    "sourceCountMeaning": "v9 source building records selected by representative point; may include split/overlapping source parts and is not a count of visually completed buildings",
+    "playableBoundsAreaPercentOfRing": 20.18,
+    "nonVoidPlayableSampleAreaPercentOfRing": 13.65,
+    "independentR18FacadeModuleCount": 18,
+    "facadeModuleCountMeaning": "Counts only the unique v9 footprint IDs listed in the R18 facade scripts. It does not imply whole-building reconstruction or completion of all buildings inside the ring."
+  },
+  "r18FacadeCoverage": {
+    "batch": "r18 north + Hejiang–Jiuyan riverfront",
+    "uniqueFacadeModuleCount": 18,
+    "listedFootprintRecordCount": 18,
+    "ringFootprintRecordCount": 9390,
+    "ringFootprintDataCountIsNotCompletedBuildingCount": true,
+    "playableBoundsAreaPercentOfRing": 20.18,
+    "nonVoidPlayableSampleAreaPercentOfRing": 13.65,
+    "nonVoidPlayableSampleAreaGameUnitsSquared": 35755.83,
+    "modules": [
+      {
+        "id": "scripts/blender/north_r18.py::R18_BUILDINGS",
+        "name": "北侧骡马市—顺城大街街段",
+        "footprintRecordCount": 12,
+        "footprintIds": [
+          "building-120348670-0-89",
+          "building-3149417830-0-1",
+          "building-3149417830-0-2",
+          "building-3149417830-0-4",
+          "building-3149417830-0-5",
+          "building-3256913750-0-2",
+          "building-4986502912-0-0",
+          "building-6374386320-0-0",
+          "building-66051970-0-2823",
+          "building-66051970-0-2824",
+          "building-66051970-0-2825",
+          "building-66051970-0-2826"
+        ],
+        "withRepresentativePointInsideNavigationBounds": 12,
+        "heightEvidenceByRecord": {
+          "estimated": 6,
+          "tagged-levels": 6
+        },
+        "detailScope": "Independent facade-only module on each listed v9 footprint; generic shell and all unlisted sides remain unchanged."
+      },
+      {
+        "id": "scripts/blender/riverfront_r18.py::RIVERFRONT_BUILDINGS",
+        "name": "合江亭—九眼桥东南河岸街段",
+        "footprintRecordCount": 6,
+        "footprintIds": [
+          "building-193810500-0-220",
+          "building-193810500-0-56",
+          "building-193810500-0-58",
+          "building-193810500-0-61",
+          "building-202753130-0-1240",
+          "building-202753130-0-1241"
+        ],
+        "withRepresentativePointInsideNavigationBounds": 6,
+        "heightEvidenceByRecord": {
+          "estimated": 6
+        },
+        "detailScope": "Independent facade-only module on each listed v9 footprint; generic shell and all unlisted sides remain unchanged."
+      }
+    ],
+    "limit": "The modules add facade-only visual detail to 18 named v9 footprint IDs. Existing generic building shells and collision remain authoritative; the rest of the ring and other elevations are not thereby reconstructed."
+  },
   "footprintInventory": {
     "inclusion": "Representative point inside the conservative enclosure; counts are source records, not verified unique buildings",
     "records": 9390,

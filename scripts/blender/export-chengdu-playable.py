@@ -118,7 +118,9 @@ for obj in list(bpy.context.scene.objects):
                               "04 | Chunxi North facade", "04 | Chunxi north insets",
                               "04 | Chunxi north street furniture","04 | Taikoo Li shopfronts",
                               "04 | Taikoo Li roofs","04 | Taikoo Li r17 backstreet",
-                              "04 | Taikoo Li r17 roofs","03 | Jiuyan parapet trim")
+                              "04 | Taikoo Li r17 roofs","04 | North r18 facade",
+                              "04 | Riverfront r18 facade", "04 | R18 neighbour facade",
+                              "03 | Jiuyan parapet trim")
                               and obj["layer"]!="11 | Chunxi IFS")
         if (not ground_only and material not in skip and navigable_geometry
             and any(overlaps(xs,zs,b) for b in (bounds,se_bounds,ds_bounds))):

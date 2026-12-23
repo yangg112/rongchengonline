@@ -804,7 +804,15 @@ def city():
             solid(g,-.006 if args.detail else .02,top,h["tier"],"porcelain")
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
-        if args.detail and not north_front and b["id"] not in NEIGHBOR_IDS and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
+        # R18 neighbour pass adds a restrained road-facing facade to registered
+        # shells visible beside the two audited lanes. It is decorative only.
+        r18_record = None
+        if args.detail:
+            r18_record = add_r18_neighbor(detail, b, g, top, terrace)
+            if r18_record is not None:
+                report.setdefault("r18NeighbourFacadeCount", 0)
+                report["r18NeighbourFacadeCount"] += 1
+        if args.detail and r18_record is None and not north_front and b["id"] not in NEIGHBOR_IDS and b["id"] not in R18_BUILDINGS and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
                             or (on_approach and top>=.45 and g.area>=.18)):
             def exposed(x,z,upper):
                 # A podium and tower can overlap in plan. Only neighbours
@@ -839,6 +847,14 @@ def city():
         build_neighbors(detail)
         build_chunxi_north(detail)
         build_north_paving(detail,layer("roads"))
+        # r18 overlays are decorative facade layers only. Existing footprint
+        # shells remain the collision authority and the exporter excludes both
+        # layers from navigation geometry.
+        build_north_corridor(detail)
+        for b_id in sorted(RIVERFRONT_BUILDINGS):
+            item, plan = lookup[b_id]
+            build_riverfront(detail, b_id, plan,
+                             item["height"]["renderHeightM"]*UNIT+.052, lookup)
     else:
         steps()
         museum()
@@ -1018,6 +1034,9 @@ if __name__=="__main__":
         from chunxi_north_paving import build_north_paving
         from taikoo_v9 import BUILDINGS as TAIKOO_BUILDINGS, taikoo_building
         from taikoo_r17_backstreet import R17_BUILDINGS, build_backstreet
+        from north_r18 import R18_BUILDINGS, R18_VIEW, build_north_corridor
+        from riverfront_r18 import RIVERFRONT_BUILDINGS, build_riverfront
+        from r18_neighbours import add_neighbor as add_r18_neighbor
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
         COLORS.update(IFS_COLORS)
@@ -1028,6 +1047,9 @@ if __name__=="__main__":
         detail.near_views["taikoo-v9-walk"] = ((168.52,44.85,.34),(171.11,40.28,.55),31)
         VIEWS["grand-theatre"]=(21,-15,18,-48,12,(1700,1000))
         detail.near_views["grand-theatre"]=((10.5,-6.05,.63),(21.0,-15.0,1.74),36)
+        # r18 fixed camera is installed by build_north_corridor and rendered
+        # through the same saved scene for a street-level evidence frame.
+        VIEWS[R18_VIEW["key"]] = R18_VIEW["ortho"]
     roads=landscape()
     city()
     planting(roads)
