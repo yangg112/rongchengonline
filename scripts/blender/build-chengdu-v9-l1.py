@@ -730,6 +730,10 @@ def city():
         if args.detail and b["id"] in IFS_PARTS:
             counts["ifsParts"]+=1
             continue
+        if args.detail and b["id"] in TAIKOO_BUILDINGS:
+            taikoo_building(detail,b["id"],g,top,lookup)
+            counts["taikooFrontages"]+=1
+            continue
         if args.detail and b["id"] in TOWERS:
             south_elevation(detail,b["id"],g,top)
             counts["southTowers"]+=1
@@ -999,10 +1003,15 @@ if __name__=="__main__":
         from chunxi_neighbors import NEIGHBOR_IDS, build_neighbors
         from chunxi_north import NORTH_IDS, build_chunxi_north
         from chunxi_north_paving import build_north_paving
+        from taikoo_v9 import BUILDINGS as TAIKOO_BUILDINGS, taikoo_building
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
         COLORS.update(IFS_COLORS)
         ifs_cameras(detail,VIEWS)
+        COLORS["taikoo-clear"] = "74878b"
+        VIEWS["taikoo-v9-plan"] = (169.4,41.4,14.5,0,90,(1440,1240))
+        VIEWS["taikoo-v9-walk"] = (169.4,41.4,11.0,0,20,(1440,960))
+        detail.near_views["taikoo-v9-walk"] = ((168.52,44.85,.34),(171.11,40.28,.55),31)
         VIEWS["grand-theatre"]=(21,-15,18,-48,12,(1700,1000))
         detail.near_views["grand-theatre"]=((10.5,-6.05,.63),(21.0,-15.0,1.74),36)
     roads=landscape()

@@ -112,7 +112,8 @@ for obj in list(bpy.context.scene.objects):
         # the arcade and rooftop garden do not define street elevation.
         navigable_geometry = (obj["layer"] not in ("04 | Tianfu facade","04 | Museum trim",
                               "04 | Chunxi North facade", "04 | Chunxi north insets",
-                              "04 | Chunxi north street furniture")
+                              "04 | Chunxi north street furniture","04 | Taikoo Li shopfronts",
+                              "04 | Taikoo Li roofs")
                               and obj["layer"]!="11 | Chunxi IFS")
         if (not ground_only and material not in skip and navigable_geometry
             and (overlaps(xs,zs,bounds) or overlaps(xs,zs,se_bounds))):

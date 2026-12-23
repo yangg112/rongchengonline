@@ -140,8 +140,8 @@ class Architecture:
         for key,m in mats.items():
             tree=m.node_tree
             shader=tree.nodes.get("Principled BSDF")
-            if key=="chunxi-display":
-                shader.inputs["Alpha"].default_value=.19
+            if key in ("chunxi-display","taikoo-clear"):
+                shader.inputs["Alpha"].default_value=.21 if key=="taikoo-clear" else .19
                 shader.inputs["Roughness"].default_value=.09
                 shader.inputs["Metallic"].default_value=.61
                 m.surface_render_method="BLENDED"

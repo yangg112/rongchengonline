@@ -9,7 +9,7 @@ const base=process.env.CHENGDU_PREVIEW_URL ?? 'http://127.0.0.1:5181/';
 const channel=process.env.CHENGDU_BROWSER_CHANNEL ?? (process.platform==='win32'?'msedge':undefined);
 const browser=await chromium.launch({channel,args:channel==='msedge'?['--use-angle=d3d11']:['--enable-unsafe-swiftshader']});
 await mkdir(output,{recursive:true});
-const page=await browser.newPage({viewport:{width:1440,height:960}});
+const page=await browser.newPage({viewport:channel==='msedge'?{width:1440,height:960}:{width:960,height:720}});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 page.on('console',message=>{ if (message.type()==='error') errors.push(message.text()); });
