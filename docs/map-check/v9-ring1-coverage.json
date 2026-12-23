@@ -1663,10 +1663,16 @@
       168,
       48
     ],
-    "boundsAreaPercent": 15.92,
-    "nonVoidSurfaceGameUnitsSquared": 28232.01,
-    "nonVoidSurfacePercent": 10.77,
-    "measurement": "Non-void height samples, replacing base cells with finer entry grid; no connectivity, clearance or visual quality implied"
+    "southeastBoundsXZ": [
+      145.02,
+      27,
+      215.04,
+      169.02
+    ],
+    "boundsAreaPercent": 19.53,
+    "nonVoidSurfaceGameUnitsSquared": 34644.16,
+    "nonVoidSurfacePercent": 13.22,
+    "measurement": "Non-void height samples, priority entry then main then southeast; no connectivity, clearance or visual quality implied"
   },
   "footprintInventory": {
     "inclusion": "Representative point inside the conservative enclosure; counts are source records, not verified unique buildings",
@@ -1677,9 +1683,9 @@
       "tagged-levels": 590
     },
     "withPointInsideNavBoundsByHeightEvidence": {
-      "estimated": 1249,
-      "tagged-height": 167,
-      "tagged-levels": 336
+      "estimated": 1473,
+      "tagged-height": 186,
+      "tagged-levels": 413
     },
     "sectors": [
       {
@@ -7494,7 +7500,7 @@
         "id": "e",
         "name": "春熙路至太古里",
         "records": 1618,
-        "inNavBounds": 424,
+        "inNavBounds": 605,
         "byHeightEvidence": {
           "estimated": 1357,
           "tagged-height": 72,
@@ -10632,7 +10638,7 @@
         "id": "se",
         "name": "东门大桥至合江亭",
         "records": 544,
-        "inNavBounds": 0,
+        "inNavBounds": 139,
         "byHeightEvidence": {
           "estimated": 538,
           "tagged-height": 1,
