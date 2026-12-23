@@ -1,5 +1,15 @@
 # 当前状态
 
+## v9 r15 · 太古里单街 L2 精修
+
+- 分支仍为 `feat/map-reconstruction`。本检查点只处理太古里一条样街，正式运行时采用 `block-5-2` 与 `block-6-2` 两个东南分片，未注册同区域的独立 `taikoo-l2` chunk。
+- 已完成 4 栋 v9 登记占地的立面细节。目标为 `building-202753130-0-1099`、`building-202753130-0-1102`、`building-202753130-0-1104`、`building-5828451530-0-6`。共生成 9 个屋顶对象和 18 个立面对象，包含灰瓦坡屋顶、屋脊/瓦垄、深檐、木格栅、灰蓝玻璃、连续底商、暖橱窗及虚构招牌。
+- Blender 专项审计已通过，报告位于本地 `outputs/v9-r15-taikoo/trial/taikoo-v9-audit.json`，脚本为 `scripts/blender/check-taikoo-v9.py`。4 栋高度为 `9.5 / 9.5 / 9.5 / 12.5m`，全部标注为影像/街拍推定，不是实测。
+- 独立审阅 GLB 为 `6,361,780 B / 31 meshes / 14,114 triangles / 22 materials / 15 embedded images`，留在 `outputs/v9-r15-taikoo/`。正式运行时使用合并后的两个地块 GLB，避免重复加载。
+- 已运行 `pnpm run check:assets`，资产索引 `538` 个文件，`forbidden=[]`、`unreadable=[]`。私有参考未进入 Git、`public/` 或构建。
+- Edge 固定机位已确认真实请求两个正式分片，审计见本地 `outputs/v9-r15-taikoo/audit/taikoo-l2-browser.json`。两片均 HTTP 200、无 page/console/HTTP 错误或存档警告。太古里主机位首帧 `1205.4ms`、约 `198 FPS / 135 calls`，西视角首帧 `855.5ms`、约 `176 FPS / 272 calls`。独立审阅 GLB 仍未注册为运行时资源。
+- 待办。远侧仍可见通用白色体块，样街之外普通楼、背街立面与街角道具仍需逐栋精修。西视角受镜头距离影响骑手相对偏大，后续固定机位需保持第三人称比例基准。
+
 ## v9 · RPhone 长路线接续
 
 - 路线在后台计算。连续选择地标时，只保留最后一个还未开始计算的目标。旧目标不会覆盖当前地图。

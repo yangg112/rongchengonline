@@ -36,3 +36,25 @@
 - `check:assets` 与 `check:bundle` 通过。构建目录约 97.15 MB，完整运行时资源约 69.06 MB。PC 首屏实测约 1.29 秒，首帧传输约 27.72 MB，预热后约 200 FPS，移动端模拟约 30 FPS。
 
 私有卫星图和街拍仍只在 `references/private/` 与本地审阅输出中使用。正式材质没有烘焙 POI 文字、图标和彩色路线，保留 `© OpenStreetMap contributors` 署名。
+
+## Blender 专项几何审计补充
+
+`scripts/blender/check-taikoo-v9.py` 在保存的 `outputs/v9-r15-taikoo/trial/chengdu-v9-detail.blend` 上通过 131 项检查，覆盖四栋来源轮廓、4 个结构壳体、18 个沿街对象、9 个屋顶对象、26 个橱窗面、26 个基座面、室外 walkup 净空和 11 个带纹理网格的 UV。四段样街步道连续可走，窗内与玻璃面维持阻挡。独立导出的本地审阅 GLB 为 `6,361,780 B / 31 meshes / 14,114 triangles / 22 materials / 15 embedded images`，不进入运行时。
+
+## Edge 固定机位与前后对比
+
+审计复现命令：
+
+```powershell
+node outputs/v9-r15-taikoo/audit/check-taikoo-runtime.mjs
+```
+
+结果记录在 `outputs/v9-r15-taikoo/audit/taikoo-l2-browser.json`，包含：
+
+- `taikoo-v9-walk-before.jpg` / `taikoo-v9-walk-after.jpg`
+- `taikoo-v9-west-before.jpg` / `taikoo-v9-west-after.jpg`
+- `taikoo-v9-walk-comparison.jpg` / `taikoo-v9-west-comparison.jpg`
+
+1440×960 Edge 固定机位中，正式 `block-5-2` 和 `block-6-2` 均 HTTP 200，响应体与 runtime 清单的 bytes、meshes、triangles 完全一致。页面无 pageerror、console error、HTTP error 或“存档不可用”警告。太古里主机位首帧 `1205.4ms`、HUD 约 `198 FPS / 135 calls`、JS heap 约 `69.2 MiB`。西视角首帧 `855.5ms`、HUD 约 `176 FPS / 272 calls`、JS heap 约 `82.8 MiB`。连续 3 秒 `requestAnimationFrame` 采样仅作诊断，不能替代低配机器长期基准。
+
+主机位能看到青砖基座、深木格栅、深檐、灰蓝玻璃盒子、铺装和连续底商。远侧仍有未精修的通用白色体块，西视角因镜头距离会放大骑手观感，这两项列入下一轮普通楼与固定机位纠错。太古里高度、坡向、屋脊形态和立面开间均为依据 v9 占地与私有街拍作出的估算，不能表述为实测。
