@@ -40,7 +40,7 @@ SECTOR_LABELS = {
     "e": "春熙路至太古里",
     "sw": "武侯祠至锦里",
     "s": "锦江宾馆至华西坝",
-    "se": "东门大桥至合江亭",
+    "se": "东门大桥至九眼桥",
 }
 
 
@@ -88,26 +88,39 @@ def sector(x, z):
 
 
 def non_void_coverage(runtime, raw, boundary):
-    """Integrate the grids using collision priority: entry, then main, then southeast."""
+    """Clip occupied cells to the ring and respect runtime overlap priority."""
     main_box = box(*runtime["bounds"])
     entry = runtime["entry"]
     entry_box = box(*entry["bounds"])
     if not main_box.covers(entry_box):
         raise ValueError("Entry overlay outside the parent navigation grid")
+    region = prep(boundary)
     grids = []
     total_count = 0
-    for grid, mask in [(runtime, entry_box), (entry, None), (runtime.get("southeast"), main_box)]:
+    earlier = main_box  # Entry is entirely inside the main grid.
+    for key, grid in [("main", runtime), ("entry", entry),
+                      ("southeast", runtime.get("southeast")),
+                      ("downstream", runtime.get("downstream"))]:
         if grid is None:
             continue
         x0,z0,x1,z1 = grid["bounds"]
-        if not boundary.covers(box(x0,z0,x1,z1)):
-            raise ValueError("Nav grid extends past the conservative ring boundary")
         cell=grid["cell"]
         if (math.ceil((x1-x0)/cell-1e-8) != grid["columns"]
             or math.ceil((z1-z0)/cell-1e-8) != grid["rows"]):
             raise ValueError("Unexpected navigation dimensions")
         size=grid["rows"] * grid["columns"]
-        grids.append((grid,total_count,size,mask.bounds if mask is not None else None))
+        extent = box(x0, z0, x1, z1)
+        mask = {"main": entry_box, "entry": None}.get(key, earlier)
+        clip = boundary.intersection(extent)
+        if mask is not None:
+            clip = clip.difference(mask)
+        # Keep the rectangular fast path where no cells straddle the ring
+        # and the overlap mask can be expressed as one rectangle.
+        simple = region.covers(extent) and (mask is None or mask.equals(box(*mask.bounds)))
+        grids.append((grid,total_count,size,simple,mask.bounds if simple and mask is not None
+                      else None,clip,prep(clip)))
+        if key in ("southeast", "downstream"):
+            earlier = earlier.union(extent)
         total_count += size
     walkable = 0.0
     idx = 0
@@ -116,7 +129,7 @@ def non_void_coverage(runtime, raw, boundary):
         if not count or end > total_count:
             raise ValueError("Invalid navigation RLE")
         if level != -32768:
-            for grid, offset, total, mask in grids:
+            for grid, offset, total, simple, mask, clip, clip_prepared in grids:
                 lo, hi = max(idx - offset, 0), min(end - offset, total)
                 if lo >= hi:
                     continue
@@ -127,10 +140,17 @@ def non_void_coverage(runtime, raw, boundary):
                     size = min(hi - lo, n - col)
                     a, b = x0 + col * cell, z0 + row * cell
                     c, d = min(x1, a + size * cell), min(z1, b + cell)
-                    walkable += (c - a) * (d - b)
-                    if mask:
-                        p, q, r, s = mask
-                        walkable -= max(0, min(c, r) - max(a, p)) * max(0, min(d, s) - max(b, q))
+                    if simple:
+                        walkable += (c - a) * (d - b)
+                        if mask:
+                            p, q, r, s = mask
+                            walkable -= max(0, min(c, r) - max(a, p)) * max(0, min(d, s) - max(b, q))
+                    else:
+                        span = box(a, b, c, d)
+                        if clip_prepared.covers(span):
+                            walkable += (c - a) * (d - b)
+                        elif clip_prepared.intersects(span):
+                            walkable += clip.intersection(span).area
                     lo += size
         idx = end
     if idx != total_count:
@@ -160,8 +180,9 @@ def build():
         raise ValueError("Unexpected enclosure size. Verify that this is the First Ring Road.")
 
     nav = box(*runtime["bounds"])
-    if extension := runtime.get("southeast"):
-        nav = nav.union(box(*extension["bounds"]))
+    for name in ("southeast", "downstream"):
+        if extension := runtime.get(name):
+            nav = nav.union(box(*extension["bounds"]))
     covered = prep(loop)
     playable = prep(nav)
     pilot = prep(box(*FIRST))
@@ -219,11 +240,12 @@ def build():
         "areaGameUnitsSquared": round(loop.area, 2),
         "navigation": {
             "boundsXZ": runtime["bounds"],
-            "southeastBoundsXZ": extension["bounds"] if extension else None,
+            "southeastBoundsXZ": (runtime.get("southeast") or {}).get("bounds"),
+            "downstreamBoundsXZ": (runtime.get("downstream") or {}).get("bounds"),
             "boundsAreaPercent": round(100 * loop.intersection(nav).area / loop.area, 2),
             "nonVoidSurfaceGameUnitsSquared": round(walkable, 2),
             "nonVoidSurfacePercent": round(100 * walkable / loop.area, 2),
-            "measurement": "Non-void height samples, priority entry then main then southeast; no connectivity, clearance or visual quality implied",
+            "measurement": "Non-void height samples clipped to the ring, priority entry, main, southeast and downstream. Does not measure connectivity, clearance or visual quality.",
         },
         "footprintInventory": {
             "inclusion": "Representative point inside the conservative enclosure; counts are source records, not verified unique buildings",
@@ -255,7 +277,7 @@ def build():
                 "gate": "Check the existing walk and adjoining r12 facade seams",
             },
             {
-                "id": "east-river", "name": "国金中心至太古里、东门大桥和合江亭", "sectorIds": ["e", "se"],
+                "id": "east-river", "name": "国金中心至太古里、东门大桥、合江亭和九眼桥", "sectorIds": ["e", "se"],
                 "evidence": "v9 road, roof footprint and water geometry; confirm bridges before expanding traversal",
                 "gate": "Separate bridge decks from the river and test both banks before opening",
             },
@@ -312,6 +334,7 @@ def svg(data, loop, nav, inner, layers, roads, ring_lines):
         "huaxiba": (12, 172),
         "dongmen": (197, 100),
         "hejiang": (181, 159),
+        "jiuyan": (237, 201),
         "339": (270, -55),
     }
     info = []

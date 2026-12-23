@@ -1,4 +1,4 @@
-"""Join the mapped Dongmen and Hejiang bridge spans to the street deck."""
+"""Join the mapped east river bridges to their street decks."""
 from math import hypot
 
 from shapely import orient_polygons, union_all
@@ -8,14 +8,18 @@ from shapely.geometry import LineString, Polygon
 GROUP = "03 | East bridge approaches"
 HEIGHT = .39
 RAMP_LENGTH = 3.65
+JIUYAN_LINKS = ('road-1152272812-0-0', 'road-3379313882-0-0',
+                'road-8408522242-0-0', 'road-8408522262-0-0')
 BRIDGE_IDS = {
     "road-1002879262-0-0", "road-9254802272-0-0",
     "road-1152272772-0-0", "road-4590859962-0-0",
     "road-14842590630-0-0", "road-14842590630-0-1", "road-14842590630-0-2",
+    *JIUYAN_LINKS,
 }
 ROAD_PAIRS = (
     ('road-1002879262-0-0', 'road-9254802272-0-0'),
     ('road-1152272772-0-0', 'road-4590859962-0-0'),
+    JIUYAN_LINKS,
 )
 
 
@@ -46,7 +50,7 @@ def build_east_bridge_approaches(model, roads, widths, water, frontage):
     fixes = []
     paired = set()
     for ids in ROAD_PAIRS:
-        first, second = (matches[key] for key in ids)
+        first, second = (matches[key] for key in ids[:2])
         a,b = first['centerline'][0],first['centerline'][-1]
         c,d = second['centerline'][0],second['centerline'][-1]
         if hypot(a[0]-c[0],a[1]-c[1]) > hypot(a[0]-d[0],a[1]-d[1]):
@@ -72,12 +76,40 @@ def build_east_bridge_approaches(model, roads, widths, water, frontage):
         base = union_all([LineString(road['centerline']).buffer(widths[road['sourceClass']]/2,
                            cap_style='flat') for road in (first, second)])
         approaches = []
+        for key in ids[2:]:
+            road = matches[key]
+            x, y = road['centerline'][0], road['centerline'][-1]
+            if hypot(x[0]-a[0],x[1]-a[1]) > hypot(y[0]-a[0],y[1]-a[1]):
+                x, y = y, x
+            ends.append((x,y,road))
         for x,y,road in ends:
             half=widths[road['sourceClass']]/2
-            approaches.append(LineString([(x[0]-(RAMP_LENGTH+.6)*ux,x[1]-(RAMP_LENGTH+.6)*uz),
-                x,y,(y[0]+(RAMP_LENGTH+.6)*ux,y[1]+(RAMP_LENGTH+.6)*uz)]).buffer(half,cap_style='flat'))
+            # The cycleway markings only cover part of the span. Continue
+            # them on the shared deck rather than starting a second ramp above water.
+            if len(ids)>2:
+                def at(point,s):
+                    along=(point[0]-ax)*ux+(point[1]-az)*uz
+                    return point[0]+(s-along)*ux,point[1]+(s-along)*uz
+                seq=[at(x,deck_start-RAMP_LENGTH-.6),x,y,at(y,deck_end+RAMP_LENGTH+.6)]
+            else:
+                seq=[(x[0]-(RAMP_LENGTH+.6)*ux,x[1]-(RAMP_LENGTH+.6)*uz),
+                     x,y,(y[0]+(RAMP_LENGTH+.6)*ux,y[1]+(RAMP_LENGTH+.6)*uz)]
+            approaches.append(LineString(seq).buffer(half,cap_style='flat'))
         footprint=union_all([base,*approaches]).difference(frontage)
-        model.solid(footprint.intersection(band(deck_start,deck_end)),.26,HEIGHT,'curb','bridge')
+        if ids == JIUYAN_LINKS:
+            # Join the adjacent edge lanes and carriageway into one slab.
+            footprint=footprint.buffer(.16,join_style='mitre').buffer(-.16,join_style='mitre').difference(frontage)
+        deck=footprint.intersection(band(deck_start,deck_end))
+        model.solid(deck,.26,HEIGHT,'curb','bridge')
+        if ids == JIUYAN_LINKS:
+            for poly in polygons(deck):
+                for x,y in zip(poly.exterior.coords,list(poly.exterior.coords)[1:]):
+                    # Stay clear of the two abutment cross-sections. The
+                    # parapet dimensions are visual estimates, not surveyed.
+                    if abs((y[0]-x[0])*ux+(y[1]-x[1])*uz)<.3:
+                        continue
+                    rail=LineString([x,y]).buffer(.020,cap_style='flat')
+                    model.solid(rail,.35,.477,'curb','stone')
         for s,sign in ((deck_start,-1),(deck_end,1)):
             toe=s+sign*RAMP_LENGTH
             ramp=footprint.intersection(band(min(s,toe),max(s,toe)))

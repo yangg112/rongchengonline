@@ -49,10 +49,14 @@ se_bounds = [145.02, 27, 215.04, 169.02]
 se_w, se_n, se_e, se_s = se_bounds
 southeast = {"bounds":se_bounds,"cell":step,
              "columns":round((se_e-se_w)/step),"rows":round((se_s-se_n)/step)}
-map_bounds = [west,north,se_e,se_s]
+ds_w, ds_n, ds_e, ds_s = ds_bounds = [167.04, 162, 230.04, 205.02]
+downstream = {"bounds":ds_bounds,"cell":step,
+              "columns":round((ds_e-ds_w)/step),"rows":round((ds_s-ds_n)/step)}
+map_bounds = [west,north,ds_e,ds_s]
 margin = 19
 clip = (west-margin, north-margin, east+margin, south+margin)
 se_clip = (se_w-margin, se_n-margin, se_e+margin, se_s+margin)
+ds_clip = (ds_w-margin, ds_n-margin, ds_e+margin, ds_s+margin)
 nav_verts, nav_faces, face_info = [], [], []
 tiles = defaultdict(list)
 expected = {}
@@ -99,7 +103,7 @@ for obj in list(bpy.context.scene.objects):
     for p in obj.data.polygons:
         points = [obj.data.vertices[i].co[:] for i in p.vertices]
         xs, zs = [v[0] for v in points],[-v[1] for v in points]
-        if not overlaps(xs,zs,clip) and not overlaps(xs,zs,se_clip):
+        if not any(overlaps(xs,zs,b) for b in (clip,se_clip,ds_clip)):
             continue
         if category in ("01","02","03"):
             crop["ground"].append(p.index)
@@ -116,7 +120,7 @@ for obj in list(bpy.context.scene.objects):
                               "04 | Taikoo Li roofs")
                               and obj["layer"]!="11 | Chunxi IFS")
         if (not ground_only and material not in skip and navigable_geometry
-            and (overlaps(xs,zs,bounds) or overlaps(xs,zs,se_bounds))):
+            and any(overlaps(xs,zs,b) for b in (bounds,se_bounds,ds_bounds))):
             start=len(nav_verts)
             nav_verts.extend(points)
             nav_faces.append(tuple(range(start,len(nav_verts))))
@@ -277,6 +281,7 @@ def sample_grid(x0,z0,spacing,cols,rows):
 
 values=sample_grid(west,north,step,width,height)
 east_values=sample_grid(se_w,se_n,step,southeast["columns"],southeast["rows"])
+downstream_values=sample_grid(ds_w,ds_n,step,downstream["columns"],downstream["rows"])
 # Keep the city grid compact. Only the science museum needs sub-tread samples.
 entry={"bounds":[-6,-23,5,-11],"cell":.0125,"columns":880,"rows":960}
 if street.get("entryRevision")!=3:
@@ -333,12 +338,18 @@ def find_approach(pos, radius):
 approaches={k:find_approach(p,.36) for k,p in street["chunxiStreet"]["approaches"].items()}
 museum_approach=find_approach((-17.8,4.9),.65)
 east_approaches={"taikoo":[169.27,43.43],"dongmen":[182.50,91.00],"hejiangting":[172.02,157.53]}
-for label,(x,z) in east_approaches.items():
+downstream_approaches={"jiuyanqiao":[214.0,190.0]}
+def check_approach(label,position,grid,data):
+    x,z=position
+    w,n,_,_=grid["bounds"]
     for dx,dz in ((0,0),(-.028,0),(.028,0),(0,-.028),(0,.028)):
-        c,r=math.floor((x+dx-se_w)/step),math.floor((z+dz-se_n)/step)
-        if not (0<=c<southeast["columns"] and 0<=r<southeast["rows"]
-                and east_values[r*southeast["columns"]+c]!=void):
-            raise ValueError(f"Blocked southeast approach: {label} {(x,z)}")
+        c,r=math.floor((x+dx-w)/step),math.floor((z+dz-n)/step)
+        if not (0<=c<grid["columns"] and 0<=r<grid["rows"] and data[r*grid["columns"]+c]!=void):
+            raise ValueError(f"Blocked approach: {label} {(x,z)}")
+for label,position in east_approaches.items():
+    check_approach(label,position,southeast,east_values)
+for label,position in downstream_approaches.items():
+    check_approach(label,position,downstream,downstream_values)
 start_idx=cell(start)
 targets={cell(s["position"]) for s in stops}
 targets.update(cell(p) for p in (stadium_approach,museum_approach,*approaches.values()))
@@ -357,6 +368,9 @@ if targets-seen:
 
 values.extend(entry_values)
 values.extend(east_values)
+values.extend(downstream_values)
+if len(values)>16_000_000:
+    raise ValueError("Runtime navigation exceeds the browser sample limit")
 with (out/"navigation.bin").open("wb") as handle:
     for value,group in groupby(values):
         run=sum(1 for _ in group)
@@ -367,8 +381,8 @@ with (out/"navigation.bin").open("wb") as handle:
 
 def svg_path(line,closed=False):
     return "M"+" ".join(f"{x:.2f},{z:.2f}" for x,z in line)+("Z" if closed else "")
-map_parts=[f'<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="{west} {north} {se_e-west} {se_s-north}">',
-           f'<rect x="{west}" y="{north}" width="{se_e-west}" height="{se_s-north}" fill="#f0efe6"/>']
+map_parts=[f'<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="{west} {north} {ds_e-west} {ds_s-north}">',
+           f'<rect x="{west}" y="{north}" width="{ds_e-west}" height="{ds_s-north}" fill="#f0efe6"/>']
 for group,color in [("parks","#bcd3b4"),("waterAreas","#9bc9d4"),("openSpaces","#f9efd8"),("buildings","#c9c5b8")]:
     d=[]
     for b in layer(group):
@@ -420,11 +434,12 @@ map_parts.append('</g></svg>')
 surfaces,used_images=share_materials(out,expected)
 (out/"runtime.json").write_text(json.dumps({
     "revision": 2, "scale":scale,"bounds":bounds,"rows":height,"columns":width,"cell":step,
-    "entry":entry,"southeast":southeast,
+    "entry":entry,"southeast":southeast,"downstream":downstream,
     "start":start,"stops":stops,"stadiumApproach":stadium_approach,
     "museumApproach":museum_approach,
     "chunxiApproaches":approaches,
     "southeastApproaches":east_approaches,
+    "downstreamApproaches":downstream_approaches,
     "stadiumSteps":[round(v,5) for v in (entry_west,entry_north,entry_east,stadium_approach[1])],
     "chunks":expected,"attribution":model_info["meta"]["attribution"],
     "modelEvidence":"v9 registered footprints, rooted streets, Chengdu Museum frontage and neighbors, Chunxi IFS exterior with estimated facade details",

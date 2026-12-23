@@ -5,8 +5,8 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const client=new URL('../../apps/client/',import.meta.url);
 const core=new URL('../../data/processed/chengdu-core-v9/',import.meta.url);
 const roads=JSON.parse(readFileSync(new URL('roads.json',core),'utf8'));
-const {bounds,southeast,scale}=JSON.parse(readFileSync(new URL('public/assets/models/v9/runtime.json',client),'utf8'));
-const regions=southeast ? [bounds,southeast.bounds] : [bounds];
+const {bounds,southeast,downstream,scale}=JSON.parse(readFileSync(new URL('public/assets/models/v9/runtime.json',client),'utf8'));
+const regions=[bounds,...[southeast,downstream].filter(Boolean).map(grid=>grid.bounds)];
 // Surface widths used by landscape() in scripts/blender/build-chengdu-v9-l1.py.
 const widths={minor:.80,service:.53,path:.27,primary:1.52,tertiary:1.02,secondary:1.25};
 const named=[],other=[];

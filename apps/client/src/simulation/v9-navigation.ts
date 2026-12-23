@@ -7,6 +7,7 @@ export type V9Stage = {
   revision: 2;
   entry: Grid;
   southeast?: Grid;
+  downstream?: Grid;
   scale: number;
   bounds: Bounds;
   rows: number;
@@ -18,6 +19,7 @@ export type V9Stage = {
   museumApproach?: PlanPoint;
   chunxiApproaches?: { street: PlanPoint; ifs: PlanPoint };
   southeastApproaches?: { taikoo: PlanPoint; dongmen: PlanPoint; hejiangting: PlanPoint };
+  downstreamApproaches?: { jiuyanqiao: PlanPoint };
   stops: { position: readonly [number, number]; name: string }[];
   attribution: string;
   textureBytes: number;
@@ -25,25 +27,32 @@ export type V9Stage = {
 };
 
 const blocked = -32768;
-// The southeast grid avoids sampling the entire southern half of the atlas.
+// The riverfront grids avoid sampling the full rectangle south of downtown.
 const maxSamples = 16_000_000;
 
-export function v9MapBounds({ bounds:[w,n,e,s], southeast }:V9Stage): Bounds {
-  if (!southeast) return [w,n,e,s];
-  const [a,b,c,d]=southeast.bounds;
-  return [Math.min(w,a),Math.min(n,b),Math.max(e,c),Math.max(s,d)];
+export function v9MapBounds({ bounds:[w,n,e,s], southeast, downstream }:V9Stage): Bounds {
+  for (const grid of [southeast,downstream]) {
+    if (!grid) continue;
+    const [a,b,c,d]=grid.bounds;
+    w=Math.min(w,a); n=Math.min(n,b); e=Math.max(e,c); s=Math.max(s,d);
+  }
+  return [w,n,e,s];
 }
 
 export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
-  const { scale, entry, southeast } = meta;
+  const { scale, entry, southeast, downstream } = meta;
   function valid(g:Grid) {
     if (!g || !g.bounds || g.bounds.length!==4) return false;
     const [a,b,c,d]=g.bounds;
     return [a,b,c,d,g.cell].every(Number.isFinite) && g.cell>0 && g.columns>0 && g.rows>0
       && g.columns===Math.ceil((c-a)/g.cell-1e-8) && g.rows===Math.ceil((d-b)/g.cell-1e-8);
   }
-  const grids=[meta,entry,...(southeast===undefined?[]:[southeast])];
-  if (meta.revision!==2 || !Number.isFinite(scale) || scale<=0 || !grids.every(valid) || binary.byteLength%4!==0)
+  // RLE runs remain in main, entry, southeast order, with the optional
+  // downstream cells appended. Older revision 2 assets read as before.
+  const extensions=[southeast,downstream].filter(grid=>grid!==undefined);
+  const grids=[meta,entry,...extensions];
+  if (meta.revision!==2 || !Number.isFinite(scale) || scale<=0 || (downstream && !southeast)
+    || !grids.every(valid) || binary.byteLength%4!==0)
     throw Error('成都地图导航资料不完整');
   let total=0;
   const offsets=grids.map(grid=>{
@@ -63,7 +72,8 @@ export function decodeV9Navigation(meta: V9Stage, binary: ArrayBuffer) {
   }
   if (written !== pixels.length) throw Error('成都地图导航资料缺失');
 
-  const priority=southeast ? [1,0,2] : [1,0];
+  // Existing districts own their overlap, including blocked samples.
+  const priority=[1,0,...(southeast ? [2] : []),...(downstream ? [3] : [])];
   const heightValue = (x: number, z: number) => {
     x *= scale; z *= scale;
     if (!Number.isFinite(x) || !Number.isFinite(z)) return blocked;
@@ -137,6 +147,15 @@ export function v9StreetLandmarks(meta: V9Stage) {
     places.push({name:'太古里',coordinate:southeast.taikoo},
       {name:'东门大桥',coordinate:southeast.dongmen},{name:'合江亭',coordinate:southeast.hejiangting});
   }
+  const downstream=meta.downstreamApproaches;
+  if (downstream) {
+    if (!meta.downstream || !southeast) throw Error('九眼桥下游导航分区缺失');
+    const coordinate=downstream.jiuyanqiao;
+    const [w,n,e,s]=meta.downstream.bounds;
+    if (!coordinate || coordinate.length!==2 || !(coordinate[0]>=w && coordinate[0]<e
+      && coordinate[1]>=n && coordinate[1]<s)) throw Error('九眼桥入口坐标无效');
+    places.push({name:'九眼桥',coordinate});
+  }
   return places;
 }
 
@@ -150,6 +169,7 @@ export function districtForV9(x: number,z: number,scale: number) {
   if (x>=151 && x<=188 && z>=19 && z<=61) return { id:'chunxi-taikoo', name:'太古里' };
   if (x>=171 && x<=201 && z>=78 && z<=106) return { id:'chunxi-taikoo', name:'东门大桥' };
   if (x>=150 && x<=186 && z>=146 && z<=169) return { id:'chunxi-taikoo', name:'合江亭' };
+  if (x>=198 && x<=230.04 && z>=176 && z<=205.02) return { id:'chunxi-taikoo', name:'九眼桥' };
   if (x>=145 && z>=60) return { id:'chunxi-taikoo', name:'锦江滨河街区' };
   if (x>=31) return { id:'tianfu-square', name:'蜀都大道东段' };
   if (x < -92.65 && z < -47) return { id:'kuanzhai', name:'宽窄巷子' };

@@ -187,13 +187,21 @@ park, oldtown, plaza = (districts[n] for n in ("renmin-park", "kuanzhai", "tianf
 axis = box(-21, -83, 29, 14)
 near = union_all([axis.buffer(27), oldtown.buffer(14), park.buffer(14)])
 east_river_route = LineString([(147,31),(164,38),(169.26,43.43),(172,67),(181,91),
-                               (175,109),(166,129),(161,152),(172.02,157.53)])
+                               (175,109),(166,129),(161,152),(172.02,157.53),
+                               (188.4,164.34),(207.2,171.24),(216.2,175.49),
+                               (222.8,183.14),(205.15,196.29)])
 if args.detail:
     # Keep the established west district and detail only the east corridor.
     # Detail corridor follows registered streets from IFS through Taikoo Li to
     # Dongmen Bridge and the Hejiangting riverfront. It only selects existing
     # v9 geometry and never replaces the OSM centre lines.
-    east_route = LineString([(21,0),(71,0),(102,0),(125,10),(135,23),(147,31),(164,38)])
+    # Continue the audited ride corridor through the registered Taikoo Li
+    # side lane. The last points reuse the Taikoo Li frontage trace, so nearby
+    # ordinary footprints receive the same facade-band treatment instead of
+    # remaining blank white context masses.
+    east_route = LineString([(21,0),(71,0),(102,0),(125,10),(135,23),(147,31),(164,38),
+                             (167.88,45.12),(169.27,43.43),(170.84,40.4),
+                             (171.92,37.55),(173.2,36.1),(176.4,32.4),(180.0,29.5)])
     near = union_all([near, east_route.buffer(14), box(120,9,162,43),east_river_route.buffer(9)])
     # The actual RPhone approach bends south of the arterial and forks at
     # the shopping district. These sampled rides drive facade LOD only.

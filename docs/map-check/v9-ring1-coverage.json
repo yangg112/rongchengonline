@@ -1669,10 +1669,16 @@
       215.04,
       169.02
     ],
-    "boundsAreaPercent": 19.53,
-    "nonVoidSurfaceGameUnitsSquared": 34644.16,
-    "nonVoidSurfacePercent": 13.22,
-    "measurement": "Non-void height samples, priority entry then main then southeast; no connectivity, clearance or visual quality implied"
+    "downstreamBoundsXZ": [
+      167.04,
+      162,
+      230.04,
+      205.02
+    ],
+    "boundsAreaPercent": 20.18,
+    "nonVoidSurfaceGameUnitsSquared": 35755.83,
+    "nonVoidSurfacePercent": 13.65,
+    "measurement": "Non-void height samples clipped to the ring, priority entry, main, southeast and downstream. Does not measure connectivity, clearance or visual quality."
   },
   "footprintInventory": {
     "inclusion": "Representative point inside the conservative enclosure; counts are source records, not verified unique buildings",
@@ -1683,7 +1689,7 @@
       "tagged-levels": 590
     },
     "withPointInsideNavBoundsByHeightEvidence": {
-      "estimated": 1473,
+      "estimated": 1534,
       "tagged-height": 186,
       "tagged-levels": 413
     },
@@ -10636,9 +10642,9 @@
       },
       {
         "id": "se",
-        "name": "东门大桥至合江亭",
+        "name": "东门大桥至九眼桥",
         "records": 544,
-        "inNavBounds": 139,
+        "inNavBounds": 200,
         "byHeightEvidence": {
           "estimated": 538,
           "tagged-height": 1,
@@ -11275,7 +11281,7 @@
     },
     {
       "id": "east-river",
-      "name": "国金中心至太古里、东门大桥和合江亭",
+      "name": "国金中心至太古里、东门大桥、合江亭和九眼桥",
       "sectorIds": [
         "e",
         "se"

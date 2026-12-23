@@ -42,7 +42,7 @@ test('the east map publishes physical approaches together with the dedicated IFS
   assert.throws(()=>v9StreetLandmarks(copy),/国金中心/);
   assert.deepEqual(v9StreetLandmarks({...copy,chunxiApproaches:undefined}),[]);
   const records=v9StreetLandmarks(meta);
-  assert.equal(records.length,meta.southeastApproaches ? 5 : 2);
+  assert.equal(records.length,2+(meta.southeastApproaches?3:0)+(meta.downstreamApproaches?1:0));
   assert.equal(districtForV9(132.85,27.09,1).name,'春熙路');
   for (const {coordinate,name} of records) {
     const {x,z}=point(coordinate);
@@ -53,10 +53,11 @@ test('the east map publishes physical approaches together with the dedicated IFS
 test('the southeast decoder stitches a shared edge while preserving main-grid water and entry priority',()=>{
   const grid=(bounds,cell)=>({bounds,cell,rows:(bounds[3]-bounds[1])/cell,columns:(bounds[2]-bounds[0])/cell});
   const fixture={...grid([0,0,4,4],.25),revision:2,scale:1,
-    entry:grid([.5,.5,1,1],.25),southeast:grid([3,0,7,4],.25)};
+    entry:grid([.5,.5,1,1],.25),southeast:grid([3,0,7,4],.25),downstream:grid([5,0,9,4],.25)};
   const start=fixture.rows*fixture.columns;
   const southeast=start+fixture.entry.rows*fixture.entry.columns;
-  const heights=[...Array(start).fill(19),...Array(southeast-start).fill(100),...Array(start).fill(26)];
+  const heights=[...Array(start).fill(19),...Array(southeast-start).fill(100),
+    ...Array(start).fill(26),...Array(start).fill(33)];
   for (let r=0;r<fixture.rows;r++) {
     heights[r*fixture.columns+12]=-32768;
     heights[southeast+r*fixture.southeast.columns+10]=-32768;
@@ -64,12 +65,16 @@ test('the southeast decoder stitches a shared edge while preserving main-grid wa
   const encoded=new DataView(new ArrayBuffer(heights.length*4));
   heights.forEach((height,i)=>{ encoded.setUint16(i*4,1,true); encoded.setInt16(i*4+2,height,true); });
   const joined=decodeV9Navigation(fixture,encoded.buffer);
-  assert.deepEqual(v9MapBounds(fixture),[0,0,7,4]);
+  assert.deepEqual(v9MapBounds(fixture),[0,0,9,4]);
   assert.equal(joined.groundHeight(.75,.75),.1,'entry override precedes the main grid');
   assert.equal(joined.groundHeight(3.75,2),.019,'overlap uses the existing main grid');
   assert.equal(joined.groundHeight(4.25,2),.026,'extension starts across the grid boundary');
   assert.equal(joined.canStand(3.125,2),false,'a blocked old sample must not fall through');
   assert.equal(joined.canStand(5.625,2),false,'new water samples must remain blocked');
+  assert.equal(joined.groundHeight(6.625,2),.026,'the southeast owns downstream overlap');
+  assert.equal(joined.groundHeight(7.125,2),.033,'downstream starts outside the southeast grid');
+  const c={x:6.6,z:2},d={x:7.4,z:2};
+  assert.ok(joined.canTraverse(c,d)&&joined.canTraverse(d,c),'avatar radius should cross the downstream seam');
   const a={x:3.6,z:2},b={x:4.4,z:2};
   assert.ok(joined.canTraverse(a,b)&&joined.canTraverse(b,a),'avatar radius should cross both grids');
   assert.equal(joined.canTraverse(b,{x:6.2,z:2}),false,'water blocks direct movement');
@@ -80,8 +85,8 @@ test('the exported southeast partition exposes a connected route and keeps water
   {skip:!meta.southeast},()=>{
   const [west,north,east,south]=v9MapBounds(meta);
   assert.deepEqual([west,north],meta.bounds.slice(0,2));
-  assert.equal(east,meta.southeast.bounds[2]);
-  assert.equal(south,meta.southeast.bounds[3]);
+  assert.equal(east,Math.max(meta.southeast.bounds[2],meta.downstream?.bounds[2] ?? -Infinity));
+  assert.equal(south,Math.max(meta.southeast.bounds[3],meta.downstream?.bounds[3] ?? -Infinity));
   assert.ok(meta.southeastApproaches?.taikoo && meta.southeastApproaches?.dongmen
     && meta.southeastApproaches?.hejiangting,'missing southeast approach coordinates');
   const taikoo=point(meta.southeastApproaches.taikoo);
@@ -104,6 +109,29 @@ test('the exported southeast partition exposes a connected route and keeps water
   assert.equal(nav.canStand(confluence.x,confluence.z),false,'river centre became walkable');
   const midRiver=point([179.75,106.39]);
   assert.equal(nav.canStand(midRiver.x,midRiver.z),false,'Fu river without a deck became walkable');
+});
+
+test('the optional downstream partition publishes Jiuyan Bridge without changing old grids',
+  {skip:!meta.downstream},()=>{
+  assert.ok(meta.southeast,'downstream requires the southeast partition');
+  assert.ok(meta.downstreamApproaches?.jiuyanqiao,'missing Jiuyan Bridge approach');
+  const [w,n,e,s]=meta.downstream.bounds;
+  const [x,z]=meta.downstreamApproaches.jiuyanqiao;
+  assert.ok(x>=w && x<e && z>=n && z<s,'Jiuyan approach outside downstream bounds');
+  const target=point([x,z]);
+  assert.ok(nav.canStand(target.x,target.z),'Jiuyan approach is not walkable');
+  const hejiang=point(meta.southeastApproaches.hejiangting);
+  for (const [from,to] of [[hejiang,target],[target,hejiang]]) {
+    const route=findV9Route(nav,from,to);
+    assert.ok(route?.length>=2,'no route between Hejiangting and Jiuyan Bridge');
+    assert.ok(route.slice(1).every((p,i)=>nav.canTraverse(route[i],p)),'Jiuyan route crosses a barrier');
+  }
+  const water=point([220,194]);
+  assert.equal(nav.canStand(water.x,water.z),false,'the downstream river is not a road');
+  const records=v9StreetLandmarks(meta);
+  assert.ok(records.some(({name,coordinate})=>name==='九眼桥' && coordinate[0]===x && coordinate[1]===z));
+  const copy={...meta,downstreamApproaches:undefined};
+  assert.equal(v9StreetLandmarks(copy).some(({name})=>name==='九眼桥'),false);
 });
 
 test('Chunxi windows and corners stop the player at the sill and leave the sidewalk open',()=>{
