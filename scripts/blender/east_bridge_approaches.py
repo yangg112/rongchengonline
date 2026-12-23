@@ -2,10 +2,12 @@
 from math import hypot
 
 from shapely import orient_polygons, union_all
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import linemerge
 
 
 GROUP = "03 | East bridge approaches"
+JIUYAN_TRIM = "03 | Jiuyan parapet trim"
 HEIGHT = .39
 RAMP_LENGTH = 3.65
 JIUYAN_LINKS = ('road-1152272812-0-0', 'road-3379313882-0-0',
@@ -39,6 +41,47 @@ def strip(model, shape, level, underside, material):
         for ring in (p.exterior, *p.interiors):
             for a, b in zip(ring.coords, list(ring.coords)[1:]):
                 model.face("curb", [(*a, underside(*a)), (*b, underside(*b)), (*b, level(*b)), (*a, level(*a))])
+
+
+def jiuyan_parapets(model, deck, ux, uz):
+    """Keep the shared deck and barrier; dress only the exposed rail tops."""
+    base_top = .477
+    rails = []
+    for poly in polygons(deck):
+        for a,b in zip(poly.exterior.coords,list(poly.exterior.coords)[1:]):
+            # Leave the abutment cross-sections open.
+            if abs((b[0]-a[0])*ux+(b[1]-a[1])*uz) >= .3:
+                rails.append(LineString([a,b]))
+    for rail in rails:
+        model.solid(rail.buffer(.020,cap_style='flat'),.35,base_top,'curb','stone')
+    if not rails:
+        raise ValueError("Missing Jiuyan parapet edges")
+
+    model.group = JIUYAN_TRIM
+    # The base remains the collision surface. Caps and intermittent coping
+    # blocks are for rendering and stay on top of this same barrier.
+    joined = linemerge(rails)
+    paths = list(getattr(joined,'geoms',[joined]))
+    caps = union_all([line.buffer(.024,cap_style='flat',join_style='mitre') for line in paths])
+    model.solid(caps,base_top-.004,base_top+.013,'limestone')
+    posts = []
+    for line in paths:
+        if line.length < 1:
+            continue
+        count = max(1, round(line.length/.66))
+        for i in range(count):
+            d = (i+.5)*line.length/count
+            p = line.interpolate(d)
+            a,b = line.interpolate(d-.04),line.interpolate(d+.04)
+            span = LineString([a,b]).buffer(.034,cap_style='flat')
+            # A bend cannot create a cap that extends away from its base.
+            if not span.covers(Point(p)):
+                continue
+            model.solid(span,base_top-.069,base_top+.038,'stone','limestone')
+            posts.append([round(p.x,4),round(p.y,4)])
+    model.group = GROUP
+    return {"runs":len(paths),"copingBlocks":len(posts),
+            "blockCentres":posts,"estimated":True}
 
 
 def build_east_bridge_approaches(model, roads, widths, water, frontage):
@@ -101,15 +144,7 @@ def build_east_bridge_approaches(model, roads, widths, water, frontage):
             footprint=footprint.buffer(.16,join_style='mitre').buffer(-.16,join_style='mitre').difference(frontage)
         deck=footprint.intersection(band(deck_start,deck_end))
         model.solid(deck,.26,HEIGHT,'curb','bridge')
-        if ids == JIUYAN_LINKS:
-            for poly in polygons(deck):
-                for x,y in zip(poly.exterior.coords,list(poly.exterior.coords)[1:]):
-                    # Stay clear of the two abutment cross-sections. The
-                    # parapet dimensions are visual estimates, not surveyed.
-                    if abs((y[0]-x[0])*ux+(y[1]-x[1])*uz)<.3:
-                        continue
-                    rail=LineString([x,y]).buffer(.020,cap_style='flat')
-                    model.solid(rail,.35,.477,'curb','stone')
+        trim = jiuyan_parapets(model, deck, ux, uz) if ids == JIUYAN_LINKS else None
         for s,sign in ((deck_start,-1),(deck_end,1)):
             toe=s+sign*RAMP_LENGTH
             ramp=footprint.intersection(band(min(s,toe),max(s,toe)))
@@ -120,7 +155,8 @@ def build_east_bridge_approaches(model, roads, widths, water, frontage):
 
             strip(model,ramp,level,lambda x,z: min(0.0,level(x,z)-.13),'bridge')
         paired.update(ids)
-        fixes.append({'ids':ids,'rise':HEIGHT-ground,'sharedDeck':True})
+        fixes.append({'ids':ids,'rise':HEIGHT-ground,'sharedDeck':True,
+                      **({'parapetTrim':trim} if trim else {})})
     for key, r in sorted(matches.items()):
         if key in paired:
             continue

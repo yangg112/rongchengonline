@@ -22,6 +22,7 @@ parser.add_argument("--output", type=Path)
 parser.add_argument("--detail", action="store_true", help="Build the separate architectural review scene")
 parser.add_argument("--draft", action="store_true")
 parser.add_argument("--entry-review", action="store_true", help="Keep all audit cameras but render only the plan and entrance")
+parser.add_argument("--no-render", action="store_true", help="Save the review scene and cameras without rendering previews")
 parser.add_argument("--views", nargs="+")
 args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
 sys.path[:0] = [str(ROOT/args.deps),str(Path(__file__).parent)]
@@ -742,6 +743,10 @@ def city():
             taikoo_building(detail,b["id"],g,top,lookup)
             counts["taikooFrontages"]+=1
             continue
+        if args.detail and b["id"] in R17_BUILDINGS:
+            build_backstreet(detail,b["id"],g,top,lookup)
+            counts["taikooBackstreet"]+=1
+            continue
         if args.detail and b["id"] in TOWERS:
             south_elevation(detail,b["id"],g,top)
             counts["southTowers"]+=1
@@ -975,7 +980,7 @@ def render(scene):
                                "pixels":[int(v*scene.render.resolution_percentage/100) for v in res]}
         if data.type=="PERSP":
             report["views"][name]={"eye":eye,"look":look,"lens":lens,"pixels":report["views"][name]["pixels"]}
-        if not args.entry_review or name in ("orthographic", "portico"):
+        if not args.no_render and (not args.entry_review or name in ("orthographic", "portico")):
             bpy.ops.render.render(write_still=True)
     scene.camera=cameras["four-zone-overview"]
     scene.render.resolution_x,scene.render.resolution_y=VIEWS["four-zone-overview"][-1]
@@ -1012,6 +1017,7 @@ if __name__=="__main__":
         from chunxi_north import NORTH_IDS, build_chunxi_north
         from chunxi_north_paving import build_north_paving
         from taikoo_v9 import BUILDINGS as TAIKOO_BUILDINGS, taikoo_building
+        from taikoo_r17_backstreet import R17_BUILDINGS, build_backstreet
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
         COLORS.update(IFS_COLORS)

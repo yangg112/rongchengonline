@@ -8,8 +8,8 @@ import {decodeV9Navigation} from '../../apps/client/src/simulation/v9-navigation
 const root=resolve(import.meta.dirname,'../../apps/client/public/assets/models/v9');
 const road=resolve(process.argv[2]??root);
 const read=(file)=>JSON.parse(readFileSync(file,'utf8'));
-const meta=read(resolve(root,'runtime.json'));
-const navBytes=readFileSync(resolve(root,'navigation.bin'));
+const meta=read(resolve(road,'runtime.json'));
+const navBytes=readFileSync(resolve(road,'navigation.bin'));
 const nav=decodeV9Navigation(meta,navBytes.buffer.slice(navBytes.byteOffset,navBytes.byteOffset+navBytes.byteLength));
 const data=readFileSync(resolve(road,'ground.glb'));
 const end=20+data.readUInt32LE(12);
@@ -38,20 +38,37 @@ for (const name of ['primary','street']) {
   const ys=decode(pick(name).attributes.POSITION).filter((v,i)=>i%3===1);
   levels.push([Math.min(...ys),Math.max(...ys)]);
 }
+const deckTop=.39;
+const bridgeTop=nodes.filter(n=>/^ground \/ bridge(?:\.\d+)?$/.test(n.name))
+  .flatMap(n=>Array.from(decode(meshes[n.mesh].primitives[0].attributes.POSITION)
+    .filter((v,i)=>i%3===1 && Math.abs(v-deckTop)<.00004)));
+assert.ok(bridgeTop.length>0,'missing elevated bridge geometry');
+const bridgeRange=[Math.min(...bridgeTop),Math.max(...bridgeTop)];
 const marks=pick('roadpaint');
 const points=decode(marks.attributes.POSITION), colors=decode(marks.attributes.COLOR_0);
 assert.equal(points.length,colors.length);
 const palette=new Set();
-let low=Infinity,high=-Infinity;
+let low=Infinity,high=-Infinity,bridgeLow=Infinity,bridgeHigh=-Infinity,bridgeVertices=0;
 for(let i=0;i<colors.length;i+=3) {
   palette.add(colors.slice(i,i+3).join(','));
   // Meshopt can quantise the same elevation differently at either end of
   // the district. Bound the separation using the extremes on each deck.
-  const y=points[i+1], [min,max]=levels[y>.0197?0:1];
+  const y=points[i+1];
+  if (y>.3) {
+    bridgeVertices++;
+    bridgeLow=Math.min(bridgeLow,(y-bridgeRange[1])/meta.scale*1000);
+    bridgeHigh=Math.max(bridgeHigh,(y-bridgeRange[0])/meta.scale*1000);
+    const [x,z]=[points[i],points[i+2]];
+    assert.ok(x>=204 && x<=224 && z>=182 && z<=198,'bridge paint outside the Jiuyan crossing');
+    continue;
+  }
+  const [min,max]=levels[y>.0197?0:1];
   low=Math.min(low,(y-max)/meta.scale*1000);
   high=Math.max(high,(y-min)/meta.scale*1000);
 }
 assert.ok(low>1.5 && high<2.5,'markings outside the 1.5–2.5 mm deck offset');
+assert.ok(bridgeVertices>=200 && bridgeLow>1.5 && bridgeHigh<2.5,
+  'missing Jiuyan markings or bad slab offset '+JSON.stringify({bridgeVertices,bridgeLow,bridgeHigh}));
 assert.ok(palette.size>=6,'missing street colours');
 const point=(x,z)=>({x:x/meta.scale,z:z/meta.scale});
 for(const [name,x,z,dx,dz,s,top] of [
@@ -70,4 +87,5 @@ for(const [name,x,z,dx,dz,s,top] of [
   assert.ok(bars.size>=12,name+' missing stripes');
 }
 console.log({paintTriangles:accessors[marks.indices].count/3,colours:palette.size,offsetMm:[low,high],
+  bridgeVertices,bridgeOffsetMm:[bridgeLow,bridgeHigh],
   crossings:'Chengdu Museum and IFS, both ways'});

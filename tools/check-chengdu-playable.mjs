@@ -6,7 +6,7 @@ const base=process.env.CHENGDU_PREVIEW_URL ?? 'http://127.0.0.1:5181/';
 const out=process.env.CHENGDU_PLAYABLE_OUTPUT ?? 'outputs/chengdu-playable';
 await mkdir(out,{recursive:true});
 const url=new URL('?debug=runtime',base).href;
-const channel=process.env.CHENGDU_BROWSER_CHANNEL;
+const channel=process.env.CHENGDU_BROWSER_CHANNEL ?? (process.platform==='win32'?'msedge':undefined);
 const browser=await chromium.launch({
   channel,args:channel==='msedge'?['--use-angle=d3d11']:['--enable-unsafe-swiftshader'],
 });

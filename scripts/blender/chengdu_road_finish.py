@@ -13,6 +13,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw
 from shapely import STRtree, constrained_delaunay_triangles, prepare, union_all
 from shapely.geometry import LineString, Point, Polygon, box
+from east_bridge_approaches import HEIGHT as BRIDGE_HEIGHT, JIUYAN_LINKS
 
 
 def asphalt(objects, out):
@@ -250,6 +251,36 @@ def finish_roads(objects, layer, bounds, out, scale):
     inserts=union_all(detail['primary','grate']+detail['primary','slot'])
     detail['primary','gutter'].extend(p for p in parts(gutter.difference(inserts)) if p.area>.003)
 
+    # Use only the level slab at Jiuyan Bridge. The source lines supply the
+    # orientation and the lane types; the paint is a visual estimate.
+    jiuyan = {r['id']:LineString(r['centerline']) for r in roads if r['id'] in JIUYAN_LINKS}
+    if jiuyan.keys() != set(JIUYAN_LINKS):
+        raise ValueError('Missing Jiuyan road records')
+    bridge_objects = [o for o in objects if o.active_material.name == 'bridge']
+    decks['bridge'] = union_all([horizontal(o,BRIDGE_HEIGHT) for o in bridge_objects])
+    bridge_safe = decks['bridge'].buffer(-.028,quad_segs=2)
+    prepare(bridge_safe)
+    levels['bridge'] = BRIDGE_HEIGHT
+    for road_id, line in jiuyan.items():
+        if road_id in JIUYAN_LINKS[:2]:
+            for i in range(int(line.length/.83)):
+                a,b=line.interpolate(i*.83+.15),line.interpolate(i*.83+.49)
+                mark=LineString([a,b]).buffer(.008,cap_style='flat')
+                if bridge_safe.covers(mark):
+                    detail['bridge','paint'].append(mark)
+                    counts['bridgeLaneDashes']+=1
+        else:
+            # The mapped bike line is not always at the slab edge. Use the
+            # line toward the carriageways to separate the shared side lane.
+            main = jiuyan[JIUYAN_LINKS[0]]
+            edges = (line.offset_curve(-.095),line.offset_curve(.095))
+            edge=min(edges,key=lambda e: main.distance(e.interpolate(.5,normalized=True)))
+            mark=edge.buffer(.0065,cap_style='flat').intersection(bridge_safe)
+            detail['bridge','line'].extend(p for p in parts(mark) if p.area>.008)
+            counts['bridgeSideLines']+=sum(p.area>.008 for p in parts(mark))
+    if counts['bridgeLaneDashes']<40 or counts['bridgeSideLines']<2:
+        raise ValueError('Jiuyan lane markings did not fit onto the bridge slab')
+
     # One vertex-colour batch for all decals, with a measured offset of
     # ~2 mm above each deck. It carries no nav or collision surfaces.
     verts, faces, rgb, plan = [], [], [], []
@@ -286,7 +317,7 @@ def finish_roads(objects, layer, bounds, out, scale):
     nodes.links.new(color.outputs['Color'],shader.inputs['Base Color'])
     asphalt(road_objects.values(),out)
     vertices, triangles = [], []
-    for obj in road_objects.values():
+    for obj in [*road_objects.values(), *bridge_objects]:
         offset=len(vertices)
         vertices.extend(v.co[:] for v in obj.data.vertices)
         triangles.extend(tuple(offset+i for i in p.vertices) for p in obj.data.polygons)
@@ -300,6 +331,8 @@ def finish_roads(objects, layer, bounds, out, scale):
     assert {record['basis'] for record in records} >= {'Chunxi pedestrian end','Chengdu Museum entrance'}
     for name,center in [('museum',(-15.6,4.9)),('ifs',(132.85,27.09))]:
         review_plan(out,decks,plan,center,name+'-plan',170)
+    review_plan(out,{'primary':decks['bridge'],'street':Polygon()},plan,(214,190),
+                'jiuyan-plan',120)
     summary={'estimated':True,'paintLiftMetres':.0002/scale,'counts':counts,'crossings':records}
     (out/'road-audit.json').write_text(json.dumps(summary,indent=2),encoding='utf8')
     print('Street contact audit:',dict(counts),flush=True)
