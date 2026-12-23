@@ -41,6 +41,9 @@ jobs:
             { cat outputs/chengdu-review/preview.log; exit 1; }
       - name: Capture fixed camera views
         run: node tools/capture-chengdu-review.mjs
+      - name: Verify RPhone destination changes during route calculation
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        run: node tools/check-v9-rphone-retarget.mjs
       - name: Verify v9 delivery and RPhone
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         env:
