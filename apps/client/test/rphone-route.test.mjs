@@ -161,3 +161,43 @@ test('a delayed response cannot bridge a wall or snap a distant player to the pa
     assert.deepEqual(view.points,[]);
   }
 });
+
+test('cross-district routing can rejoin a rider who kept moving during the search',()=>{
+  for (const [displacement,clear,status] of [[21,true,'ready'],[21,false,'searching'],[36,true,'searching']]) {
+    const requests=[];
+    const first={x:0,z:0}, next={x:120,z:0}, goal={x:200,z:0,name:'滨江入口'};
+    const guide=createRouteGuidance((a,b,done)=>requests.push(()=>done([a,next,b])),
+      (a)=>clear || a.z===0);
+    guide.select(goal);
+    guide.update(first,undefined,false,0);
+    guide.update({x:0,z:8},undefined,false,500);
+    assert.equal(requests.length,1,'the pending calculation should not be duplicated');
+    requests[0]();
+    const rider={x:0,z:displacement};
+    const view=guide.update(rider,undefined,false,1450);
+    assert.equal(view.status,status);
+    if (status==='ready') {
+      assert.deepEqual(view.points,[rider,next,goal]);
+      assert.equal(requests.length,1);
+      assert.equal(guide.update({x:0,z:displacement+7},undefined,false,1850).rerouting,true,
+        'the widened catch-up window applies only once');
+    } else {
+      assert.deepEqual(view.points,[]);
+      assert.equal(requests.length,2,'unreachable connectors must start a new calculation');
+    }
+  }
+});
+
+test('a delayed route can rejoin via a side street if the diagonal to the next turn is blocked',()=>{
+  const origin={x:0,z:0}, rider={x:8,z:12}, street={x:8,z:0}, turn={x:60,z:0};
+  const goal={x:60,z:100,name:'滨江入口'};
+  let finish;
+  const guide=createRouteGuidance((a,b,done)=>{finish=()=>done([a,turn,b]);},
+    (a,b)=>a.x===b.x || a.z===b.z);
+  guide.select(goal);
+  guide.update(origin,undefined,false,0);
+  finish();
+  const route=guide.update(rider,undefined,false,1100);
+  assert.equal(route.status,'ready');
+  assert.deepEqual(route.points,[rider,street,turn,goal]);
+});

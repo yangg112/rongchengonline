@@ -11,6 +11,7 @@ import { chengduCamera } from './camera.js';
 import type { SliceScene } from './chengdu-slice-scene.js';
 import { decodeV9Navigation, districtForV9, v9MapBounds, v9StreetLandmarks, type V9Stage } from '../simulation/v9-navigation.js';
 import type { Locomotion } from '../simulation/v9-locomotion.js';
+import { routeRequests } from '../simulation/v9-route-request.js';
 import { createCourier } from './courier.js';
 import type { CityMovementInput } from '@rongcheng/shared';
 import type { VehicleId } from '../simulation/garage.js';
@@ -65,36 +66,31 @@ export async function loadPlayableStage() {
   };
   function routing() {
     let worker:Worker|undefined;
-    let id=0;
-    const callbacks=new Map<number,(points:CityMovementInput[]|undefined)=>void>();
-    return {
-      request(start:CityMovementInput,goal:CityMovementInput,done:(points:CityMovementInput[]|undefined)=>void) {
-        try {
-          if (!worker) {
-            worker=new Worker(new URL('../simulation/v9-route-worker.ts',import.meta.url),{type:'module'});
-            worker.onmessage=({data}:{data:{id:number;points?:CityMovementInput[]}})=>{
-              const cb=callbacks.get(data.id);
-              callbacks.delete(data.id);
-              cb?.(data.points);
-            };
-            worker.onerror=()=>{
-              callbacks.forEach(cb=>cb(undefined));
-              callbacks.clear();
-              worker?.terminate();
-              worker=undefined;
-            };
-            const copy=binary.slice(0);
-            worker.postMessage({meta,binary:copy},[copy]);
-          }
-          callbacks.set(++id,done);
-          worker.postMessage({id,start,goal});
-        } catch {
-          callbacks.delete(id);
-          done(undefined);
+    const stop=()=>{worker?.terminate();worker=undefined;};
+    const queue=routeRequests(request=>{
+      try {
+        if (!worker) {
+          const instance=new Worker(new URL('../simulation/v9-route-worker.ts',import.meta.url),{type:'module'});
+          worker=instance;
+          instance.onmessage=({data}:{data:{id:number;points?:CityMovementInput[]}})=>{
+            if (worker===instance) queue.finish(data.id,data.points);
+          };
+          const fail=()=>{
+            if (worker!==instance) return;
+            stop();
+            queue.fail();
+          };
+          instance.onerror=instance.onmessageerror=fail;
+          const copy=binary.slice(0);
+          instance.postMessage({meta,binary:copy},[copy]);
         }
-      },
-      dispose() { callbacks.clear();worker?.terminate(); },
-    };
+        worker.postMessage(request);
+      } catch (error) {
+        stop();
+        throw error;
+      }
+    });
+    return {request:queue.request,dispose(){queue.dispose();stop();}};
   }
   return { meta, navigation, start, map, routing };
 }
@@ -244,7 +240,7 @@ export async function createPlayableScene(stage: LoadedStage, mobile: boolean, o
           object.castShadow=!mobile && id!=='ground';
           for (const mat of materials) {
             if (mat.name==='pool' && id==='tianfu') pool=object;
-            if (mat.name==='chunxi-contact' || mat.name==='chunxi-display') object.castShadow=false;
+            if (mat.name==='chunxi-contact' || mat.name==='chunxi-display' || mat.name==='taikoo-clear') object.castShadow=false;
             if (id==='tianfu' && ['patina','brass','gilt','verdigris'].includes(mat.name))
               finishBronze(object.geometry,mat,grain??=plazaMetalGrain());
             if (prepared.has(mat)) continue;

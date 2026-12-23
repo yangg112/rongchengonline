@@ -1,4 +1,5 @@
 import type { CityMovementInput as Point } from '@rongcheng/shared';
+import { vehicles } from '../simulation/garage.ts';
 import { currentStreet, followRoute, turnPreview, type TurnPreview } from '../simulation/v9-route.ts';
 
 export type Place = Point & { name:string; arrivalArea?:readonly [number,number,number,number] };
@@ -14,6 +15,8 @@ export type RouteView = TurnPreview & {
 };
 type Plan = (a:Point,b:Point,cb:(points:Point[]|undefined)=>void)=>void;
 const idle:RouteView={manual:false,status:'idle',points:[]};
+const fastestRide=Math.max(...Object.values(vehicles).map(vehicle=>vehicle.speeds[2]));
+const ordinaryDrift=4;
 
 export function createRouteGuidance(plan:Plan,canTraverse?:(a:Point,b:Point)=>boolean) {
   let manual:Place|undefined, view=idle, key='', revision=0;
@@ -60,21 +63,29 @@ export function createRouteGuidance(plan:Plan,canTraverse?:(a:Point,b:Point)=>bo
       if (view.status==='ready') {
         if (lastPosition?.x===position.x && lastPosition.z===position.z) return view;
         let result=followRoute(position,path,next,canTraverse);
-        // At 16 m/s a 300 ms worker round-trip already moves the rider
-        // beyond the 4 m drift limit. On the first update only, re-anchor
-        // the remaining leg to the rider if the connector is actually open.
-        // Keep the new origin so the next tick doesn't reject the same route.
-        if (!lastPosition && result.offRoute>4
-            && Math.hypot(position.x-path[0]!.x,position.z-path[0]!.z)<=8
-            && canTraverse?.(position,path[result.next]!)) {
-          path=[{x:position.x,z:position.z},...path.slice(result.next)];
-          result=followRoute(position,path,1,canTraverse);
+        // A long calculation may return after the rider has moved past
+        // the normal drift limit. Allow one collision-tested rejoin, with
+        // a budget based on the elapsed time and the fastest in-game ride.
+        // Cap the offset even if rendering was paused.
+        const joinBudget=Math.min(32,Math.max(8,fastestRide*(now-lastAttempt)/1000));
+        if (!lastPosition && canTraverse && result.offRoute>ordinaryDrift
+            && Math.hypot(position.x-path[0]!.x,position.z-path[0]!.z)<=joinBudget) {
+          const projected=result.projection, waypoint=path[result.next]!;
+          const tail=path.slice(result.next);
+          if (canTraverse(position,waypoint)) {
+            path=[{x:position.x,z:position.z},...tail];
+            result=followRoute(position,path,1,canTraverse);
+          } else if ((projected.x!==waypoint.x || projected.z!==waypoint.z)
+              && canTraverse(position,projected) && canTraverse(projected,waypoint)) {
+            path=[{x:position.x,z:position.z},projected,...tail];
+            result=followRoute(position,path,1,canTraverse);
+          }
         }
         next=result.next;
         lastPosition={x:position.x,z:position.z};
         // Drift alone cannot detect crossing a narrow wall. Never draw a
         // connector through a wall during the worker's re-plan cooldown.
-        if (result.offRoute>4 || (canTraverse && !canTraverse(position,path[next]!))) {
+        if (result.offRoute>ordinaryDrift || (canTraverse && !canTraverse(position,path[next]!))) {
           view={goal,manual:Boolean(manual),status:'searching',points:[],rerouting:true};
         } else {
           const points=[result.projection,...path.slice(next)];
