@@ -1,5 +1,13 @@
 # 当前状态
 
+## v9 r18.3 · 北侧公共界面与滨河空间精修（2026-12-23）
+
+- 北侧 14 栋已登记 v9 占地增加底层入口、201 个橱窗开间、23 条连续雨棚和 66 组少量街具。滨河装饰层增加 22 个栏杆柱、连续扶手、树池/长椅站点和 3 盏灯。所有新增对象复用装饰层，导航、水面和碰撞壳不变。
+- Blender `outputs/v9-r18-detail8/chengdu-v9-detail.blend` 通过 `check-chengdu-v9-l1.py` 与 `check-r18-frontages.py`，r18 专项为 22 栋/108 面，`pass=true`。
+- `outputs/v9-r18-runtime8` 已同步到 `apps/client/public/assets/models/v9/`。五个固定机位实际加载无错误，FPS `189–200`，draw calls `103–169`，首帧 `0.47–1.06s`。`pnpm run check:assets`、`check:bundle`、`check` 通过。
+- 这轮只改善北侧底商和滨水公共空间。远侧普通体块、较大空地和部分整面玻璃墙仍待视觉精修，不能宣称一环内逐栋写实完成。
+- 详情与截图见 `docs/map-check/v9-r18.3.md`。
+
 ## v9 r18 · 一环内连续精修推进（进行中）
 
 ### r18.1 相邻立面补充（2026-12-23）

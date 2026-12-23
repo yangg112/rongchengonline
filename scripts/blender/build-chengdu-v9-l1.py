@@ -851,10 +851,12 @@ def city():
         # shells remain the collision authority and the exporter excludes both
         # layers from navigation geometry.
         build_north_corridor(detail)
+        build_north_public(detail)
         for b_id in sorted(RIVERFRONT_BUILDINGS):
             item, plan = lookup[b_id]
             build_riverfront(detail, b_id, plan,
                              item["height"]["renderHeightM"]*UNIT+.052, lookup)
+        build_riverfront_public(detail)
     else:
         steps()
         museum()
@@ -1035,7 +1037,9 @@ if __name__=="__main__":
         from taikoo_v9 import BUILDINGS as TAIKOO_BUILDINGS, taikoo_building
         from taikoo_r17_backstreet import R17_BUILDINGS, build_backstreet
         from north_r18 import R18_BUILDINGS, R18_VIEW, build_north_corridor
+        from r18_north_public import build_north_public
         from riverfront_r18 import RIVERFRONT_BUILDINGS, build_riverfront
+        from r18_riverfront_public import build_riverfront_public
         from r18_neighbours import add_neighbor as add_r18_neighbor
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
