@@ -102,7 +102,9 @@ for obj in list(bpy.context.scene.objects):
             crop[f"block-{tx}-{tz}"].append(p.index)
         # Keep the IFS solid footprint and forecourt. Fins, projecting shops,
         # the arcade and rooftop garden do not define street elevation.
-        navigable_geometry = (obj["layer"] not in ("04 | Tianfu facade","04 | Museum trim")
+        navigable_geometry = (obj["layer"] not in ("04 | Tianfu facade","04 | Museum trim",
+                              "04 | Chunxi North facade", "04 | Chunxi north insets",
+                              "04 | Chunxi north street furniture")
                               and obj["layer"]!="11 | Chunxi IFS")
         if not ground_only and material not in skip and navigable_geometry and overlaps(xs,zs,bounds):
             start=len(nav_verts)
@@ -280,6 +282,10 @@ def cell(p):
 # Reserve its actual footing cell, never the overhead pendant span.
 for item in street.get("chunxiPublic",{}).get("items",[]):
     if item["item"]=="lamp":
+        values[cell(item["xz"])]=void
+
+for item in street.get("chunxiNorthPaving",{}).get("streetFurniture",[]):
+    if item["kind"] in ("lamp","wayfinder"):
         values[cell(item["xz"])]=void
 
 from collections import deque

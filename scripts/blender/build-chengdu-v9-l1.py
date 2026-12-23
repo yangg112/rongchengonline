@@ -736,7 +736,8 @@ def city():
             counts["kuanzhai" if row else "renmin-park"]+=1
             continue
         on_approach=args.detail and ride_fronts.intersects(g)
-        if not near.intersects(g) and not on_approach:
+        north_front=args.detail and b["id"] in NORTH_IDS
+        if not near.intersects(g) and not on_approach and not north_front:
             model.group="04 | Distant context"
             solid(g.simplify(.14,preserve_topology=True),-.006 if args.detail else .01,top,"distant-"+h["tier"])
             counts["context"]+=1
@@ -759,7 +760,7 @@ def city():
             continue
         # Keep each base polygon intact. Setbacks are provisional, never written to v9 footprints.
         terrace = g.buffer(-.24, join_style="mitre") if top>2.9 else None
-        if args.detail and (b["id"] in WALK_FRONTS or b["id"] in NEIGHBOR_IDS):
+        if args.detail and (b["id"] in WALK_FRONTS or b["id"] in NEIGHBOR_IDS or north_front):
             # No artificial setback across the registered shop wall.
             terrace=None
         if terrace is not None and terrace.area>g.area*.42:
@@ -770,7 +771,7 @@ def city():
             solid(g,-.006 if args.detail else .02,top,h["tier"],"porcelain")
             if g.area>4:
                 band(g,.08,top+.012,"terrace")
-        if args.detail and b["id"] not in NEIGHBOR_IDS and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
+        if args.detail and not north_front and b["id"] not in NEIGHBOR_IDS and ((facade_area.covers(p) and top>=.84 and g.area>=.55)
                             or (on_approach and top>=.45 and g.area>=.18)):
             def exposed(x,z,upper):
                 # A podium and tower can overlap in plan. Only neighbours
@@ -803,6 +804,8 @@ def city():
         chunxi_ifs(detail)
         pedestrian_street(detail,layer("roads"))
         build_neighbors(detail)
+        build_chunxi_north(detail)
+        build_north_paving(detail,layer("roads"))
     else:
         steps()
         museum()
@@ -978,6 +981,8 @@ if __name__=="__main__":
         from museum_neighbors import NEIGHBOR_PARTS, museum_neighbors
         from chunxi_street import WALK_FRONTS, pedestrian_street
         from chunxi_neighbors import NEIGHBOR_IDS, build_neighbors
+        from chunxi_north import NORTH_IDS, build_chunxi_north
+        from chunxi_north_paving import build_north_paving
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
         COLORS.update(IFS_COLORS)

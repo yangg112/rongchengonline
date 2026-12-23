@@ -63,6 +63,11 @@ jobs:
         env:
           CHENGDU_EAST_OUTPUT: outputs/chengdu-review/v9-east
         run: node tools/check-v9-east-runtime.mjs
+      - name: Verify v9 north Chunxi street views and walking connection
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        env:
+          CHENGDU_NORTH_OUTPUT: outputs/chengdu-review/v9-chunxi-north
+        run: node tools/check-v9-chunxi-north.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "project": "RongchengOnline",
   "policies": {
     "privateReferences": "Keep originals outside tracked/public paths. User-authorized crops, vectorization, and tiles may be used for local review. Until publisher and redistribution rights are verified, neither original nor derivative imagery may enter production materials, builds, Git, public review, or a release.",
@@ -9,6 +9,148 @@
     "gameCoordinates": "Use Tianfu Square as local origin and keep original geodetic coordinates in local-only import sources."
   },
   "sources": [
+    {
+      "id": "rongcheng-v9-ring1-r13",
+      "category": "generated-art-and-map-data",
+      "name": "First Ring Road coverage and north Chunxi commercial exteriors",
+      "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chunxi_north.py",
+      "upstreamUrl": "https://www.openstreetmap.org/copyright",
+      "author": "RongchengOnline project and OpenStreetMap contributors",
+      "license": "Project-authored geometry and procedural finishes. ODbL-1.0 for the OSM-derived database. Noto Sans SC lettering under SIL OFL-1.1.",
+      "attribution": "© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap · ODbL",
+      "intendedUse": "Audit First Ring Road map coverage and load the first refined street section in the PC browser game.",
+      "downloadPath": [
+        "apps/client/public/assets/models/v9/",
+        "docs/map-check/v9-ring1-coverage.json",
+        "docs/map-check/v9-ring1-coverage.svg"
+      ],
+      "generators": [
+        "scripts/blender/chunxi_north.py",
+        "scripts/blender/chunxi_north_paving.py",
+        "scripts/blender/build-chengdu-v9-l1.py",
+        "scripts/blender/export-chengdu-playable.py",
+        "tools/maps/audit-v9-ring1.py"
+      ],
+      "relatedSourceIds": [
+        "osm-openfreemap-v8",
+        "bbbike-extract",
+        "private-street-photo-package",
+        "noto-sans-sc",
+        "chengdu-v9-procedural-surfaces",
+        "rongcheng-v9-chunxi-r12"
+      ],
+      "evidence": {
+        "plan": "Eight existing v9 footprints with 15 registered edges. One tagged height, six heights inferred from tagged levels and one unverified height estimate. All exterior details, paving and fixture placement are estimates.",
+        "coverage": "Derived in local v9 coordinates from named First Ring Road lines and bridge records. Non-void ground samples do not measure connectivity or detail quality.",
+        "materials": "Existing procedural PBR surfaces and Noto Sans SC outlines for fictional shop names. Private street photos stay in local visual comparison. No reference pixels, logos or real shop signs are in the export."
+      },
+      "hashScope": "Whole binary files or text normalized to LF. Includes every runtime file regenerated at this checkpoint.",
+      "files": [
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-0-1.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "2f322a42effe395c210c8f1d60b19dcb24767d7b71224ed9d39dd1a40603949b"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-1-1.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "0340da341726e42fb2e62c88cc28d0e9b5428fbba7fad55531aa86e8b248ec53"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-1-2.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "bc4d5a804dca18b5ab170427e15b6dbb14ff6ae2a917a342cbf4dff019fb7d4e"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-2-0.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "e098e6f67a5893f6243bbc1deab360947678dbc9269bbc4fd377a0bebab8913a"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-2-1.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "b10ff469d0a0eb8fb786fe17d0b7cd4e1e08c21cb85548196f4656b2bb92a42c"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-2-2.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "f20a3567271db92da8d647e6785102d00d970051547b9b1276ebf52a902e264a"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-3-1.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "018d4b497a1c42cb2d4f91742e5164285eef5dcddaae89e48c4e6e932d273d0a"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-3-2.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "7a4c5409a0bf60794e8df9bdcfef4cb1744a0a61fce3a58a82d2125186ec9490"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-4-1.glb",
+          "intendedUse": "Regenerated context vegetation for the existing v9 chunk",
+          "sha256": "cb10526f2a1ec472d13460562314ea7a4818e2737637f52615bfb609f71e298a"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-4-2.glb",
+          "intendedUse": "Western north-Chunxi facades, glazing, shopfronts and sills",
+          "sha256": "075b2f5692f8211780f4c9409fb072e16e25b253b52109494544960da2b6a15c"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-5-1.glb",
+          "intendedUse": "Context and a small portion of the north-Chunxi paving",
+          "sha256": "144c968d25ea6bdd929ca32bb6f0922c122e25f08631ec46e5e02bc01872915a"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/block-5-2.glb",
+          "intendedUse": "Eastern north-Chunxi facades and street furniture",
+          "sha256": "89bcc05561dc73c00999d97c2a599ae523abf717dcffa09dad2f00cb230f1cc4"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/ground.glb",
+          "intendedUse": "Ground deck and contiguous north-Chunxi pavements",
+          "sha256": "41d73e84892e7c7d97c082a61efdea534c8228478a73b93c11e96b052184022c"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/navigation.bin",
+          "intendedUse": "Walkable height and collision grid with north-Chunxi shop sills and street furniture",
+          "sha256": "6a5411def209ad78642c1bd0ae101f13db7247751304fcc84995fd00cdb2d10c"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/export-chengdu-playable.py",
+          "downloadPath": "apps/client/public/assets/models/v9/runtime.json",
+          "intendedUse": "Runtime chunk sizes, bounds and entrances",
+          "sha256": "fc23092591a8d848eafe1a0a5f65d5625e53fd893b72910a4554116d7e429a4c"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/maps/audit-v9-ring1.py",
+          "downloadPath": "docs/map-check/v9-ring1-coverage.json",
+          "intendedUse": "First Ring Road extent, footprint inventory and playable coverage summary",
+          "sha256": "8cc24f844deaa43e6eb4bdb222bc6c8a5cea8668093b104f899cb42934e05d91"
+        },
+        {
+          "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/tools/maps/audit-v9-ring1.py",
+          "downloadPath": "docs/map-check/v9-ring1-coverage.svg",
+          "intendedUse": "First Ring Road section review diagram in local game coordinates",
+          "sha256": "4c5afdfc96878aeb9c72534a7ce5bfb5c5aea93824ac7a7a9decb10468fa59c2"
+        }
+      ],
+      "status": "generated-and-used"
+    },
     {
       "id": "rongcheng-v9-chunxi-r12",
       "category": "generated-art-and-map-data",
@@ -51,7 +193,7 @@
         "reference": "The user-provided Chunxi and IFS street photographs were used only for local geometric comparisons. No photos, satellite pixels, trademarks or real shop signs were included.",
         "artwork": "The project draws ridge, brocade and flower motifs procedurally. The retail atlas combines ten fictional shop names with five procedurally lit backgrounds for books, bags, coffee, ceramics and apparel. Lettering uses the existing Noto Sans SC subset. Contact shading is rasterized from the v9 plan and project geometry."
       },
-      "hashScope": "Current complete client files, shared with the district entries where indicated. SHA-256 covers binary bytes or UTF-8 text normalized to LF.",
+      "hashScope": "Historical r12 checkpoint at 1271329b7da1273b65eb665c1c1ec062398e6758. SHA-256 covers binary bytes or UTF-8 text normalized to LF. Current changes are recorded in rongcheng-v9-ring1-r13.",
       "files": [
         {
           "sourceUrl": "https://github.com/yangg112/rongchengonline/blob/feat/map-reconstruction/scripts/blender/chunxi_street.py",
@@ -141,7 +283,7 @@
         "routeLines": "112 named segments and 555 other segments from surface-grade OSM vector tile lines. Widths are gameplay estimates. The navigation.bin grid determines traversability.",
         "streetFinish": "A local Blender pass places estimated markings on the existing deck. It projects the Chunxi pedestrian endpoint onto road-737039920-0-14 and the museum entrance onto road-13959373382-0-0. The asphalt albedo uses procedural noise only."
       },
-      "hashScope": "Whole binary files or UTF-8 text normalized to LF. The shared ground.glb and runtime.json digests are kept in rongcheng-v9-chengdu-museum-chunxi-r10 alongside the other district assets.",
+      "hashScope": "Whole binary files or UTF-8 text normalized to LF. Current shared ground.glb and runtime.json digests are in rongcheng-v9-ring1-r13.",
       "files": [
         {
           "downloadPath": "apps/client/public/assets/models/v9/surfaces/53b2898c9f70a68ce477ee1f.jpg",
@@ -194,7 +336,7 @@
         "ifs": "OSM ways 653498824, 653498825, 653498823 and 653498822 give nominal heights of 248, 248, 188 and 198 m. Their source:height tags refer to emporis.com. The podium on way 430060724 has an estimated height of 21 m. Eight external model views inform the facade. Store lettering is fictional and the panda silhouette is original.",
         "limits": "No height has been independently surveyed. Unseen elevations, rooftop features, facade dimensions and planting are estimates."
       },
-      "hashScope": "Current shared client files from r10d, including the r11 road finish and r12 Chunxi revisions. SHA-256 covers binary bytes or UTF-8 text with LF line endings. Both west blocks include geometry beyond Chengdu Museum. The separate museum.glb represents the science museum.",
+      "hashScope": "Historical r12 checkpoint at 1271329b7da1273b65eb665c1c1ec062398e6758. SHA-256 covers binary bytes or UTF-8 text normalized to LF. Current changes are recorded in rongcheng-v9-ring1-r13.",
       "files": [
         {
           "downloadPath": "apps/client/public/assets/models/v9/block-2-1.glb",
@@ -699,7 +841,10 @@
         "apps/client/public/assets/models/v9/museum.glb"
       ],
       "sha256": "fb38ad2a274dd306cef8b527935eb34f20fd96fc81e21c76ac885ba795bf17af",
-      "relatedSourceIds": ["chengdu-v9-plaza-detail-r7", "chengdu-v9-public-architectural-comparisons"],
+      "relatedSourceIds": [
+        "chengdu-v9-plaza-detail-r7",
+        "chengdu-v9-public-architectural-comparisons"
+      ],
       "status": "generated-and-used"
     },
     {
@@ -944,11 +1089,17 @@
       "sourceUrl": null,
       "author": "User-provided; original publisher and redistribution license not established",
       "license": "Unverified and treated as private reference material.",
-        "intendedUse": "Local-only plan-view alignment, building/roof-outline extraction, and 1x/2x/4x review tiles at 512px. The current raster contains embedded POI labels, building counts, icons, and colored road lines. It is not used as a game texture. Heights inferred from plan view remain estimates.",
+      "intendedUse": "Local-only plan-view alignment, building/roof-outline extraction, and 1x/2x/4x review tiles at 512px. The current raster contains embedded POI labels, building counts, icons, and colored road lines. It is not used as a game texture. Heights inferred from plan view remain estimates.",
       "downloadPath": "E:/BaiduNetdiskDownload/tb239831120524.tif (external local path; not tracked)",
-        "sha256": "fbe2e8d602d2fa11344ea656b33042e6c06ac18fabfd5f4a337df54b1077b1c4",
-        "rasterPixels": [19456, 18688],
-        "pixelSizeMetres": [0.5971642833947522, 0.5971643253871088],
+      "sha256": "fbe2e8d602d2fa11344ea656b33042e6c06ac18fabfd5f4a337df54b1077b1c4",
+      "rasterPixels": [
+        19456,
+        18688
+      ],
+      "pixelSizeMetres": [
+        0.5971642833947522,
+        0.5971643253871088
+      ],
       "localDerivatives": "outputs/geo-2026/ and outputs/chengdu-v9-{l1,detail}/*.sat.jpg (local review only, Git-ignored)",
       "status": "private-reference-only",
       "access": "No API key. Do not commit, publish, attach to GitHub, or include in builds."
