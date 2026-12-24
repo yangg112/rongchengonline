@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from math import hypot
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
 RIVER_FILE = ROOT / "data/processed/chengdu-core-v9/rivers.json"
@@ -70,27 +71,62 @@ def build_riverfront_public(a):
         x0,z0,_,_=posts[i]; x1,z1,_,_=posts[i+1]
         a.rod((x0,z0,.78),(x1,z1,.78),.020,"rail",6)
         a.rod((x0,z0,.98),(x1,z1,.98),.020,"steel",6)
-    # A narrow, low promenade/planting strip gives the bank a visible edge.
+    # A narrow bank strip follows the same offset as the railing. Trim it
+    # against the registered water polygons and nearby road surfaces so the
+    # decorative paving cannot float over water or cover a drivable lane.
+    water_rows=json.loads((ROOT/"data/processed/chengdu-core-v9/waterAreas.json").read_text(encoding="utf-8"))
+    water=unary_union([Polygon(item["outline"], item.get("holes", [])) for item in water_rows])
+    road_rows=json.loads((ROOT/"data/processed/chengdu-core-v9/roads.json").read_text(encoding="utf-8"))
+    road_union=unary_union([LineString(row["centerline"]).buffer({"primary":.82,"arterial":.82,"secondary":.66,"lane":.42,"path":.18}.get(row.get("sourceClass"),.42), cap_style=2)
+                            for row in road_rows if row.get("centerline") and
+                            LineString(row["centerline"]).intersects(LineString(points).buffer(12))])
+    # Recompute normals at every centerline vertex for a continuous offset.
     strip=[]
-    for x,z in points:
-        # fixed north side, around the fence line
-        strip.append((x,z-5.72))
-    if len(strip)>=3:
-        # use a simple buffered line instead of relying on offset orientation
-        from shapely.geometry import LineString
-        promenade=LineString(strip).buffer(.72,cap_style="flat",join_style="round")
+    for i,(x,z) in enumerate(points):
+        if i==0: tx,tz=points[1][0]-x,points[1][1]-z
+        elif i==len(points)-1: tx,tz=x-points[i-1][0],z-points[i-1][1]
+        else: tx,tz=points[i+1][0]-points[i-1][0],points[i+1][1]-points[i-1][1]
+        length=max(1e-6,(tx*tx+tz*tz)**.5); nx,nz=-tz/length,tx/length
+        strip.append((x+nx*bank_offset,z+nz*bank_offset))
+    promenade=LineString(strip).buffer(.72,cap_style="flat",join_style="round")
+    promenade=promenade.difference(water.buffer(.08)).difference(road_union.buffer(.12))
+    if not promenade.is_empty:
         a.solid(promenade,.018,.048,"paving")
     # Low planters and shade trees at alternating intervals, outside the road.
+    stations=[]
     for index,(x,z,nx,nz) in enumerate(posts[::3]):
+        # Keep each prop footprint tangent to the bank, then reject it against
+        # water and buffered road surfaces before creating any mesh.
+        tx,tz=nz,-nx
+        cx,cz=x+nx*.82,z+nz*.82
+        def station_rect(width, depth, shift=.82):
+            cx,cz=x+nx*shift,z+nz*shift
+            ax,az=tx*width*.5,tz*width*.5
+            bx,bz=nx*depth*.5,nz*depth*.5
+            return Polygon([(cx-ax-bx,cz-az-bz),(cx+ax-bx,cz+az-bz),
+                            (cx+ax+bx,cz+az+bz),(cx-ax+bx,cz-az+bz)])
+        tree_foot=station_rect(1.1,.70)
+        bench_foot=station_rect(1.55,.52)
+        if tree_foot.intersects(water.buffer(.08)) or tree_foot.intersects(road_union.buffer(.12)):
+            tree_foot=None
+        if bench_foot.intersects(water.buffer(.08)) or bench_foot.intersects(road_union.buffer(.12)):
+            bench_foot=None
+        if tree_foot is None and bench_foot is None:
+            continue
+        stations.append((x,z,nx,nz,tree_foot,bench_foot))
         if index % 2 == 0:
-            a.solid(Polygon([(x-0.72,z-0.42),(x+0.72,z-0.42),(x+0.72,z+0.42),(x-0.72,z+0.42)]),.05,.13,"stone")
-            a.rod((x,z,.13),(x+.04,z,.13+1.65),.045,"bark",5)
-            a.circle(x+.04,z,.34,.13+1.35,.13+2.12,"garden",10)
+            if tree_foot is None:
+                continue
+            a.solid(tree_foot,.05,.13,"stone")
+            a.rod((cx,cz,.13),(cx+.04,cz,.13+1.65),.045,"bark",5)
+            a.circle(cx+.04,cz,.34,.13+1.35,.13+2.12,"garden",10)
         else:
             # simple bench parallel to the bank
-            a.solid(Polygon([(x-.68,z-.20),(x+.68,z-.20),(x+.68,z+.20),(x-.68,z+.20)]),.22,.30,"darkwood")
+            if bench_foot is None:
+                continue
+            a.solid(bench_foot,.22,.30,"darkwood")
             for dx in (-.48,.48):
-                a.rod((x+dx,z,.05),(x+dx,z,.22),.018,"steel",5)
+                a.rod((cx+tx*dx,cz+tz*dx,.05),(cx+tx*dx,cz+tz*dx,.22),.018,"steel",5)
     # Three restrained promenade lamps, aligned with the river rather than random.
     for x,z,nx,nz in posts[1::max(1,len(posts)//3)][:3]:
         a.rod((x,z,.05),(x,z,4.1),.032,"rail",6)
@@ -99,6 +135,7 @@ def build_riverfront_public(a):
     a.report["r18RiverfrontPublic"]={
         "revision":"r18.3", "decorativeOnly":True, "navigationChanged":False,
         "bank":"downstream north-bank promenade", "railPosts":len(posts),
-        "planterAndBenchStations":len(posts[::3]),
+        "planterAndBenchStations":len(stations),
+        "promenadeWaterOverlap":round(promenade.intersection(water).area,4),
         "source":"locked v9 downstream centerline; promenade details are visual estimates",
     }
