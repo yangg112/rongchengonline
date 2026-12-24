@@ -677,11 +677,11 @@
       "triangles": 64718
     },
     "tianfu": {
-      "bytes": 3313140,
-      "meshes": 35,
-      "triangles": 134711,
-      "normalMappedMaterials": 8,
-      "textureMaps": 25,
+      "bytes": 3892644,
+      "meshes": 55,
+      "triangles": 158511,
+      "normalMappedMaterials": 9,
+      "textureMaps": 28,
       "bounds": [
         -15.0,
         -7.949999809265137,

@@ -2,39 +2,49 @@
 import {chromium} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {waitForScene} from './v9-scene-ready.mjs';
 const output=process.argv[2]??'outputs/v9-plaza-audit';
 await mkdir(output,{recursive:true});
 const base=process.env.CHENGDU_PREVIEW_URL??'http://127.0.0.1:5181/';
 const errors=[], results=[], riding=[];
-const shotFilter=process.env.CHENGDU_PLAZA_SHOT;
+const shotFilter=process.env.CHENGDU_PLAZA_SHOT?.split(',');
 const cameras=[
   ['axis',1.2,6.2,0,0],['west',-4.42,3.48,0,136],['east',4.4,2.92,0,80],
+  ['east-overlook',4.4,2.60,0,-205],
   ['medallion',0,1.83,0,-50],['south',.25,-3.44,Math.PI,205],['portico',-.53,-18.55,0,172],
   ['museum-front',-.53,-18.55,0,195],['museum-wide',-.53,-12.5,0,157],
 ];
-assert.ok(!shotFilter || cameras.some(([name])=>name===shotFilter),`Unknown camera ${shotFilter}`);
-const browser=await chromium.launch({channel:process.env.CHENGDU_BROWSER_CHANNEL});
+assert.ok(!shotFilter || shotFilter.every(shot=>cameras.some(([name])=>name===shot)),`Unknown camera ${shotFilter}`);
+const channel=process.env.CHENGDU_BROWSER_CHANNEL;
+const viewport=process.env.CI==='true' ? {width:960,height:720} : {width:1600,height:960};
+const browser=await chromium.launch({channel,args:channel==='msedge'
+  ? ['--use-angle=d3d11'] : ['--enable-unsafe-swiftshader']});
 try {
   for(const [name,x,z,yaw,drag] of cameras) {
-    if (shotFilter && shotFilter!==name) continue;
-    const page=await browser.newPage({viewport:{width:1600,height:960}});
+    if (shotFilter && !shotFilter.includes(name)) continue;
+    const page=await browser.newPage({viewport});
+    const modelResponses={};
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-    page.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
+    page.on('response',r=>{
+      if(r.status()>=400)errors.push(r.url());
+      const file=new URL(r.url()).pathname.split('/').at(-1);
+      if (['tianfu.glb','museum.glb','stadium.glb','ground.glb'].includes(file)) {
+        modelResponses[file]={status:r.status(),bytes:Number(r.headers()['content-length'])};
+      }
+    });
     await page.addInitScript(({x,z,yaw})=>{
       const unit=.097335563;
       localStorage.setItem('rongcheng.solo.v1',JSON.stringify({layout:'chengdu-v9',orderCount:0,balance:60,order:null,
         messages:[],player:{position:{x:x/unit,z:z/unit},facing:Math.PI-yaw,mounted:false,vehicleUpgraded:false}}));
     },{x,z,yaw});
     await page.goto(new URL('?debug=runtime',base).href);
-    await page.waitForFunction(()=> {
-      const r=JSON.parse(document.querySelector('#app').dataset.runtime??'null');
-      return r?.chunks.includes('tianfu') && r.chunks.includes('museum') && !r.pending.length && r.chunks.length>=6;
-    },undefined,{timeout:60000});
+    await waitForScene(page,['ground','tianfu','museum'],{output,errors,timeout:120000});
     if (drag) {
-      await page.mouse.move(450,450);
+      const cx=Math.round(viewport.width*.36), cy=Math.round(viewport.height*.45);
+      await page.mouse.move(cx,cy);
       await page.mouse.down();
-      await page.mouse.move(450,450+drag,{steps:7});
+      await page.mouse.move(cx,cy+drag,{steps:7});
       await page.mouse.up();
       await page.waitForFunction(y=>Math.abs(JSON.parse(document.querySelector('#app').dataset.runtime).cameraTilt-y*.004)<.002,drag);
     }
@@ -48,9 +58,11 @@ try {
     assert.ok(drift<.01,`${name} moved ${drift.toFixed(3)} game metres`);
     assert.equal(await page.locator('.asset-error').count(),0);
     const shot=await page.screenshot({path:output+'/'+name+'.jpg',quality:94});
-    assert.ok(shot.length>45000);
-    results.push({name,firstFrameMs,chunks:state.chunks,position:state.position,tilt:state.cameraTilt,stats:await page.locator('.performance-stats').textContent()});
-    if(name==='axis'){
+    assert.ok(shot.length>35000);
+    assert.equal(modelResponses['tianfu.glb']?.status,200);
+    results.push({name,firstFrameMs,chunks:state.chunks,position:state.position,tilt:state.cameraTilt,
+      modelResponses,stats:await page.locator('.performance-stats').textContent()});
+    if(name==='axis' && !shotFilter){
       await page.keyboard.press('g');
       const previews=page.locator('.garage-vehicle img');
       await previews.last().waitFor();
@@ -89,5 +101,5 @@ try {
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  await writeFile(output+'/report.json',JSON.stringify({results,riding,errors},null,2));
+  await writeFile(output+'/report.json',JSON.stringify({viewport,channel:channel??'chromium',results,riding,errors},null,2));
 }finally{await browser.close();}

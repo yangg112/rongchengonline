@@ -1,4 +1,4 @@
-// Capture fixed views and exercise real keyboard travel over the r9 joins.
+// Capture fixed views and exercise keyboard travel over the plaza and museum joins.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -6,6 +6,7 @@ import {waitForScene} from './v9-scene-ready.mjs';
 
 const output=process.argv[2]??'outputs/v9-ground-r9/browser';
 const baseline=process.argv.includes('--baseline');
+const squareExitsOnly=process.argv.includes('--square-exits');
 const url=new URL('?debug=runtime',process.env.CHENGDU_PREVIEW_URL??'http://127.0.0.1:5181/');
 const channel=process.env.CHENGDU_BROWSER_CHANNEL;
 const softwareCI=process.env.CI==='true' && !channel;
@@ -47,21 +48,50 @@ async function capture(page,name){
     stats:await page.locator('.performance-stats').textContent(),state:await current(page)};
 }
 
-async function walk(page,key,z,direction,limited=false){
+async function walk(page,key,axis,target,direction,limited=false){
+  await page.evaluate(()=>{
+    const app=document.querySelector('#app');
+    const samples={frames:0,airborneFrames:0,heightMin:Infinity,heightMax:-Infinity,
+      maxGroundSeparation:0,maxGroundChange:0};
+    let previousGround=JSON.parse(app.dataset.runtime).ground;
+    window.plazaWalkSamples=samples;
+    window.plazaWalkObserver=new MutationObserver(()=>{
+      const {ground,height,airborne}=JSON.parse(app.dataset.runtime);
+      samples.frames++;
+      samples.airborneFrames+=Number(Boolean(airborne));
+      samples.heightMin=Math.min(samples.heightMin,ground);
+      samples.heightMax=Math.max(samples.heightMax,ground);
+      samples.maxGroundChange=Math.max(samples.maxGroundChange,Math.abs(ground-previousGround));
+      previousGround=ground;
+      if (Number.isFinite(height)) {
+        samples.maxGroundSeparation=Math.max(samples.maxGroundSeparation,Math.abs(height-ground));
+      }
+    });
+    window.plazaWalkObserver.observe(app,{attributes:true,attributeFilter:['data-runtime']});
+  });
   await page.keyboard.down(key);
   try{
     if(limited) await page.waitForTimeout(3000);
-    else await page.waitForFunction(({unit,z,direction})=>{
+    else await page.waitForFunction(({unit,axis,target,direction})=>{
       const s=JSON.parse(document.querySelector('#app').dataset.runtime);
-      return direction*(s.position.z*unit-z)>=0 && !s.airborne && !s.mounted;
-    },{unit,z,direction},{timeout:walkTimeout});
+      return direction*(s.position[axis]*unit-target)>=0 && !s.airborne && !s.mounted;
+    },{unit,axis,target,direction},{timeout:walkTimeout});
+  }catch(error){
+    const s=await current(page);
+    throw new Error(`Failed to walk ${key} to ${axis}=${target}: ${JSON.stringify(s.position)}`,{cause:error});
   }finally{await page.keyboard.up(key);}
-  const s=await current(page);
-  return {x:s.position.x*unit,z:s.position.z*unit,ground:s.ground,airborne:s.airborne};
+  const {state:s,samples}=await page.evaluate(()=>{
+    window.plazaWalkObserver.disconnect();
+    return {state:JSON.parse(document.querySelector('#app').dataset.runtime),
+      samples:window.plazaWalkSamples};
+  });
+  assert.ok(samples.frames>0,'No movement samples collected');
+  assert.equal(samples.airborneFrames,0,'Walking the connection unexpectedly left the ground');
+  return {x:s.position.x*unit,z:s.position.z*unit,ground:s.ground,airborne:s.airborne,samples};
 }
 
 try{
-  for(const [name,x,z,yaw,drag] of [
+  for(const [name,x,z,yaw,drag] of squareExitsOnly?[]:[
     ['museum-pier',4.56,-22.42,-Math.PI/2,10],
     ['theatre',10.5,-6.05,.865,185],
   ]){
@@ -74,22 +104,33 @@ try{
     report.views[name]=await capture(page,name);
     await page.close();
   }
-  for(const [name,x,start,end,knownBroken] of [
-    ['plaza-south',.54,11.12,9.77,true],
-    ['museum-upper-join',-3.68,-17.36,-17.85,true],
-    ['museum-west-road',-4.74,-11.04,-13.17,false],
-    ['museum-east-road',3.55,-11.04,-13.17,false],
+  for(const [name,from,to,knownBroken] of [
+    ['plaza-south',[.54,11.12],[.54,9.77],true],
+    ['plaza-north',[.45,-6.78],[.45,-9.18],false],
+    ['plaza-east',[14,7.65],[16.08,7.65],false],
+    ['plaza-west',[-14,7.65],[-16.28,7.65],false],
+    ['museum-upper-join',[-3.68,-17.36],[-3.68,-17.85],true],
+    ['museum-west-road',[-4.74,-11.04],[-4.74,-13.17],false],
+    ['museum-east-road',[3.55,-11.04],[3.55,-13.17],false],
   ]){
     if(baseline&&!knownBroken) continue;
-    const page=await fixture(x,start);
+    if(squareExitsOnly&&!name.startsWith('plaza-')) continue;
+    const dx=to[0]-from[0],dz=to[1]-from[1];
+    const axis=dx?'x':'z', lateral=dx?'z':'x', index=dx?0:1;
+    const start=from[index],end=to[index],direction=Math.sign(end-start);
+    const page=await fixture(...from,Math.atan2(dx,-dz));
     const before=await capture(page,name+'-entry');
-    const reached=await walk(page,'w',end,-1,baseline);
-    if(baseline) assert.ok(reached.z>end+.09,`${name} baseline no longer reproduces`);
-    else assert.ok(reached.z<end+.02&&!reached.airborne,`${name} failed to cross`);
+    const reached=await walk(page,'w',axis,end,direction,baseline);
+    if(baseline) assert.ok(direction*(reached[axis]-end)<-.09,`${name} baseline no longer reproduces`);
+    else assert.ok(direction*(reached[axis]-end)>=-.02&&!reached.airborne,`${name} failed to cross`);
     await capture(page,name+'-crossed');
-    const returned=baseline?undefined:await walk(page,'s',start,1);
-    assert.ok(!returned || returned.z>start-.025,`${name} failed to return`);
-    report.walks[name]={start,end,before:before.state.ground,reached,returned};
+    const returned=baseline?undefined:await walk(page,'s',axis,start,-direction);
+    assert.ok(!returned || (direction*(returned[axis]-start)<=.025&&!returned.airborne),`${name} failed to return`);
+    const lateralError=Math.max(...[reached,returned].filter(Boolean).map(s=>Math.abs(s[lateral]-from[1-index])))/unit;
+    assert.ok(lateralError<.15,`${name} walked ${lateralError.toFixed(3)}m sideways`);
+    report.walks[name]={axis,start,end,from,to,before:before.state.ground,reached,returned,lateralError,
+      firstFrameMs:before.firstFrameMs,chunks:before.state.chunks,stats:before.stats};
+    console.log(name,baseline?'blocked as expected':'crossed both ways');
     await page.close();
   }
   assert.deepEqual(errors,[]);

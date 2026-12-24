@@ -14,6 +14,7 @@ from shapely.ops import nearest_points
 
 from science_facade import south_elevation, EAVES as MUSEUM_EAVES, FOUNDATION as MUSEUM_BASE
 from tianfu_details import east_gallery, fountain, lamp, medallion, west_pool_edge, south_canopy
+from tianfu_plaza_finish import add_finishes
 from chengdu_street_details import FRONTAGES, Frontage, tea_gate, tea_table
 
 
@@ -47,6 +48,8 @@ SURFACES = {
 }
 PALETTE = {
     "verdigris":"7c9687","smoke":"354e65","ginkgo":"e8b94f","azalea":"a22e39",
+    "tianfu-glass-shade":"385552", "tianfu-glass-mid":"4f6e6b", "tianfu-glass-light":"6e8a85",
+    "tianfu-enamel":"c2a154", "tianfu-oxide":"a44738",
     "granite":"894e48","granitejoint":"ab786c","screen":"655448","fold":"99714e",
     "atrium":"5d7885","canopy":"38716f",
     "coalbrick":"625f5a", "gallery":"ceb183", "sash":"453b32", "sill":"d6caba",
@@ -165,7 +168,10 @@ class Architecture:
             if key in ["gilt","brass","bronze","steel","rail","metal","patina","copper","screen","fold","verdigris"]:
                 shader.inputs["Metallic"].default_value=.65
                 shader.inputs["Roughness"].default_value=.27
-            if key in ["skylight","glass","mirror","pooltile","atrium","canopy","smoke"]:
+            if key in ("tianfu-enamel","tianfu-oxide"):
+                shader.inputs["Metallic"].default_value=.22
+                shader.inputs["Roughness"].default_value=.38
+            if key in ["skylight","glass","mirror","pooltile","atrium","canopy","smoke"] or key.startswith("tianfu-glass-"):
                 shader.inputs["Metallic"].default_value=.43
                 shader.inputs["Roughness"].default_value=.18
                 shader.inputs["Coat Weight"].default_value=.35
@@ -856,6 +862,7 @@ class Architecture:
         for b,g in self.lookup.values():
             if self.square.covers(g.representative_point()) and g.centroid.y>8:
                 south_canopy(self,g,h)
+        add_finishes(self,h)
         self.report["plazaMotifs"]="East twin dishes and split crescent canopies, single west bowl, convex centre"
         self.report["estimatedDetails"].append("R7 plaza fountain height, patinated metal, gallery roof, planting and lamp bays based on exterior photos")
 

@@ -41,6 +41,11 @@ jobs:
             { cat outputs/chengdu-review/preview.log; exit 1; }
       - name: Capture fixed camera views
         run: node tools/capture-chengdu-review.mjs
+      - name: Verify Tianfu Square exterior detail views
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        env:
+          CHENGDU_PLAZA_SHOT: axis,west,east,medallion
+        run: node tools/check-v9-plaza.mjs outputs/chengdu-review/v9-tianfu
       - name: Verify Jiuyan Bridge and Taikoo Li backstreet views
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         env:
