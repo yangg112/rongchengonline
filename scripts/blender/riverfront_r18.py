@@ -48,6 +48,8 @@ _FICTIONAL_SIGNS = {
     "building-193810500-0-215": "锦织",
 }
 
+_STONE_LOBBY_ID = "building-193810500-0-61"
+
 _ROAD_LINES: list[tuple[dict, LineString]] | None = None
 
 
@@ -136,7 +138,7 @@ def _front_materials(style: str) -> tuple[str, str, str, str, str]:
 
 def _podium(wall: Wall, style: str, length: float, top: float, unit: float,
             base_key: str, frame_key: str, glass_key: str, trim_key: str,
-            warm_key: str, label: str, marks) -> dict:
+            warm_key: str, label: str, marks, stone_lobby=False) -> dict:
     """Build a warm, transparent street lobby with sheltered display bays."""
     podium = min(3.05 * unit, max(.21 * unit, top * .19))
     wall.face(0, length, .025 * unit, podium, -.010 * unit, base_key)
@@ -144,11 +146,32 @@ def _podium(wall: Wall, style: str, length: float, top: float, unit: float,
     pitch = length / bays
     entrance = min(bays - 1, bays // 2)
     display_bays = 0
+    masonry_bays = 0
     for index in range(bays):
         left, right = index * pitch, (index + 1) * pitch
         inset = min(.11 * unit, pitch * .13)
         sill = .34 * unit
         head = podium - .30 * unit
+        if stone_lobby:
+            # The registered apartment block has an estimated solid podium.
+            # Hold each pane between piers with a stone sill and deeper head.
+            inset = min(.33 * unit, pitch * .19)
+            sill = (.34 if index == entrance else .76) * unit
+            pier = min(.24 * unit,pitch*.12)
+            wall.slab(left+.015*unit,left+pier,.025*unit,podium,
+                      -.173*unit,-.010*unit,"weathered","stone")
+            wall.slab(right-pier,right-.015*unit,.025*unit,podium,
+                      -.173*unit,-.010*unit,"weathered","stone")
+            wall.slab(left+pier,right-pier,head,podium,
+                      -.155*unit,-.010*unit,"weathered","stone")
+            if index != entrance:
+                wall.slab(left+pier,right-pier,.026*unit,sill,
+                          -.150*unit,-.010*unit,"sill","stone")
+                if bays >= 3 and index % 4 == 0:
+                    wall.slab(left+pier,right-pier,sill,head,
+                              -.144*unit,-.011*unit,"weathered","stone")
+                    masonry_bays += 1
+                    continue
         # Back wall and warm alcove sit just off the collision shell. The
         # translucent face is forward of them, so the product silhouettes read
         # through the glazing instead of becoming a black opaque rectangle.
@@ -156,7 +179,7 @@ def _podium(wall: Wall, style: str, length: float, top: float, unit: float,
         wall.face(left + inset * 1.45, right - inset * 1.45,
                   sill + .11 * unit, head - .105 * unit, -.030 * unit, warm_key)
         wall.face(left + inset, right - inset, sill, head,
-                  -.125 * unit, "chunxi-display")
+                  -.125 * unit, "chunxi-display" if not stone_lobby or index % 3 == 1 else glass_key)
         width = .045 * unit
         for u in (left + inset * .45, right - inset * .45 - width):
             wall.slab(u, u + width, .16 * unit, podium - .19 * unit,
@@ -275,7 +298,8 @@ def _podium(wall: Wall, style: str, length: float, top: float, unit: float,
         sign(wall, marks, label, centre, -.052 * unit,
              podium - .20 * unit, min(.027, pitch * .12), "ifs-light")
     return {"bays": bays, "entranceBay": entrance, "podiumTop": podium,
-            "visibleDisplayBays": display_bays, "fictionalSign": label if marks else None}
+            "visibleDisplayBays": display_bays, "masonryBays": masonry_bays,
+            "stoneLobby": stone_lobby, "fictionalSign": label if marks else None}
 
 
 def _upper_floors(wall: Wall, style: str, length: float, base: float, top: float,
@@ -395,7 +419,7 @@ def build_riverfront(a, key, foot, top, lookup):
         base_key, frame_key, glass_key, trim_key, warm_key = _front_materials(style)
         podium = _podium(wall, style, length, top, a.u,
                          base_key, frame_key, glass_key, trim_key, warm_key,
-                         label, marks)
+                         label, marks, stone_lobby=key == _STONE_LOBBY_ID)
         upper = _upper_floors(wall, style, length, podium["podiumTop"], top,
                               a.u, base_key, glass_key, trim_key, warm_key)
         frontage_rows.append({

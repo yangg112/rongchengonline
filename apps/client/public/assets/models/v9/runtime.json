@@ -595,9 +595,9 @@
         226.14999389648438,
         201.059814453125
       ],
-      "bytes": 7254608,
-      "meshes": 49,
-      "triangles": 378229
+      "bytes": 7550316,
+      "meshes": 59,
+      "triangles": 391739
     },
     "block-6-6": {
       "bounds": [
@@ -650,9 +650,9 @@
         251.85000610351562,
         200.69000244140625
       ],
-      "bytes": 181112,
-      "meshes": 38,
-      "triangles": 5472
+      "bytes": 229392,
+      "meshes": 41,
+      "triangles": 7758
     },
     "block-7-6": {
       "bounds": [
@@ -661,9 +661,9 @@
         251.85000610351562,
         220.94000244140625
       ],
-      "bytes": 5012,
-      "meshes": 2,
-      "triangles": 70
+      "bytes": 61480,
+      "meshes": 12,
+      "triangles": 2094
     },
     "ground": {
       "bounds": [

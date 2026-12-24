@@ -128,6 +128,15 @@ const scenes = revision === 'r18' ? [
     note: '太古里背街西视角' },
 ];
 
+if (revision === 'r18' && process.argv.includes('--riverbank')) {
+  scenes.push(
+    { id: 'riverbank-shore', position: [191.75, 167.5], target: [189.8, 167.6],
+      chunks: ['ground', 'block-6-5'], note: '合江亭下游岸边铺装、栏杆与树池' },
+    { id: 'riverbank-bend', position: [209.8, 174.6], target: [207.3, 174.35],
+      chunks: ['ground', 'block-6-5'], note: '九眼桥上游转弯处的岸侧与灯柱' },
+  );
+}
+
 const fixtureOutput = resolve(output, outputLabel);
 await mkdir(fixtureOutput, { recursive: true });
 async function saveReport() {

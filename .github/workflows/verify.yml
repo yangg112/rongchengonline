@@ -46,11 +46,11 @@ jobs:
         env:
           CHENGDU_R17_OUTPUT: outputs/chengdu-review/v9-r17-streets
         run: node tools/check-v9-r17-streets.mjs
-      - name: Verify v9 r18 north and riverfront detail views
+      - name: Verify v9 north and riverbank detail views
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         env:
           CHENGDU_R18_OUTPUT: outputs/chengdu-review/v9-r18-streets
-        run: node tools/check-v9-r17-streets.mjs --r18
+        run: node tools/check-v9-r17-streets.mjs --r18 --riverbank
       - name: Verify RPhone destination changes during route calculation
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         run: node tools/check-v9-rphone-retarget.mjs

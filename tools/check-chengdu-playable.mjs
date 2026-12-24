@@ -6,7 +6,8 @@ const base=process.env.CHENGDU_PREVIEW_URL ?? 'http://127.0.0.1:5181/';
 const out=process.env.CHENGDU_PLAYABLE_OUTPUT ?? 'outputs/chengdu-playable';
 await mkdir(out,{recursive:true});
 const url=new URL('?debug=runtime',base).href;
-const channel=process.env.CHENGDU_BROWSER_CHANNEL ?? (process.platform==='win32'?'msedge':undefined);
+const softwareCI=process.env.CI==='true';
+const channel=process.env.CHENGDU_BROWSER_CHANNEL ?? (process.platform==='win32'&&!softwareCI?'msedge':undefined);
 const browser=await chromium.launch({
   channel,args:channel==='msedge'?['--use-angle=d3d11']:['--enable-unsafe-swiftshader'],
 });
@@ -15,7 +16,6 @@ const evidence={};
 const saveKey='rongcheng.solo.v1';
 // The hosted runner rasterizes WebGL on the CPU. Keep the desktop controls
 // while limiting its pixels and allowing more wall time for real key travel.
-const softwareCI=process.env.CI==='true';
 const viewport=softwareCI?{width:960,height:720}:{width:1440,height:960};
 // Hosted SwiftShader drives advance fewer simulation steps per wall second.
 const driveTimeout=softwareCI?140_000:22_000;

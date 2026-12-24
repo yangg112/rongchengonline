@@ -120,6 +120,7 @@ for obj in list(bpy.context.scene.objects):
                               "04 | Taikoo Li roofs","04 | Taikoo Li r17 backstreet",
                               "04 | Taikoo Li r17 roofs","04 | North r18 facade",
                               "04 | Riverfront r18 facade", "04 | R18 neighbour facade",
+                              "04 | Riverfront r19 public",
                               "03 | Jiuyan parapet trim")
                               and obj["layer"]!="11 | Chunxi IFS")
         if (not ground_only and material not in skip and navigable_geometry

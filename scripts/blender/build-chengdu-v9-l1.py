@@ -36,6 +36,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 MANIFEST = json.loads((DATA/"manifest.json").read_bytes())
 UNIT = MANIFEST["meta"]["gameUnitsPerGroundMetre"]
 RNG = random.Random(901)
+ROAD_WIDTHS = {"minor": .80, "service": .53, "path": .27, "primary": 1.52,
+               "trunk": 1.55, "motorway": 1.6, "tertiary": 1.02, "secondary": 1.25}
 COLORS = {
     "board": "dfdcd3", "paving": "d9d3c4", "stone": "c3bcaf", "inlay": "aa9f93",
     "porcelain": "f0eadc", "limestone": "d6c6b4", "warm": "e7d7c2", "clay": "b6795a",
@@ -311,8 +313,7 @@ def landscape():
     ground_sections = defaultdict(list)
     sidewalk_candidates=[]
     main,feeders,paths,bridges=[],[],[],[]
-    widths = {"minor": .80, "service": .53, "path": .27, "primary": 1.52,
-              "trunk": 1.55, "motorway": 1.6, "tertiary": 1.02, "secondary": 1.25}
+    widths = ROAD_WIDTHS
     road_features=layer("roads")
     east_water=water.intersection(east_river_route.buffer(16)) if args.detail else Polygon()
     for b in road_features:
@@ -856,7 +857,7 @@ def city():
             item, plan = lookup[b_id]
             build_riverfront(detail, b_id, plan,
                              item["height"]["renderHeightM"]*UNIT+.052, lookup)
-        build_riverfront_public(detail)
+        build_riverfront_public(detail, layer("rivers"), waters, layer("roads"), ROAD_WIDTHS, buildings)
     else:
         steps()
         museum()
@@ -1039,7 +1040,7 @@ if __name__=="__main__":
         from north_r18 import R18_BUILDINGS, R18_VIEW, build_north_corridor
         from r18_north_public import build_north_public
         from riverfront_r18 import RIVERFRONT_BUILDINGS, build_riverfront
-        from r18_riverfront_public import build_riverfront_public
+        from r19_riverfront_public import build_riverfront_public
         from r18_neighbours import add_neighbor as add_r18_neighbor
         from chunxi_ifs import IFS_COLORS, IFS_PARTS, chunxi_ifs, finish_ifs_materials, ifs_cameras
         detail=Architecture(ROOT,model,UNIT,lookup,plaza,report,COLORS,VIEWS)
