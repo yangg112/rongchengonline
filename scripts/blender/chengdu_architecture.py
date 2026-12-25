@@ -15,6 +15,7 @@ from shapely.ops import nearest_points
 from science_facade import south_elevation, EAVES as MUSEUM_EAVES, FOUNDATION as MUSEUM_BASE
 from tianfu_details import east_gallery, fountain, lamp, medallion, west_pool_edge, south_canopy
 from tianfu_plaza_finish import add_finishes
+from plaza_approach import DECK_LEVEL, NORTH_CORE, NORTH_CURB, NORTH_RUN, NorthAccess
 from chengdu_street_details import FRONTAGES, Frontage, tea_gate, tea_table
 
 
@@ -100,6 +101,7 @@ class Architecture:
         self.model=model
         self.face,self.flat,self.solid=model.face,model.flat,model.solid
         self.u,self.lookup,self.square=unit,lookup,square
+        self.north_access=NorthAccess(square)
         self.files=root/"outputs/chengdu-v9-detail/surfaces"
         self.roof=root/"assets-kit/materials/polyhaven/grey_roof_01"
         self.pit=oval(4.42,-.18,2.69,128)
@@ -474,9 +476,19 @@ class Architecture:
         ramp_top,ramp_foot=-12.23,-11.77
         half=.26
         cuts=union_all([box(x-half,ramp_top,x+half,-11.5) for x in lanes])
-        for distance,height in ((.15,.017),(.075,.035),(0,grade)):
+        # Dark stone strips in the front references form a broad grid aligned
+        # with the portico. Partition the existing paving at the same level,
+        # retaining the positions of the risers, beds and side approaches.
+        inlay=union_all([
+            *(box(x-.063,-21.59,x+.063,-17.49) for x in (-3.81,-2.24,-.54,1.16,2.73)),
+            *(box(-4.32,z-.063,3.18,z+.063) for z in (-21.47,-20.74,-19.22,-17.68)),
+        ]).intersection(walk.difference(cuts))
+        for distance,height in ((.15,.017),(.075,.035)):
             edge=walk.buffer(distance,join_style="mitre").difference(cuts)
-            self.solid(edge,-.006,height,"stone","paving" if not distance else "wornstep")
+            self.solid(edge,-.006,height,"stone","wornstep")
+        top=walk.difference(cuts)
+        self.solid(top,-.006,grade,"stone","paving", top_cut=inlay)
+        self.flat(inlay,grade,"basalt")
         for x in lanes:
             ramp=box(x-half,ramp_top,x+half,ramp_foot)
             def ramp_height(px,z):
@@ -487,13 +499,8 @@ class Architecture:
                               (x+half,ramp_foot,.0245),(x-half,ramp_foot,.0245)])
             for s in (-1,1):
                 self.block(x+s*.286,-14.71,.045,5.54,grade,grade+.001,"wornstep")
-        for x in (-3.81,-2.24,-.54,1.16,2.73):
-            self.block(x,-19.55,.096,4.11,grade,grade+.001,"wornstep")
-            for side in (-1,1):
-                self.block(x+side*.056,-19.55,.007,4.11,grade,grade+.0013,"seam")
-        for z in (-21.47,-20.74,-19.22,-17.68):
-            self.block(-.57,z,7.50,.085,grade,grade+.0017,"stone")
-            self.block(-.57,z+.05,7.50,.009,grade,grade+.002,"seam")
+        self.report["scienceForecourtInlay"]={"height":grade,"surfaceArea":round(inlay.area,5),
+                                              "longitudinalBands":5,"transverseBands":4}
         # Nine continuous treads, 14.4 cm rise. End at the same level as
         # the colonnade. A supported landing closes the old gap under the door.
         for j in range(9):
@@ -748,7 +755,7 @@ class Architecture:
 
     def plaza(self):
         self.model.group="05 | Tianfu Square"
-        h=.067
+        h=DECK_LEVEL
         disk=oval(0,.18,7.1,192)
         left=oval(-4.42,.18,3.18,144)
         right=oval(4.42,-.18,3.18,144)
@@ -766,10 +773,18 @@ class Architecture:
                  "stone":left.intersection(deck).difference(border)}
         regions["paving"]=deck.difference(union_all(list(regions.values())))
         assert abs(sum(g.area for g in regions.values())-deck.area)<1e-7
+        north=self.north_access
         for key,shape in regions.items():
-            self.flat(shape,h,key)
-        self.report["plazaDeck"]={"height":h,"regions":len(regions),"area":round(deck.area,5),
+            self.flat(shape.difference(north.patch),h,key)
+        self.report["plazaDeck"]={"height":h,"regions":len(regions),"area":round(deck.difference(north.patch).area,5),
                                   "radialGeometry":False,"surfaces":list(regions)}
+        self.model.group="05 | Tianfu north access"
+        for patch in north.plane_parts():
+            for key,region in regions.items():
+                self.flat(patch.intersection(region),north.height,key)
+        self.report["plazaNorthAccess"]={"outline":list(north.patch.exterior.coords),
+                                          "toe":NORTH_CURB,"run":NORTH_RUN,"clearWidth":NORTH_CORE*2}
+        self.model.group="05 | Tianfu Square"
         x,z=4.42,-.18
         self.circle(x,z,2.692,-.79,-.618,"paving",128)
         self.rim(x,z,2.696,.021,-.62,.072,"redstone",128)

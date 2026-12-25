@@ -7,6 +7,8 @@ import {waitForScene} from './v9-scene-ready.mjs';
 const output=process.argv[2]??'outputs/v9-ground-r9/browser';
 const baseline=process.argv.includes('--baseline');
 const squareExitsOnly=process.argv.includes('--square-exits');
+const northOnly=process.argv.includes('--north-corridor');
+const northReference=process.argv.includes('--north-reference');
 const url=new URL('?debug=runtime',process.env.CHENGDU_PREVIEW_URL??'http://127.0.0.1:5181/');
 const channel=process.env.CHENGDU_BROWSER_CHANNEL;
 const softwareCI=process.env.CI==='true' && !channel;
@@ -20,7 +22,7 @@ const browser=await chromium.launch({channel,args:channel==='msedge'?
 const errors=[],report={baseline,views:{},walks:{}};
 const current=page=>page.evaluate(()=>JSON.parse(document.querySelector('#app').dataset.runtime));
 
-async function fixture(x,z,yaw=0){
+async function fixture(x,z,yaw=0,chunks=['ground','museum','tianfu','block-3-1']){
   const page=await browser.newPage({viewport});
   if (softwareCI) page.setDefaultTimeout(sceneTimeout);
   page.on('pageerror',error=>errors.push(error.message));
@@ -35,7 +37,7 @@ async function fixture(x,z,yaw=0){
       pieces:{hat:'panda',shirt:'sailor',pack:'none',pants:'ink'}}));
   },{x,z,yaw,unit});
   await page.goto(url.href);
-  await waitForScene(page,['ground','museum','tianfu','block-3-1'],{output,errors,timeout:sceneTimeout});
+  await waitForScene(page,chunks,{output,errors,timeout:sceneTimeout});
   const s=await current(page);
   assert.ok(Math.hypot(s.position.x*unit-x,s.position.z*unit-z)<.015,`Invalid fixture ${x},${z}`);
   return page;
@@ -91,11 +93,18 @@ async function walk(page,key,axis,target,direction,limited=false){
 }
 
 try{
-  for(const [name,x,z,yaw,drag] of squareExitsOnly?[]:[
+  const northViews=[
+    ['north-lip',.45,-6.86,0,-170,['ground','tianfu','museum']],
+    ['science-paving',-.6,-20.18,0,-136,['ground','museum']],
+    ['stadium-path',9.81,-42.7,0,-30,['ground','stadium']],
+  ];
+  const otherViews=[
     ['museum-pier',4.56,-22.42,-Math.PI/2,10],
     ['theatre',10.5,-6.05,.865,185],
-  ]){
-    const page=await fixture(x,z,yaw);
+  ];
+  for(const [name,x,z,yaw,drag,chunks] of squareExitsOnly?[]:
+    northOnly||northReference?northViews:[...otherViews,...northViews]){
+    const page=await fixture(x,z,yaw,chunks);
     await page.mouse.move(518,410);
     await page.mouse.down();
     await page.mouse.move(518,410+drag,{steps:8});
@@ -104,7 +113,7 @@ try{
     report.views[name]=await capture(page,name);
     await page.close();
   }
-  for(const [name,from,to,knownBroken] of [
+  for(const [name,from,to,knownBroken,chunks] of northReference?[]:[
     ['plaza-south',[.54,11.12],[.54,9.77],true],
     ['plaza-north',[.45,-6.78],[.45,-9.18],false],
     ['plaza-east',[14,7.65],[16.08,7.65],false],
@@ -112,13 +121,15 @@ try{
     ['museum-upper-join',[-3.68,-17.36],[-3.68,-17.85],true],
     ['museum-west-road',[-4.74,-11.04],[-4.74,-13.17],false],
     ['museum-east-road',[3.55,-11.04],[3.55,-13.17],false],
+    ['stadium-south-path',[9.81,-42.7],[9.81,-45.2],false,['ground','stadium']],
   ]){
     if(baseline&&!knownBroken) continue;
     if(squareExitsOnly&&!name.startsWith('plaza-')) continue;
+    if(northOnly&&!['plaza-north','museum-west-road','museum-east-road','stadium-south-path'].includes(name)) continue;
     const dx=to[0]-from[0],dz=to[1]-from[1];
     const axis=dx?'x':'z', lateral=dx?'z':'x', index=dx?0:1;
     const start=from[index],end=to[index],direction=Math.sign(end-start);
-    const page=await fixture(...from,Math.atan2(dx,-dz));
+    const page=await fixture(...from,Math.atan2(dx,-dz),chunks);
     const before=await capture(page,name+'-entry');
     const reached=await walk(page,'w',axis,end,direction,baseline);
     if(baseline) assert.ok(direction*(reached[axis]-end)<-.09,`${name} baseline no longer reproduces`);
@@ -126,6 +137,10 @@ try{
     await capture(page,name+'-crossed');
     const returned=baseline?undefined:await walk(page,'s',axis,start,-direction);
     assert.ok(!returned || (direction*(returned[axis]-start)<=.025&&!returned.airborne),`${name} failed to return`);
+    if ((name==='plaza-north'||name==='stadium-south-path') && returned) {
+      const maxChange=Math.max(reached.samples.maxGroundChange,returned.samples.maxGroundChange);
+      assert.ok(maxChange<=.13,`${name} surface jump ${maxChange.toFixed(3)}m`);
+    }
     const lateralError=Math.max(...[reached,returned].filter(Boolean).map(s=>Math.abs(s[lateral]-from[1-index])))/unit;
     assert.ok(lateralError<.15,`${name} walked ${lateralError.toFixed(3)}m sideways`);
     report.walks[name]={axis,start,end,from,to,before:before.state.ground,reached,returned,lateralError,

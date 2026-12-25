@@ -672,14 +672,14 @@
         508.0,
         434.0
       ],
-      "bytes": 1838068,
+      "bytes": 1840488,
       "meshes": 24,
-      "triangles": 64718
+      "triangles": 64771
     },
     "tianfu": {
-      "bytes": 3892644,
-      "meshes": 55,
-      "triangles": 158511,
+      "bytes": 3897192,
+      "meshes": 57,
+      "triangles": 158532,
       "normalMappedMaterials": 9,
       "textureMaps": 28,
       "bounds": [
@@ -690,9 +690,9 @@
       ]
     },
     "museum": {
-      "bytes": 1810540,
+      "bytes": 1814448,
       "meshes": 33,
-      "triangles": 74303,
+      "triangles": 74305,
       "normalMappedMaterials": 8,
       "textureMaps": 22,
       "bounds": [

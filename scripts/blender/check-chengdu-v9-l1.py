@@ -120,11 +120,14 @@ for area, group in [("kuanzhai","08"),("renmin-park","09")]:
             probes.extend(hit(group+"-roof",*g.exterior.interpolate(t/10,normalized=True).coords[0],.20)
                           for t in range(1,10))
     count(area+"Roof", probes)
+north_access = Polygon(build["plazaNorthAccess"]["outline"]) if "plazaNorthAccess" in build else Polygon()
 for label, group, p in [("sports-centre","07",footprints["sports-center"]),
                         ("museum","06",footprints["science-museum-main"]),
                         ("plaza","05",areas["tianfu-square"])]:
     edge = p.buffer(-.10).exterior
-    count(label, (hit(group,*edge.interpolate(i/128, normalized=True).coords[0], .06) for i in range(128)))
+    probes = [edge.interpolate(i/128, normalized=True) for i in range(128)]
+    count(label, (hit(group,*q.coords[0], .019 if label=="plaza" and north_access.covers(q) else .06)
+                  for q in probes))
 
 if deck:=build.get("plazaDeck"):
     def faces(layer):

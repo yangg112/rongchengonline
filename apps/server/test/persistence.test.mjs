@@ -101,13 +101,14 @@ test('guest player and wallet persistence is atomic and idempotent', {
       delta: 250n,
       reason: 'order_reward',
     };
-    const [first, repeated] = await Promise.all([
+    const results = await Promise.all([
       wallets.changeBalance(change),
       wallets.changeBalance(change),
     ]);
 
-    assert.deepEqual(first, { balance: 1250n, alreadyApplied: false });
-    assert.deepEqual(repeated, { balance: 1250n, alreadyApplied: true });
+    // Both requests race for the same transaction lock. Either can win.
+    assert.deepEqual(results.map(result => result.balance), [1250n, 1250n]);
+    assert.deepEqual(results.map(result => result.alreadyApplied).sort(), [false, true]);
 
     const ledger = await pool.query(
       'SELECT count(*)::int AS count FROM wallet_ledger WHERE player_id = $1 AND idempotency_key = $2',

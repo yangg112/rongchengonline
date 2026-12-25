@@ -110,8 +110,8 @@ class Model:
                     pts.reverse()
                 self.face(key, [(x, z, height(x, z) if callable(height) else height) for x, z in pts])
 
-    def solid(self, g, base, top, key, roof=None):
-        self.flat(g, top, roof or key)
+    def solid(self, g, base, top, key, roof=None, *, top_cut=None):
+        self.flat(g if top_cut is None else g.difference(top_cut), top, roof or key)
         for p in parts(orient_polygons(g, exterior_cw=True)):
             for ring in (p.exterior, *p.interiors):
                 pts = list(ring.coords)
@@ -363,12 +363,13 @@ def landscape():
         frontage=union_all([g for b,g in buildings if g.intersects(near)])
         paint_crossings(main,feeders,paths,near.difference(union_all([*bridges,water,frontage,plaza,park,
                                                                      oldtown,districts["science-forecourt"]])))
-        walks=union_all(sidewalk_candidates).intersection(near).difference(union_all([deck,water,frontage,detail.pit]))
+        walks=union_all(sidewalk_candidates).intersection(near).difference(
+            union_all([deck,water,frontage,detail.pit,detail.north_access.sidewalk_cut]))
         solid(walks,-.012,.034,"curb","sidewalk")
         bridge_frontage=union_all([g for _,g in buildings if g.intersects(east_river_route.buffer(12))])
         report["eastBridgeApproaches"]=build_east_bridge_approaches(model,road_features,widths,water,bridge_frontage)
         from plaza_approach import build_approach
-        report["plazaApproaches"]=build_approach(model,plaza,deck,water,frontage)
+        report["plazaApproaches"]=build_approach(model,plaza,deck,water,frontage,detail.north_access)
         report["groundRevision"]=1
         report["streetContact"]={"roadTops":{"path":.024,"primary":.020,"street":.019},
                                  "roadBottom":-.012,"sidewalkArea":round(walks.area,2)}
